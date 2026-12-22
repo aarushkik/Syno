@@ -1,0 +1,64 @@
+import type { ChatRequest } from "@/lib/contract";
+
+export type SavingLevel = "light" | "balanced" | "max";
+
+export type PackMessage = { id: string; role: "user" | "assistant"; content: string; incomplete?: boolean };
+export type PackPin = { id: string; text: string };
+export type PackFile = { id: string; name: string; text: string; blockedModels: string[] };
+
+/** Remembers which older messages were chosen, so the start of the request stays the same. */
+export type PackState = {
+  modelId: string;
+  level: SavingLevel;
+  /** The last message that existed when the choice was made. Everything after it is simply added. */
+  boundaryId: string;
+  keptIds: string[];
+};
+
+export type PackInput = {
+  systemInstructions: string;
+  projectInstructions: string;
+  pins: PackPin[];
+  messages: PackMessage[];
+  files: PackFile[];
+  newMessage: string;
+  model: { id: string; name: string; contextTokens: number };
+  maxOutputTokens: number;
+  level: SavingLevel;
+  /** Ids from the report: a message id, a file id, or a file section id. */
+  removed: string[];
+  forced: string[];
+  previous: PackState | null;
+};
+
+export type PackItemKind = "system" | "project" | "pin" | "message" | "file" | "new";
+
+export type PackReportItem = {
+  id: string;
+  kind: PackItemKind;
+  label: string;
+  preview: string;
+  tokens: number;
+  sent: boolean;
+  /** Must-send items cannot be removed. */
+  required: boolean;
+  choice: "removed" | "forced" | null;
+  reason: string;
+  /** For file sections: the file they belong to. */
+  fileId?: string;
+};
+
+export type PackResult = {
+  ok: boolean;
+  /** Set when ok is false: what is wrong and how to fix it. */
+  problem: string | null;
+  messages: ChatRequest["messages"];
+  report: PackReportItem[];
+  /** All of these are estimates. */
+  sentTokens: number;
+  fullTokens: number;
+  limit: number;
+  trimmed: boolean;
+  /** Save this after sending and pass it back as `previous`. */
+  state: PackState | null;
+};
