@@ -1,0 +1,24 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// Each group gets its own server, because the demo AI counts messages and test errors per server.
+const groups = [
+  { name: "chat", port: 3111 },
+  { name: "errors", port: 3112 },
+  { name: "screens", port: 3113 },
+  { name: "long", port: 3114 },
+];
+
+export default defineConfig({
+  testDir: "tests/browser",
+  workers: groups.length,
+  timeout: 30_000,
+  expect: { timeout: 7_000 },
+  reporter: "list",
+  use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, trace: "retain-on-failure" },
+  projects: groups.map(({ name, port }) => ({ name, testMatch: `${name}.spec.ts`, use: { baseURL: `http://localhost:${port}` } })),
+  webServer: groups.map(({ port }) => ({
+    command: `npx next start -p ${port}`,
+    port,
+    env: { SYNTAVI_DEV_MENU: "1", SYNTAVI_DEMO_DELAY_MS: "8" },
+  })),
+});

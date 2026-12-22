@@ -1,1 +1,81 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"] *));
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #14181d);
+  --side: light-dark(#eef3f4, #1a2026);
+  --raised: light-dark(#ffffff, #222a32);
+  --ink: light-dark(#17222b, #e8edf0);
+  --soft: light-dark(#50616c, #a3b1ba);
+  --line: light-dark(#cbd6da, #35414b);
+  --edge: light-dark(#758790, #7a8a95);
+  --accent: light-dark(#0b5a72, #7fcbe2);
+  --on-accent: light-dark(#ffffff, #0d2630);
+  --bad: light-dark(#a32a1c, #ffab9c);
+  --bad-soft: light-dark(#fdf0ed, #35201d);
+  --part-message: light-dark(#6d919e, #6f94a2);
+  --part-file: light-dark(#a9bfc7, #46606b);
+  /* Highlighter yellow is only for pinned things. */
+  --pin: #ffea3d;
+  --on-pin: #1f1c00;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+@theme inline {
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
+  --color-page: var(--page);
+  --color-side: var(--side);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-pin: var(--pin);
+  --color-on-pin: var(--on-pin);
+}
+
+@layer base {
+  html, body { height: 100%; }
+  body { @apply bg-page text-ink font-sans text-base; overflow: hidden; }
+  button, select, summary, label:has(input) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  ::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+}
+
+@layer components {
+  .btn, .btn-main, .btn-bad { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-edge bg-raised px-3 py-1.5 text-[15px] text-ink hover:border-ink disabled:opacity-55; }
+  .btn-main { @apply border-accent bg-accent font-semibold text-on-accent hover:border-accent hover:brightness-110; }
+  .btn-bad { @apply border-bad text-bad hover:border-bad; }
+  .link { @apply inline-flex min-h-8 items-center rounded px-1.5 text-sm text-accent underline decoration-transparent underline-offset-4 hover:decoration-current disabled:opacity-55; }
+  .field { @apply w-full rounded-md border border-edge bg-raised px-3 py-2 text-base text-ink placeholder:text-soft; }
+}
+
+::highlight(pinned) { background-color: var(--pin); color: var(--on-pin); }
+
+.prose > * + * { margin-top: 0.8em; }
+.prose :is(h1, h2, h3, h4) { font-weight: 700; line-height: 1.25; margin-top: 1.3em; }
+.prose h1 { font-size: 1.4em; } .prose h2 { font-size: 1.25em; } .prose h3 { font-size: 1.1em; }
+.prose > :first-child { margin-top: 0; }
+.prose :is(ul, ol) { padding-left: 1.5em; } .prose ul { list-style: disc; } .prose ol { list-style: decimal; }
+.prose li + li { margin-top: 0.3em; }
+.prose a { color: var(--accent); text-decoration: underline; }
+.prose blockquote { border-left: 3px solid var(--line); padding-left: 1em; color: var(--soft); }
+.prose code { font-family: var(--font-mono); font-size: 0.92em; background: var(--side); padding: 0.1em 0.3em; border-radius: 4px; }
+.prose pre code { background: none; padding: 0; }
+.prose table { border-collapse: collapse; }
+.prose :is(th, td) { border: 1px solid var(--line); padding: 0.4em 0.7em; text-align: left; }
+.prose th { background: var(--side); }
+
+.slide { transition: translate 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

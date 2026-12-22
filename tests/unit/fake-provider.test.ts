@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatErrorCode, ChatEvent, ChatRequest } from "@/lib/contract";
 import { createFakeProvider } from "@/lib/providers/fake";
-import { describeProvider } from "./conformance";
+import { describeProvider } from "../conformance";
 
 describeProvider("The demo AI", () => createFakeProvider({ delayMs: 1 }));
 

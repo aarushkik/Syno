@@ -1,3 +1,5 @@
+import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/atkinson-hyperlegible-mono";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
@@ -7,9 +9,15 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
+// Runs before the first paint so a dark theme doesn't flash white.
+const applyTheme = `try{const t=localStorage.getItem("syntavi-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch{}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: applyTheme }} />
+      </head>
       <body>{children}</body>
     </html>
   );

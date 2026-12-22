@@ -8,7 +8,9 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:browser": "playwright test"
+    "test:browser": "next build && playwright test",
+    "test:provider": "TEST_PROVIDER=1 node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run tests/provider",
+    "compare": "tsx scripts/compare.ts"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.1",

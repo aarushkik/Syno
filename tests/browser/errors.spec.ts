@@ -1,0 +1,82 @@
+import { expect, test, type Page } from "@playwright/test";
+import { answers, questions, send, startEmptyChat, textOf, watchRequests } from "./helpers";
+
+const failNext = async (page: Page, code: string, halfway = false) => {
+  await page.getByRole("button", { name: "Test errors" }).click();
+  if (halfway) await page.getByLabel("Fail halfway").check();
+  await page.getByRole("button", { name: code, exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+};
+
+const cases = [
+  ["daily_limit", /used all of today/, true, false],
+  ["rate_limit", /about 20 seconds/, true, true],
+  ["not_connected", /Connect your AI account/, false, true],
+  ["too_long", /Remove something/, true, true],
+  ["model_down", /isn't working right now/, true, true],
+  ["refused", /different way/, false, false],
+  ["network", /Check your internet/, false, true],
+  ["unknown", /Something went wrong/, false, true],
+] as const;
+
+for (const [code, text, offersOther, offersRetry] of cases)
+  test(`${code} explains itself and waits for a click`, async ({ page }) => {
+    const requests = watchRequests(page);
+    await startEmptyChat(page);
+    await failNext(page, code);
+    await send(page, "hello");
+    const box = answers(page).getByRole("alert");
+    await expect(box).toContainText(text);
+    expect(await box.getByRole("button", { name: /Continue with/ }).count() > 0).toBe(offersOther);
+    await expect(box.getByRole("button", { name: "Try again" })).toHaveCount(offersRetry ? 1 : 0);
+    await page.waitForTimeout(300);
+    expect(requests).toHaveLength(1);
+  });
+
+test("a half-finished answer is kept, and continuing with another model doesn't repeat the question", async ({ page }) => {
+  const requests = watchRequests(page);
+  await startEmptyChat(page);
+  await failNext(page, "model_down", true);
+  await send(page, "my question");
+  await expect(answers(page)).toContainText("Incomplete");
+  await expect(answers(page)).toContainText("demo answer");
+  await answers(page).getByRole("button", { name: /Continue with Demo Thinker/ }).click();
+  await expect(answers(page)).toHaveCount(2);
+  await expect(answers(page).last()).toContainText("The steps above", { timeout: 15_000 });
+  await expect(questions(page)).toHaveCount(1);
+  expect(requests).toHaveLength(2);
+  expect(textOf(requests[1]).split("my question")).toHaveLength(2);
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("demo/thinker");
+});
+
+test("stop keeps the partial answer", async ({ page }) => {
+  await startEmptyChat(page);
+  await send(page, "hello", false);
+  await expect(answers(page)).toContainText("demo");
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(answers(page)).toContainText("Incomplete");
+  await page.reload();
+  await expect(answers(page)).toContainText("Incomplete");
+  await expect(answers(page)).toContainText("demo");
+});
+
+test("losing the server shows a network error, and an unknown count", async ({ page }) => {
+  await startEmptyChat(page);
+  await page.route("**/api/**", (route) => route.abort());
+  await send(page, "hello");
+  await expect(answers(page).getByRole("alert")).toContainText("The connection dropped");
+  await expect(page.getByTestId("messages-left")).toContainText("unknown");
+});
+
+test("text from an AI can't run scripts or load pictures", async ({ page }) => {
+  const evil = 'Hi <img src=x onerror="window.hacked=1"><script>window.hacked=1</script> [click](javascript:window.hacked=1) ![pic](https://example.com/track.png)';
+  const loaded: string[] = [];
+  page.on("request", (r) => { if (r.url().includes("example.com")) loaded.push(r.url()); });
+  await page.route("**/api/chat", (route) => route.fulfill({ body: `${JSON.stringify({ type: "text", text: evil })}\n${JSON.stringify({ type: "done", modelId: "demo/quick" })}\n` }));
+  await startEmptyChat(page);
+  await send(page, "hello");
+  await expect(answers(page)).toContainText("Hi");
+  expect(await page.evaluate(() => (window as { hacked?: number }).hacked)).toBeUndefined();
+  await expect(answers(page).locator("img, script, a[href^='javascript']")).toHaveCount(0);
+  expect(loaded).toEqual([]);
+});

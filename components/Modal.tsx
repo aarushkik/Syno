@@ -1,0 +1,54 @@
+"use client";
+import { useEffect, useId, useRef } from "react";
+
+/** A real <dialog>, so the browser handles focus, Escape, and the page behind it. */
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}
+      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-lg border border-line bg-page p-6 text-ink backdrop:bg-black/50">
+      <h2 id={id} className="text-xl font-bold">{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+
+export function Confirm({ title, text, action, onConfirm, onClose }: { title: string; text: string; action: string; onConfirm: () => void; onClose: () => void }) {
+  return (
+    <Modal title={title} onClose={onClose}>
+      <p className="mt-2">{text}</p>
+      <div className="mt-5 flex flex-wrap justify-end gap-2">
+        <button className="btn" onClick={onClose} autoFocus>Cancel</button>
+        <button className="btn-bad" onClick={() => { onClose(); onConfirm(); }}>{action}</button>
+      </div>
+    </Modal>
+  );
+}
+
+export function AskName({ title, label, initial = "", action, onSave, onClose }: { title: string; label: string; initial?: string; action: string; onSave: (name: string) => void; onClose: () => void }) {
+  return (
+    <Modal title={title} onClose={onClose}>
+      <form className="mt-4" onSubmit={(e) => {
+        e.preventDefault();
+        const name = String(new FormData(e.currentTarget).get("name")).trim();
+        if (!name) return;
+        onClose();
+        onSave(name);
+      }}>
+        <label className="block font-semibold">{label}
+          <input name="name" className="field mt-1 font-normal" defaultValue={initial} maxLength={100} required autoFocus autoComplete="off" />
+        </label>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn-main">{action}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

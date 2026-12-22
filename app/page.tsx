@@ -1,3 +1,8 @@
+import { App } from "@/components/App";
+import { devMenuEnabled } from "@/lib/providers";
+
+export const dynamic = "force-dynamic";
+
 export default function Page() {
-  return <main>Syntavi</main>;
+  return <App devMenu={devMenuEnabled()} />;
 }
