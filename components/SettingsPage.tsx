@@ -23,11 +23,11 @@ export function SettingsPage() {
     <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto px-4 py-8 outline-none sm:px-10">
       <div className="max-w-2xl">
         <h1 className="text-3xl font-bold">Settings</h1>
-        <label className="mt-6 block text-lg font-bold">Model for new chats
+        {models.length > 0 && <label className="mt-6 block text-lg font-bold">Model for new chats
           <select className="field mt-1 text-base font-normal" value={settings.defaultModelId ?? models[0]?.id ?? ""} onChange={(e) => run(ws.updateSettings({ defaultModelId: e.target.value }))}>
             {models.map((m) => <option key={m.id} value={m.id}>{m.name}, {m.provider}</option>)}
           </select>
-        </label>
+        </label>}
         {CHOICES.map(({ key, title, help, options }) => (
           <fieldset key={key} className="mt-7">
             <legend className="text-lg font-bold">{title}</legend>

@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef } from "react";
 
 /** A real <dialog>, so the browser handles focus, Escape, and the page behind it. */
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Modal({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -12,7 +12,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, []);
   return (
     <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-lg border border-line bg-page p-6 text-ink backdrop:bg-black/50">
+      className={`m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-line bg-page p-4 sm:p-6 ${wide ? "w-[min(44rem,calc(100vw-1.5rem))]" : "w-[min(30rem,calc(100vw-2rem))]"} text-ink backdrop:bg-black/50`}>
       <h2 id={id} className="text-xl font-bold">{title}</h2>
       {children}
     </dialog>

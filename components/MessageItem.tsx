@@ -83,7 +83,7 @@ export const MessageItem = memo(function MessageItem({ message, switched, pins, 
                 <button className="link" onClick={() => onBranch(message.id)}>Branch from here</button>
               </>
             )}
-            {last && !error && <button className="link" disabled={busy} title="Uses one message" onClick={() => onRetry()}>Retry (uses 1 message)</button>}
+            {last && !error && message.modelId && <button className="link" disabled={busy} title="Uses one message" onClick={() => onRetry()}>Retry (uses 1 message)</button>}
           </div>
         )}
       </article>

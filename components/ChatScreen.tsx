@@ -6,6 +6,7 @@ import type { Message, Pin } from "@/lib/storage/types";
 import { Composer } from "./Composer";
 import { go, run, useWs, ws } from "./hooks";
 import { MessageItem } from "./MessageItem";
+import { HandoffDialog, PasteDialog } from "./Handoff";
 import { AskName, Confirm } from "./Modal";
 import { SendPanel } from "./SendPanel";
 import { SidePanel } from "./SidePanel";
@@ -23,7 +24,7 @@ export function ChatScreen({ id, panelOpen, setPanel }: { id: string; panelOpen:
   const models = useWs((s) => s.models);
   const project = useWs((s) => s.projects.find((p) => p.id === chat.projectId));
   const [problem, setProblem] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"rename" | "delete" | null>(null);
+  const [asking, setAsking] = useState<"rename" | "delete" | "handoff" | "paste" | null>(null);
 
   useEffect(() => run(ws.openChat(id)), [id]);
 
@@ -60,11 +61,13 @@ export function ChatScreen({ id, panelOpen, setPanel }: { id: string; panelOpen:
   return (
     <>
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-        <div className="flex flex-wrap items-center gap-x-2 border-b border-line px-4 py-2">
-          <div className="min-w-0 flex-1 basis-28 sm:basis-48">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-4 py-2">
+          <div className="min-w-0 flex-1 basis-full sm:basis-48">
             {project && <a href={`#/project/${project.id}`} className="block truncate text-sm text-accent hover:underline">{project.name}</a>}
             <h1 className="truncate text-lg font-bold">{chat.title}</h1>
           </div>
+          <button className="btn" disabled={!loaded} onClick={() => setAsking("handoff")}>Handoff</button>
+          <button className="btn" disabled={!loaded || running} onClick={() => setAsking("paste")}>Paste answer back</button>
           <button className="link" onClick={() => setAsking("rename")}>Rename</button>
           <button className="link" disabled={!messages.length} onClick={() => download(`${safeFileName(chat.title)}.md`, exportChatMarkdown(chat, messages), "text/markdown")}>Export</button>
           <button className="link" onClick={() => setAsking("delete")}>Delete</button>
@@ -79,8 +82,8 @@ export function ChatScreen({ id, panelOpen, setPanel }: { id: string; panelOpen:
               </div>
             )}
             {messages.map((m, i) => {
-              const switched = m.role === "assistant" && !!m.modelId && !!modelBefore && modelBefore !== m.modelId;
-              if (m.role === "assistant" && m.modelId) modelBefore = m.modelId;
+              const switched = m.role === "assistant" && !!modelBefore && modelBefore !== m.modelName;
+              if (m.role === "assistant") modelBefore = m.modelName;
               return <MessageItem key={m.id} message={m} switched={switched} pins={pins} models={models} busy={running}
                 last={i === messages.length - 1 && i > lastAsk} onRetry={onRetry} onPin={onPin} onBranch={onBranch} />;
             })}
@@ -91,8 +94,10 @@ export function ChatScreen({ id, panelOpen, setPanel }: { id: string; panelOpen:
           onSend={(text) => { follow.current = true; void act(ws.send(id, text)); }} />
       </main>
       <SidePanel side="right" label="What gets sent" open={panelOpen} onClose={() => setPanel(false)}>
-        <SendPanel chat={chat} scope={scope} packed={packed} model={model} />
+        <SendPanel chat={chat} scope={scope} packed={packed} model={model} noAi={models?.length === 0} />
       </SidePanel>
+      {asking === "handoff" && <HandoffDialog chat={chat} onClose={() => setAsking(null)} />}
+      {asking === "paste" && <PasteDialog chatId={id} onClose={() => setAsking(null)} />}
       {asking === "rename" && <AskName title="Rename chat" label="Chat name" initial={chat.title} action="Rename" onClose={() => setAsking(null)} onSave={(name) => run(ws.renameChat(id, name))} />}
       {asking === "delete" && <Confirm title="Delete this chat?" text={`“${chat.title}” and its messages will be gone for good.${chat.projectId ? " The project's pins and files stay." : ""}`} action="Delete chat"
         onClose={() => setAsking(null)} onConfirm={() => { go("/"); run(ws.deleteChat(id)); }} />}

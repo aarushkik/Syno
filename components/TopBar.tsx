@@ -7,6 +7,7 @@ import { Modal } from "./Modal";
 export function TopBar({ devMenu, onMenu }: { devMenu: boolean; onMenu: () => void }) {
   const status = useWs((s) => s.status);
   const demo = useWs((s) => s.models?.some((m) => m.provider.startsWith("Demo")) ?? false);
+  const noAi = useWs((s) => s.models?.length === 0);
   const [testing, setTesting] = useState(false);
   const left = !status || status.messagesLeft === null ? "unknown"
     : status.dailyLimit === null ? `${status.messagesLeft} messages left today` : `${status.messagesLeft} of ${status.dailyLimit} messages left today`;
@@ -15,7 +16,7 @@ export function TopBar({ devMenu, onMenu }: { devMenu: boolean; onMenu: () => vo
       <button className="btn lg:hidden" onClick={onMenu}>Menu</button>
       <span className="text-lg font-bold">Syntavi</span>
       {demo && <span className="rounded border border-edge px-1.5 text-sm text-soft" title="Answers are invented. No real AI is connected.">Demo</span>}
-      <span className="ml-auto text-sm" data-testid="messages-left">{left === "unknown" ? "Messages left today: unknown" : left}</span>
+      <span className="ml-auto text-sm" data-testid="messages-left">{noAi ? "No AI connected" : left === "unknown" ? "Messages left today: unknown" : left}</span>
       {devMenu && <button className="btn" onClick={() => setTesting(true)}>Test errors</button>}
       {testing && <DevMenu onClose={() => setTesting(false)} />}
     </header>

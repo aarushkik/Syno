@@ -12,9 +12,15 @@ const COLORS: Record<PackItemKind, string> = {
 const LEVELS = { light: "Light", balanced: "Balanced", max: "Max" };
 const SHOW_AT_ONCE = 40;
 
-export function SendPanel({ chat, scope, packed, model }: { chat: Chat; scope: Scope; packed: PackResult | null; model: ModelInfo | undefined }) {
+export function SendPanel({ chat, scope, packed, model, noAi }: { chat: Chat; scope: Scope; packed: PackResult | null; model: ModelInfo | undefined; noAi: boolean }) {
   const [active, setActive] = useState<string | null>(null);
-  if (!packed || !model) return <div className="p-4"><h2 className="text-xl font-bold">What gets sent</h2><p className="mt-2 text-soft">Pick a model to see this.</p></div>;
+  if (!packed || !model) return (
+    <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <h2 className="text-xl font-bold">What gets sent</h2>
+      <p className="mt-2">{noAi ? "Nothing. No AI is connected here. Handoff shows you the exact text before you copy it." : "Pick a model to see this."}</p>
+      <FileList scope={scope} chat={chat} />
+    </div>
+  );
 
   const { report, limit, sentTokens, fullTokens } = packed;
   const going = report.filter((i) => i.sent || (i.required && !packed.ok));

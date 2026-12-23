@@ -1,7 +1,7 @@
 "use client";
 import { ImportButton } from "./ImportButton";
 import { createSampleProject } from "@/lib/app/sample";
-import { go, run, ws } from "./hooks";
+import { go, run, useWs, ws } from "./hooks";
 
 const open = (make: () => Promise<string>) => run(make().then(async (id) => {
   go(`/chat/${id}`);
@@ -9,6 +9,7 @@ const open = (make: () => Promise<string>) => run(make().then(async (id) => {
 }));
 
 export function Welcome() {
+  const noAi = useWs((s) => s.models?.length === 0);
   return (
     <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto px-5 py-10 outline-none sm:px-12 sm:py-16">
       <div className="max-w-2xl">
@@ -21,9 +22,9 @@ export function Welcome() {
         <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-soft">Coming from another browser? <ImportButton /></div>
         <h2 className="mt-10 text-lg font-bold">Good to know</h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-5">
-          <li>The AI models here are demos. Their answers are made up, and nothing leaves your computer.</li>
+          {noAi ? <li>No AI is connected here. Use Handoff to copy your chat to any AI app, then paste the answer back.</li> : <li>The AI models here are demos. Their answers are made up.</li>}
           <li>Chats are saved only in this browser. Clearing its data deletes them.</li>
-          <li>Once real models are connected, switching models sends your chat to a different company.</li>
+          <li>With real models, switching models sends your chat to a different company.</li>
         </ul>
       </div>
     </main>

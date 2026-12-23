@@ -38,7 +38,7 @@ export function FileList({ scope, chat }: { scope: Scope; chat?: Chat }) {
                 ))}
                 <button className="link" aria-label={`Delete ${file.name}`} onClick={() => setDeleting(file)}>Delete</button>
               </div>
-              <details className="mt-1">
+              {models.length > 0 && <details className="mt-1">
                 <summary className="text-sm text-accent">{file.blockedModels.length ? `Blocked from ${file.blockedModels.length} model${file.blockedModels.length > 1 ? "s" : ""}` : "Block from some models"}</summary>
                 <fieldset className="mt-1">
                   <legend className="sr-only">Models that must not get {file.name}</legend>
@@ -51,7 +51,7 @@ export function FileList({ scope, chat }: { scope: Scope; chat?: Chat }) {
                   ))}
                   <p className="text-sm text-soft">This blocks the file itself. Answers and pins that already quote it can still be sent.</p>
                 </fieldset>
-              </details>
+              </details>}
             </li>
           );
         })}

@@ -95,6 +95,30 @@ describe("stop, errors, and retry", () => {
     expect(ws.get().messages[chat.id]?.[1]?.error).toBeUndefined();
     expect(ws.get().running[chat.id]).toBeUndefined();
   });
+  it("an answer is saved before the page says it ended, so a quick refresh can't lose it", async () => {
+    const { ws, net, storage } = await setup();
+    net.script = hanging("part");
+    const chat = await ws.createChat(null);
+    let saved: Promise<string | undefined> | undefined;
+    ws.subscribe(() => {
+      if (!saved && ws.get().messages[chat.id]?.[1]?.status === "incomplete") saved = storage.loadChat(chat.id).then((c) => c.messages[1]?.content);
+    });
+    const sending = ws.send(chat.id, "hi");
+    await tick();
+    ws.stop(chat.id);
+    await sending;
+    expect(await saved).toBe("part");
+  });
+  it("saves the first words right away", async () => {
+    const { ws, net, storage } = await setup();
+    net.script = hanging("first words");
+    const chat = await ws.createChat(null);
+    const sending = ws.send(chat.id, "hi");
+    await new Promise((r) => setTimeout(r, 60));
+    expect((await storage.loadChat(chat.id)).messages[1]?.content).toBe("first words");
+    ws.stop(chat.id);
+    await sending;
+  });
   it("never retries or switches by itself", async () => {
     const { ws, net, requests } = await setup();
     net.script = failing("model_down");

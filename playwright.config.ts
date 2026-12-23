@@ -4,8 +4,10 @@ import { defineConfig, devices } from "@playwright/test";
 const groups = [
   { name: "chat", port: 3111 },
   { name: "errors", port: 3112 },
+  { name: "handoff", port: 3117 },
   { name: "screens", port: 3113 },
   { name: "long", port: 3114 },
+  { name: "nodemo", port: 3118 },
   { name: "safety", port: 3116 },
 ];
 
@@ -16,10 +18,10 @@ export default defineConfig({
   expect: { timeout: 7_000 },
   reporter: "list",
   use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, trace: "retain-on-failure" },
-  projects: groups.map(({ name, port }) => ({ name, testMatch: `${name}.spec.ts`, use: { baseURL: `http://localhost:${port}` } })),
-  webServer: groups.map(({ port }) => ({
+  projects: groups.map(({ name, port }) => ({ name, testMatch: new RegExp(`(${name})\\.spec\\.ts`), use: { baseURL: `http://localhost:${port}` } })),
+  webServer: groups.map(({ name, port }) => ({
     command: `npx next start -p ${port}`,
     port,
-    env: { SYNTAVI_DEV_MENU: "1", SYNTAVI_DEMO_DELAY_MS: "8" },
+    env: { SYNTAVI_DEV_MENU: "1", SYNTAVI_DEMO_DELAY_MS: "8", SYNTAVI_DEMO: name === "nodemo" ? "off" : "on" },
   })),
 });

@@ -1,0 +1,66 @@
+import { pack } from "@/lib/packer";
+import { estimateTokens } from "@/lib/packer/tokens";
+import type { Chat } from "@/lib/storage/types";
+import { scopeOf, sendable } from "./request";
+import type { State } from "./workspace";
+
+export type HandoffSize = "short" | "medium" | "full";
+const MEDIUM_TOKENS = 6_000;
+
+export type Handoff = {
+  text: string;
+  /** An estimate. */
+  tokens: number;
+  /** Files left out because they are blocked from at least one model. */
+  heldBack: string[];
+};
+
+/**
+ * Writes the chat as text to paste into any other AI. Makes no AI request.
+ * The packer chooses what goes in, so removed items stay out here too.
+ */
+export function buildHandoff(state: State, chat: Chat, size: HandoffSize, draft: string): Handoff {
+  const scope = scopeOf(chat);
+  const project = state.projects.find((p) => p.id === chat.projectId);
+  const all = state.messages[chat.id] ?? [];
+  const names = new Map(all.map((m) => [m.id, m.modelName]));
+  const removed = new Set(chat.removed);
+  const history = sendable(all);
+  // We can't know which AI this will be pasted into, so a file blocked from any model stays out.
+  const files = state.files[scope] ?? [];
+  const heldBack = files.filter((f) => f.blockedModels.length).map((f) => f.name);
+  const question = draft.trim();
+
+  const choose = (limit: number, messages: typeof history, withFiles: boolean) => pack({
+    systemInstructions: "", projectInstructions: project?.instructions ?? "",
+    pins: state.pins[scope] ?? [], notes: (state.notes[scope] ?? []).filter((n) => !n.done && n.text.trim()),
+    messages, files: withFiles ? files.filter((f) => !f.blockedModels.length) : [],
+    newMessage: question, query: question || (history.findLast((m) => m.role === "user" && !removed.has(m.id))?.content ?? ""),
+    model: { id: "handoff", name: "another AI", contextTokens: Infinity }, maxOutputTokens: 0, level: "max", limit,
+    removed: chat.removed, forced: chat.forced, previous: null,
+  });
+  const lastTurn = history.filter((m) => !removed.has(m.id)).slice(-2);
+  let packed = size === "medium" ? choose(MEDIUM_TOKENS, history, true) : size === "full" ? choose(Infinity, history, true) : choose(Infinity, lastTurn, false);
+  // Notes and pins always go in, even when they alone pass the medium limit.
+  if (!packed.ok) packed = choose(Infinity, lastTurn, false);
+
+  const out = [...packed.messages];
+  const parts = [
+    `I'm continuing a chat that I started in another AI app. Please read all of this first. ${question ? "Then answer my question at the end." : "Then tell me you're ready for my next question."}`,
+  ];
+  if (project) parts.push(`Project: ${project.name}`);
+  if (out[0]?.role === "system" && (packed.report.some((i) => i.required && i.kind !== "new"))) parts.push(out.shift()!.content);
+  if (question) out.pop();
+  const sent = packed.report.filter((i) => i.kind === "message" && i.sent).map((i) => i.id);
+  if (sent.length) parts.push("=== The chat so far ===");
+  for (const { role, content } of out) {
+    if (role === "system") parts.push(content);
+    else if (sent.length) {
+      const name = names.get(sent.shift()!);
+      parts.push(`${role === "user" ? "Me" : name ? `AI (${name})` : "AI"}:\n${content}`);
+    } else parts.push(content.replace("Background for my next message.", "=== Files ===\nBackground."));
+  }
+  if (question) parts.push(`=== My question ===\n${question}`);
+  const text = parts.join("\n\n");
+  return { text, tokens: estimateTokens(text), heldBack };
+}

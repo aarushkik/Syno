@@ -1,4 +1,5 @@
 import { createFakeProvider, type FakeProvider } from "./fake";
+import { noProvider } from "./none";
 import type { Provider } from "./types";
 
 // Kept on globalThis because Next.js can load this file more than once,
@@ -11,8 +12,11 @@ export function getFakeProvider(): FakeProvider {
 
 /** The AI connection the website uses. Swap the real one in here. */
 export function getProvider(): Provider {
-  return getFakeProvider();
+  return demoOn() ? getFakeProvider() : noProvider;
 }
 
+/** SYNTAVI_DEMO=off turns the demo AI off. */
+const demoOn = () => process.env.SYNTAVI_DEMO?.trim().toLowerCase() !== "off";
+
 export const devMenuEnabled = () =>
-  process.env.NODE_ENV === "development" || process.env.SYNTAVI_DEV_MENU === "1";
+  demoOn() && (process.env.NODE_ENV === "development" || process.env.SYNTAVI_DEV_MENU === "1");

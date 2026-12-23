@@ -26,6 +26,10 @@ export type PackInput = {
   messages: PackMessage[];
   files: PackFile[];
   newMessage: string;
+  /** What to search old messages and files for. Normally the new message. */
+  query?: string;
+  /** Replaces the limit from the saving level and model. Used for handoffs. */
+  limit?: number;
   model: { id: string; name: string; contextTokens: number };
   maxOutputTokens: number;
   level: SavingLevel;

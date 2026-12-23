@@ -1,0 +1,65 @@
+import { expect, test } from "@playwright/test";
+import { answers, questions, send, startEmptyChat, watchRequests } from "./helpers";
+
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+test("a new user can start a project, chat, switch models, hand off, and paste the answer back", async ({ page }) => {
+  const requests = watchRequests(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("History essay");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByLabel("New goal").fill("Finish the essay");
+  await page.getByRole("button", { name: "Add goal" }).click();
+  await expect(page.getByLabel("Goals, number 1")).toHaveValue("Finish the essay");
+  await page.getByRole("button", { name: "New chat in this project" }).click();
+  await send(page, "first question");
+  await page.getByLabel("Model", { exact: true }).selectOption("demo/thinker");
+  await send(page, "second question");
+  await expect(page.getByRole("separator", { name: "Switched to Demo Thinker" })).toBeVisible();
+
+  await page.getByLabel("Message", { exact: true }).fill("third question");
+  await page.getByRole("button", { name: "Handoff" }).click();
+  const preview = page.getByLabel("Preview");
+  const lengths: number[] = [];
+  for (const size of ["Short", "Medium", "Full"]) {
+    await page.getByRole("radio", { name: new RegExp(`^${size}`) }).check();
+    await expect(preview).toHaveValue(/- Finish the essay[\s\S]*third question$/);
+    lengths.push((await preview.inputValue()).length);
+  }
+  expect(lengths[0]).toBeLessThan(lengths[2]!);
+  await preview.fill("my edited text");
+  await page.getByRole("radio", { name: /^Short/ }).check();
+  await page.getByRole("radio", { name: /^Full/ }).check();
+  await expect(preview).toHaveValue("my edited text");
+  await page.getByRole("button", { name: "Copy", exact: true }).last().click();
+  await expect(page.getByText("Copied. Paste it")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("my edited text");
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Paste answer back" }).click();
+  await page.getByRole("button", { name: "Save answer" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Paste the answer first");
+  await page.getByLabel("Which AI").fill("ChatGPT");
+  await page.getByLabel("Its answer").fill("**Bold** answer <img src=x onerror=window.hacked=1>");
+  await page.getByRole("button", { name: "Save answer" }).click();
+  await expect(page.getByRole("article", { name: "ChatGPT" })).toContainText("Bold answer");
+  await expect(page.getByRole("separator", { name: "Switched to ChatGPT" })).toBeVisible();
+  await expect(questions(page)).toHaveCount(3);
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
+  expect(await page.evaluate(() => (window as { hacked?: number }).hacked)).toBeUndefined();
+  await page.reload();
+  await expect(answers(page)).toHaveCount(3);
+  expect(requests).toHaveLength(2);
+});
+
+test("when the browser blocks copying, the text is selected and the keys to press are shown", async ({ page }) => {
+  await startEmptyChat(page);
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("blocked")); });
+  await page.getByRole("button", { name: "Handoff" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByText("press Ctrl+C")).toBeVisible();
+  const box = page.getByLabel("Preview");
+  await expect(box).toBeFocused();
+  expect(await box.evaluate((el: HTMLTextAreaElement) => el.selectionEnd - el.selectionStart === el.value.length && el.value.length > 0)).toBe(true);
+});

@@ -36,6 +36,8 @@ const EMPTY: State = {
 };
 const SAVE_EVERY_MS = 400;
 const newId = () => crypto.randomUUID();
+const titleFrom = (text: string) => text.trim().split("\n")[0]!.slice(0, 60);
+const DELETED = "This chat was deleted in another tab.";
 const without = <T>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
 type Plan = (messages: Message[]) => {
@@ -115,6 +117,17 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
   };
 
   const lockName = (chatId: string) => `syntavi-answer-${chatId}`;
+  /** Runs work that adds messages, unless another tab is already adding some to this chat. */
+  const withLock = async (chatId: string, work: () => Promise<string | null>): Promise<string | null> => {
+    let problem: string | null = null;
+    let ran = false;
+    // Another tab may hold the lock for a moment just to look at it, so try a few times.
+    for (let i = 0; i < 3 && !ran; i++) {
+      if (i) await new Promise((r) => setTimeout(r, 50));
+      ran = await locks.tryRun(lockName(chatId), async () => { problem = await work(); });
+    }
+    return ran ? problem : "This chat is getting an answer in another tab. Wait for it to finish, then send.";
+  };
   const readChat = async (chatId: string) => {
     const { messages, draft } = await storage.loadChat(chatId);
     if (!messages.some((m) => m.status === "streaming")) return { messages, draft };
@@ -169,16 +182,8 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     set({ running: { ...state.running, [chatId]: true } });
     const controller = new AbortController();
     runs.set(chatId, controller);
-    let problem: string | null = null;
     try {
-      const work = async () => { problem = await answerInto(controller, chatId, ...rest); };
-      let ran = false;
-      // Another tab may hold the lock for a moment just to look at it, so try a few times.
-      for (let i = 0; i < 3 && !ran; i++) {
-        if (i) await new Promise((r) => setTimeout(r, 50));
-        ran = await locks.tryRun(lockName(chatId), work);
-      }
-      return ran ? problem : "This chat is getting an answer in another tab. Wait for it to finish, then send.";
+      return await withLock(chatId, () => answerInto(controller, chatId, ...rest));
     } finally {
       runs.delete(chatId);
       set({ running: without(state.running, chatId) as State["running"] });
@@ -192,7 +197,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     try {
       await openChat(chatId);
       await readLatest(chatId);
-      if (!findChat(chatId)) return "This chat was deleted in another tab.";
+      if (!findChat(chatId)) return DELETED;
       const chat = { ...mustFindChat(chatId), ...(modelId ? { modelId } : {}) };
       const model = state.models?.find((m) => m.id === chat.modelId);
       if (!model) return "This model isn't available. Pick another model.";
@@ -212,7 +217,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const after = [...kept, ...(userMessage ? [{ ...userMessage, order }] : []), reply];
       const change: Partial<Chat> = {
         modelId: chat.modelId, updatedAt: now, packState: packed.state,
-        ...(chat.title === NEW_CHAT_TITLE && userMessage ? { title: text.trim().split("\n")[0]!.slice(0, 60) } : {}),
+        ...(chat.title === NEW_CHAT_TITLE && userMessage ? { title: titleFrom(text) } : {}),
       };
       const usage: UsageRecord = { id: requestId, at: now, modelId: model.id, modelName: model.name, sentTokens: packed.sentTokens, fullTokens: packed.fullTokens };
       const keptIds = new Set(after.map((m) => m.id));
@@ -229,9 +234,9 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
         ...(userMessage ? { drafts: { ...state.drafts, [chatId]: "" } } : {}),
       });
 
-      const saveReply = async () => {
+      const saveReply = async (ending: Partial<Message> = {}) => {
         const current = state.messages[chatId]?.find((m) => m.id === reply.id);
-        if (current && findChat(chatId)) await save({ messages: [current] });
+        if (current && findChat(chatId)) await save({ messages: [{ ...current, ...ending }] });
       };
       let content = "";
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -246,7 +251,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
             timer ??= setTimeout(() => {
               timer = undefined;
               saveReply().catch(() => {}); // already shown as a storage problem
-            }, SAVE_EVERY_MS);
+            }, content === event.text ? 0 : SAVE_EVERY_MS); // the first words are saved right away
           } else if (event.type === "error") {
             const { type: _, ...error } = event;
             ending = { status: "incomplete", error };
@@ -256,8 +261,8 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
         }
       }
       clearTimeout(timer);
-      patchMessage(chatId, reply.id, ending);
-      await saveReply();
+      // Saved before it is shown as finished, so a quick refresh can't lose it.
+      await saveReply(ending).finally(() => patchMessage(chatId, reply.id, ending));
       return null;
     } catch (error) {
       // Only storage problems reach here. The api turns its own failures into events.
@@ -382,6 +387,34 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       }));
     },
     stop,
+    /** Saves an answer copied from another AI. Makes no AI request. Returns a problem to show, or null. */
+    async pasteAnswer(chatId: string, { question, answer, aiName }: { question: string; answer: string; aiName: string }): Promise<string | null> {
+      if (!answer.trim()) return "Paste the answer first.";
+      if (!aiName.trim()) return "Add the name of the AI that wrote it.";
+      return withLock(chatId, async () => {
+        await openChat(chatId);
+        await readLatest(chatId);
+        const chat = findChat(chatId);
+        if (!chat) return DELETED;
+        const now = Date.now();
+        const before = state.messages[chatId] ?? [];
+        const order = (before.at(-1)?.order ?? 0) + 1;
+        const base = { chatId, createdAt: now, status: "complete" as const };
+        const added: Message[] = [
+          ...(question.trim() ? [{ ...base, id: newId(), order, role: "user" as const, content: question }] : []),
+          { ...base, id: newId(), order: order + 1, role: "assistant", content: answer, modelName: aiName.trim().slice(0, 60) },
+        ];
+        const change = { updatedAt: now, ...(chat.title === NEW_CHAT_TITLE ? { title: titleFrom(question.trim() || `Answer from ${aiName.trim()}`) } : {}) };
+        const clearDraft = !!question.trim() && state.drafts[chatId]?.trim() === question.trim();
+        await save({ patchChats: [{ id: chatId, change }], messages: added, ...(clearDraft ? { drafts: [{ chatId, text: "" }] } : {}) });
+        set({
+          chats: state.chats.map((c) => (c.id === chatId ? { ...c, ...change } : c)),
+          messages: { ...state.messages, [chatId]: [...before, ...added] },
+          ...(clearDraft ? { drafts: { ...state.drafts, [chatId]: "" } } : {}),
+        });
+        return null;
+      });
+    },
     /** Asks the last question again. Only ever called by a click, because it uses another request. */
     async retry(chatId: string, modelId?: string) {
       await openChat(chatId);

@@ -71,7 +71,7 @@ function background(recalled: Entry[], sections: FileSection[]): string {
 /** Decides what is sent to the AI. Reads its input, never changes it, and never calls an AI. */
 export function pack(input: PackInput): PackResult {
   const { model, level, previous, newMessage } = input;
-  const limit = Math.max(0, Math.min(LEVEL_LIMITS[level], Math.floor((model.contextTokens - input.maxOutputTokens) * 0.9)));
+  const limit = input.limit ?? Math.max(0, Math.min(LEVEL_LIMITS[level], Math.floor((model.contextTokens - input.maxOutputTokens) * 0.9)));
   const removed = new Set(input.removed);
   const forced = new Set(input.forced.filter((id) => !removed.has(id)));
 
@@ -217,7 +217,7 @@ export function pack(input: PackInput): PackResult {
     seenParts.add(s.text);
   }
 
-  const scored = scoreCandidates(newMessage, entries, usable);
+  const scored = scoreCandidates(input.query ?? newMessage, entries, usable);
 
   /** Adds the best matches among items not sent yet, then the start of files where nothing matched. */
   const addMatches = (cap: number, addMessage: (e: Entry, cap: number, reason: string) => boolean) => {
