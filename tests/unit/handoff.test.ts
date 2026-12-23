@@ -65,6 +65,22 @@ describe("handoff", () => {
     expect(text("full").text).toContain("FINE-FILE");
     expect(text("full").heldBack).toEqual(["s.txt"]);
   });
+  it("names the right AI even when a long message is only sent in part", async () => {
+    const { ws, net } = await setup();
+    const chat = await ws.createChat(null);
+    await ws.setModel(chat.id, "b");
+    net.script = answer("filler text about nothing. ".repeat(1500) + "The zebra is Milo. " + "more filler text. ".repeat(900));
+    await ws.send(chat.id, "hello");
+    await ws.setModel(chat.id, "a");
+    for (let i = 0; i < 4; i++) {
+      net.script = answer(`short reply ${i}`);
+      await ws.send(chat.id, `next ${i}`);
+    }
+    const { text } = buildHandoff(ws.get(), ws.get().chats[0]!, "medium", "zebra name?");
+    expect(text).toContain("Milo");
+    expect(text).not.toContain("AI (Model B):\nshort reply");
+    expect(text.match(/AI \(Model A\):\nshort reply/g)).toHaveLength(4);
+  });
   it("works on an empty chat and makes no AI request", async () => {
     const { ws, requests } = await setup();
     const chat = await ws.createChat(null);

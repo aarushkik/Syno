@@ -21,7 +21,7 @@ export function FileList({ scope, chat }: { scope: Scope; chat?: Chat }) {
         {!chat && <FileButton scope={scope} onProblem={setProblem} />}
       </div>
       <p role="alert" className="text-bad">{problem}</p>
-      {!files.length && <p className="mt-1 text-sm text-soft">No files yet. Text, Markdown, CSV, JSON, and code files up to 1 MB work.</p>}
+      {!files.length && <p className="mt-1 text-sm text-soft">No files yet. Choose Add file. Text, Markdown, CSV, JSON, and code files up to 1 MB work.</p>}
       <ul>
         {files.map((file) => {
           const choice = chat?.removed.includes(file.id) ? "removed" : chat?.forced.includes(file.id) ? "forced" : null;

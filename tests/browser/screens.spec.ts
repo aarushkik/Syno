@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { panel, send, startEmptyChat, watchRequests } from "./helpers";
+import { answers, panel, send, startEmptyChat, watchRequests } from "./helpers";
 
 const noSidewaysScroll = async (page: import("@playwright/test").Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -87,4 +87,83 @@ test("fits a 360px phone, with both side panels sliding in", async ({ page }) =>
   await noSidewaysScroll(page);
   await page.goto("/#/usage");
   await noSidewaysScroll(page);
+});
+
+test("the whole journey works with only the keyboard", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Try the sample project" })).toBeVisible();
+  /** Presses Tab until the wanted control has focus. */
+  const tabTo = async (name: RegExp, key = "Tab") => {
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press(key);
+      const focused = await page.evaluate(() => {
+        const el = document.activeElement as HTMLInputElement | null;
+        return el?.getAttribute("aria-label") ?? el?.labels?.[0]?.textContent ?? el?.textContent ?? "";
+      });
+      if (name.test(focused.trim())) return;
+    }
+    throw new Error(`Couldn't reach ${name} with ${key}`);
+  };
+  await tabTo(/^New project$/);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Keys only");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keys only");
+  await tabTo(/^New goal$/);
+  await page.keyboard.type("Use no mouse");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Goals, number 1")).toHaveValue("Use no mouse");
+  await tabTo(/^New chat in this project$/, "Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
+  await page.keyboard.type("hello");
+  await page.keyboard.press("Enter");
+  await expect(answers(page).getByRole("button", { name: "Retry" })).toBeVisible();
+  await tabTo(/^Model$/);
+  await page.keyboard.type("Demo Thinker");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("demo/thinker");
+  await tabTo(/^Message$/, "Shift+Tab");
+  await page.keyboard.type("again");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("separator")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
+  await tabTo(/^Pin$/, "Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(panel(page).locator("[data-kind=pin]")).toHaveCount(1);
+  await tabTo(/^Handoff$/, "Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Preview")).toHaveValue(/Use no mouse/);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Handoff" })).toBeFocused();
+  await tabTo(/^Paste answer back$/);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Claude");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Pasted by keyboard");
+  await tabTo(/^Save answer$/);
+  await page.keyboard.press("Enter");
+  await expect(answers(page).last()).toContainText("Pasted by keyboard");
+});
+
+test("every empty screen says what to do next", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("A project shares notes")).toBeVisible();
+  await expect(page.getByText("No chats here yet. Choose New chat.")).toBeVisible();
+  await page.evaluate(() => { location.hash = "/usage"; });
+  await expect(page.getByText("Send a message and it will be counted here")).toBeVisible();
+  await page.getByLabel("Search chats").fill("zzz");
+  await expect(page.getByText("Try another word")).toBeVisible();
+  await page.getByLabel("Search chats").fill("");
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("Empty one");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByText("No files yet. Choose Add file.")).toBeVisible();
+  await page.getByRole("button", { name: "New chat in this project" }).click();
+  await expect(page.getByText("Type a question below")).toBeVisible();
+  const chat = page.url();
+  await page.goto("about:blank");
+  await page.goto("/"); // opening the site again goes back to the last chat, not the welcome
+  await expect(page).toHaveURL(chat);
+  await page.evaluate(() => { location.hash = "/chat/gone"; });
+  await expect(page.getByRole("heading", { name: "What are you working on?" })).toBeVisible();
 });

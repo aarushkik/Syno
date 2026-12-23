@@ -11,6 +11,9 @@ const PACK_TO = 0.6;
 const RECENT_COUNT = 6;
 /** Room kept for file parts and old facts that change with each question. */
 const CHANGING_SHARE = 0.15;
+/** Messages at least this long can be sent in part when they don't fit whole. */
+const LONG_MESSAGE = 800;
+const EXCERPT_PARTS = 3;
 /** Matches weaker than this share of the best match are ignored. */
 const WEAK_MATCH = 0.2;
 
@@ -22,7 +25,7 @@ const gapNote = (count: number) =>
 const NOTE_COST = estimateTokens(gapNote(999_999));
 
 type Out = ChatRequest["messages"];
-type Entry = { message: PackMessage; content: string; full: string; shortened: boolean };
+type Entry = { message: PackMessage; content: string; full: string; shortened: boolean; /** Set when only the matching parts are sent. */ excerpt?: string };
 
 /** Stops text from closing its own label and pretending to be something else. */
 const seal = (text: string) => text.replace(/<(?=\/?(?:file|earlier_message)\b)/gi, "<\u200b");
@@ -31,7 +34,7 @@ const attribute = (text: string) => text.replace(/["<>\r\n]/g, "_");
 const fileBlock = (first: FileSection, last: FileSection, text: string) =>
   `<file name="${attribute(first.file.name)}" lines="${first.firstLine}-${last.lastLine}">\n${seal(text)}\n</file>`;
 const recalledBlock = (entry: Entry) =>
-  `<earlier_message from="${entry.message.role}">\n${seal(entry.content)}\n</earlier_message>`;
+  `<earlier_message from="${entry.message.role}"${entry.excerpt ? ' part="yes"' : ""}>\n${seal(entry.excerpt ?? entry.content)}\n</earlier_message>`;
 
 const preview = (text: string) => {
   const line = text.slice(0, 200).replace(/\s+/g, " ").trim();
@@ -131,14 +134,16 @@ export function pack(input: PackInput): PackResult {
       const { id, role } = entry.message;
       const sent = rest.ok && (kept.has(id) || recalledIds.has(id));
       if (!sent) hidden += estimateTokens(entry.full);
-      else if (entry.shortened) hidden += Math.max(0, estimateTokens(entry.full) - estimateTokens(entry.content));
+      const used = entry.excerpt ?? entry.content;
+      if (sent && used !== entry.full) hidden += Math.max(0, estimateTokens(entry.full) - estimateTokens(used));
       let reason = removed.has(id) ? "You removed it."
         : reasons.get(id) ?? (sent ? (rest.trimmed ? "Added since the last trim." : "Everything fits, so nothing is left out.") : "Older, and doesn't match your message.");
-      if (sent && entry.shortened) reason += " This long log was shortened to its start and end.";
+      if (sent && entry.shortened && !entry.excerpt) reason += " This long log was shortened to its start and end.";
       report.push({
         id, kind: "message", label: role === "user" ? "You" : "AI answer", preview: preview(entry.full),
-        tokens: estimateTokens(sent ? entry.content : entry.full), sent, required: false,
+        tokens: estimateTokens(sent ? used : entry.full), sent, required: false,
         choice: removed.has(id) ? "removed" : forced.has(id) ? "forced" : null, reason,
+        ...(sent && recalledIds.has(id) ? { background: true } : {}),
       });
     }
     for (const s of sections) {
@@ -219,12 +224,31 @@ export function pack(input: PackInput): PackResult {
 
   const scored = scoreCandidates(input.query ?? newMessage, entries, usable);
 
+  /** For a message too long to send whole: sends its best matching parts instead. */
+  const addExcerpt = (entry: Entry, cap: number) => {
+    if (estimateTokens(entry.full) < LONG_MESSAGE) return false;
+    const parts = splitFile({ id: "", name: "", text: entry.full, blockedModels: [] });
+    const scores = rank(input.query ?? newMessage, parts.map((p) => p.text));
+    const best = Math.max(...scores);
+    if (!best) return false;
+    const ranked = parts.map((part, i) => ({ part, score: scores[i]! })).filter((x) => x.score >= best * WEAK_MATCH)
+      .sort((a, b) => b.score - a.score).slice(0, EXCERPT_PARTS);
+    // Use as many of the best parts as fit.
+    for (; ranked.length; ranked.pop()) {
+      const chosenParts = ranked.map((x) => x.part).sort((a, b) => a.index - b.index);
+      entry.excerpt = chosenParts.map((p, i) => (i && p.index !== chosenParts[i - 1]!.index + 1 ? "[...]\n" : "") + p.text).join("");
+      if (tryBackground(entry, cap, "Too long to send whole, so only the matching parts are sent.")) return true;
+    }
+    delete entry.excerpt;
+    return false;
+  };
+
   /** Adds the best matches among items not sent yet, then the start of files where nothing matched. */
   const addMatches = (cap: number, addMessage: (e: Entry, cap: number, reason: string) => boolean) => {
     for (const { entry, section, reason } of scored) {
       const id = section?.id ?? entry!.message.id;
       if (removed.has(id) || copies.has(id) || kept.has(id) || (section && chosen.has(section)) || (entry && recalled.has(entry))) continue;
-      const added = section ? tryBackground(section, cap, reason) : addMessage(entry!, cap, reason);
+      const added = section ? tryBackground(section, cap, reason) : addMessage(entry!, cap, reason) || addExcerpt(entry!, cap);
       if (!added) reasons.set(id, "Matches your message, but there wasn't enough room.");
     }
     for (const file of input.files) {
@@ -275,7 +299,7 @@ export function pack(input: PackInput): PackResult {
   addMatches(target, tryKeep);
   // Use what is left for the next most recent messages.
   for (const e of available.toReversed()) {
-    if (kept.has(e.message.id) || copies.has(e.message.id)) continue;
+    if (kept.has(e.message.id) || copies.has(e.message.id) || recalled.has(e)) continue;
     if (!tryKeep(e, target, "Recent, and there was room.")) break;
   }
   const last = entries.at(-1);

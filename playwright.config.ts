@@ -6,6 +6,7 @@ const groups = [
   { name: "errors", port: 3112 },
   { name: "handoff", port: 3117 },
   { name: "screens", port: 3113 },
+  { name: "quality", port: 3119 },
   { name: "long", port: 3114 },
   { name: "nodemo", port: 3118 },
   { name: "safety", port: 3116 },

@@ -4,7 +4,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Syntavi",
+  title: { default: "Syntavi: switch AI models without starting over", template: "%s | Syntavi" },
   description: "Chat with different AI models in one place, and switch without losing your work.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };

@@ -69,7 +69,8 @@ function Screen({ hash, panelOpen, setPanel }: { hash: string; panelOpen: boolea
 }
 
 function Home() {
-  const welcomed = useWs((s) => s.settings.welcomed);
+  // Starting from the side list counts too, so the welcome doesn't come back.
+  const welcomed = useWs((s) => s.settings.welcomed || s.chats.length > 0 || s.projects.length > 0);
   const latest = useWs((s) => s.chats.reduce<(typeof s.chats)[number] | null>((a, b) => (!a || b.updatedAt > a.updatedAt ? b : a), null));
   const fresh = useRef(!window.location.hash);
   // Opening the site goes back to where you were.

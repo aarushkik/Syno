@@ -126,6 +126,28 @@ describe("4. packing down", () => {
   });
 });
 
+describe("4d. a long message that doesn't fit whole", () => {
+  const article = Array.from({ length: 90 }, (_, i) => (i === 45 ? "The bridge will cost 4.2 million dollars." : filler(i, 60))).join("\n\n");
+  const messages = () => {
+    const m = chat(60, 100);
+    m[5] = { id: "long", role: "user", content: article };
+    return m;
+  };
+  it("sends only the matching parts, and says so to you and the AI", () => {
+    const r = pack(input({ level: "max", messages: messages(), newMessage: "How much will the bridge cost?" }));
+    expect(all(r)).toContain("4.2 million");
+    expect(all(r)).toMatch(/<earlier_message from="user" part="yes">/);
+    expect(item(r, "long")).toMatchObject({ sent: true });
+    expect(item(r, "long").reason).toMatch(/matching parts/i);
+    expect(item(r, "long").tokens).toBeLessThan(2000);
+    expect(total(r)).toBeLessThanOrEqual(r.limit);
+    expect(r.fullTokens).toBeGreaterThan(estimateTokens(article));
+  });
+  it("still never sends a removed one", () => {
+    expect(all(pack(input({ level: "max", messages: messages(), removed: ["long"], newMessage: "bridge cost?" })))).not.toContain("4.2 million");
+  });
+});
+
 describe("5. gaps", () => {
   it("tells the AI how many messages were left out", () => {
     const r = pack(input({ messages: chat(100) }));
@@ -269,7 +291,7 @@ describe("limit holds for many shapes of chat", () => {
     for (let round = 0; round < 60; round++) {
       let messages = chat(Math.floor(random() * 120), 1 + Math.floor(random() * 900));
       const files = random() > 0.5 ? [{ id: "f", name: "f.txt", text: filler(5, random() * 9000), blockedModels: [] }] : [];
-      const base = input({ level: "max", files, newMessage: filler(3, 1 + random() * 1500), forced: ["m1", "m5", "f"] });
+      const base = input({ level: "max", files, newMessage: filler(Math.floor(random() * 100), 1 + random() * 1500), forced: ["m1", "m5", "f"] });
       let previous: PackInput["previous"] = null;
       for (let turn = 0; turn < 3; turn++) {
         const r = pack({ ...base, messages, previous });

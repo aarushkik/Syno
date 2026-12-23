@@ -53,13 +53,13 @@ export function Sidebar({ hash }: { hash: string }) {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         {wanted ? (
           <section aria-label="Search results">
-            <p role="status" className="px-3 py-1 text-sm text-soft">{found.length ? `${found.length} found` : `Nothing found for “${query.trim()}”.`}</p>
+            <p role="status" className="px-3 py-1 text-sm text-soft">{found.length ? `${found.length} found` : `Nothing found for “${query.trim()}”. Try another word.`}</p>
             <ul>{found}</ul>
           </section>
         ) : (
           <>
             <div className="mt-2 flex items-center justify-between"><h2 className="px-3 text-sm font-bold text-soft">Projects</h2><button className="link" onClick={() => setNaming(true)}>New project</button></div>
-            {!projects.length && <p className="px-3 py-1 text-sm text-soft">A project shares instructions, pins, and files between its chats.</p>}
+            {!projects.length && <p className="px-3 py-1 text-sm text-soft">A project shares notes, pins, and files between its chats. Choose New project to make one.</p>}
             {projects.map((project) => (
               <section key={project.id} aria-label={project.name} className="mt-1">
                 <div className="flex items-center">
@@ -71,7 +71,7 @@ export function Sidebar({ hash }: { hash: string }) {
               </section>
             ))}
             <h2 className="mt-5 px-3 text-sm font-bold text-soft">Chats</h2>
-            {loose.length ? <ul className="mt-1">{loose.map((c) => row(c))}</ul> : <p className="px-3 py-1 text-sm text-soft">No chats outside a project yet.</p>}
+            {loose.length ? <ul className="mt-1">{loose.map((c) => row(c))}</ul> : <p className="px-3 py-1 text-sm text-soft">No chats here yet. Choose New chat.</p>}
           </>
         )}
       </div>

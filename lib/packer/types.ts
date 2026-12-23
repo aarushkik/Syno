@@ -52,6 +52,8 @@ export type PackReportItem = {
   required: boolean;
   choice: "removed" | "forced" | null;
   reason: string;
+  /** Sent near the end as background, instead of in its place in the chat. */
+  background?: boolean;
   /** For file sections: the file they belong to. */
   fileId?: string;
 };

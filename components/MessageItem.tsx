@@ -47,11 +47,11 @@ export const MessageItem = memo(function MessageItem({ message, switched, pins, 
         </div>
       )}
       <article aria-label={user ? "You" : message.modelName} data-role={role} className={`mb-7 ${user ? "ml-auto w-fit max-w-[88%] rounded-lg bg-side px-4 py-3" : ""}`}>
-        {!user && (
-          <p className="mb-1.5 text-sm font-bold text-accent">
+        {user ? <h2 className="sr-only">You</h2> : (
+          <h2 className="mb-1.5 text-sm font-bold text-accent">
             {message.modelName}
             {status === "incomplete" && <span className="ml-2 rounded border border-bad px-1.5 font-normal text-bad">Incomplete</span>}
-          </p>
+          </h2>
         )}
         {message.superseded
           ? <details><summary className="text-sm text-soft">Earlier try. Not sent to the AI.</summary><div className="mt-2">{text}</div></details>

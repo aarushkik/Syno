@@ -23,7 +23,7 @@ export function Welcome() {
         <h2 className="mt-10 text-lg font-bold">Good to know</h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-5">
           {noAi ? <li>No AI is connected here. Use Handoff to copy your chat to any AI app, then paste the answer back.</li> : <li>The AI models here are demos. Their answers are made up.</li>}
-          <li>Chats are saved only in this browser. Clearing its data deletes them.</li>
+          <li>Chats are saved only in this browser. Clearing its data deletes them. <a className="text-accent underline" href="/privacy">Read about privacy</a></li>
           <li>With real models, switching models sends your chat to a different company.</li>
         </ul>
       </div>

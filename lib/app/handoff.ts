@@ -51,14 +51,14 @@ export function buildHandoff(state: State, chat: Chat, size: HandoffSize, draft:
   if (project) parts.push(`Project: ${project.name}`);
   if (out[0]?.role === "system" && (packed.report.some((i) => i.required && i.kind !== "new"))) parts.push(out.shift()!.content);
   if (question) out.pop();
-  const sent = packed.report.filter((i) => i.kind === "message" && i.sent).map((i) => i.id);
+  const sent = packed.report.filter((i) => i.kind === "message" && i.sent && !i.background).map((i) => i.id);
   if (sent.length) parts.push("=== The chat so far ===");
   for (const { role, content } of out) {
     if (role === "system") parts.push(content);
     else if (sent.length) {
       const name = names.get(sent.shift()!);
       parts.push(`${role === "user" ? "Me" : name ? `AI (${name})` : "AI"}:\n${content}`);
-    } else parts.push(content.replace("Background for my next message.", "=== Files ===\nBackground."));
+    } else parts.push(content.replace("Background for my next message.", "=== Background ===\n"));
   }
   if (question) parts.push(`=== My question ===\n${question}`);
   const text = parts.join("\n\n");

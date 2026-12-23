@@ -78,7 +78,7 @@ export function ChatScreen({ id, panelOpen, setPanel }: { id: string; panelOpen:
             {loaded && !messages.length && (
               <div className="py-8">
                 <h2 className="text-2xl font-bold">Ask your first question</h2>
-                <p className="mt-2 text-soft">You can change models at any time. “What gets sent” shows exactly what the next model will read.</p>
+                <p className="mt-2 text-soft">{models?.length === 0 ? "Type a question below, then choose Handoff to ask any AI app." : "Type a question below and press Send. You can change models at any time. “What gets sent” shows exactly what the model will read."}</p>
               </div>
             )}
             {messages.map((m, i) => {

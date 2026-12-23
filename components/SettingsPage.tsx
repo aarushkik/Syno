@@ -41,7 +41,7 @@ export function SettingsPage() {
           </fieldset>
         ))}
         <h2 className="mt-8 text-lg font-bold">Your data</h2>
-        <p className="text-soft">Everything is saved in this browser only. Clearing the browser's site data deletes it. To move to another browser, export here and import there.</p>
+        <p className="text-soft">Everything is saved in this browser only. Clearing the browser's site data deletes it. To move to another browser, export here and import there. <a className="text-accent underline" href="/privacy">What is saved, and what is sent</a></p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="btn" onClick={() => ws.exportAll().then((data) => { download("syntavi-export.json", JSON.stringify(data, null, 2), "application/json"); setNote("Exported."); }, () => setNote("The export didn't work. Reload the page and try again."))}>Export all data</button>
           <ImportButton />
