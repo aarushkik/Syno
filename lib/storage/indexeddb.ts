@@ -147,7 +147,7 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
     async exportAll() {
       const db = await open();
       const all = await Promise.all(STORES.map((store) => db.getAll(store)));
-      return { app: "Syntavi", version: 1, ...Object.fromEntries(STORES.map((store, i) => [store, all[i]])) };
+      return { app: "Syntavi", version: 2, ...Object.fromEntries(STORES.map((store, i) => [store, all[i]])) };
     },
     async deleteAll() {
       const tx = await writeAll();

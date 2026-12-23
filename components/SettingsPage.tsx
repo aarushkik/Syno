@@ -3,6 +3,7 @@ import { useState } from "react";
 import { download } from "@/lib/app/export";
 import type { Settings } from "@/lib/storage/types";
 import { go, run, useWs, ws } from "./hooks";
+import { ImportButton } from "./ImportButton";
 import { Confirm } from "./Modal";
 
 type Choice = "level" | "answerLength" | "theme";
@@ -40,9 +41,10 @@ export function SettingsPage() {
           </fieldset>
         ))}
         <h2 className="mt-8 text-lg font-bold">Your data</h2>
-        <p className="text-soft">Everything is saved in this browser only. Clearing the browser's site data deletes it.</p>
+        <p className="text-soft">Everything is saved in this browser only. Clearing the browser's site data deletes it. To move to another browser, export here and import there.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="btn" onClick={() => ws.exportAll().then((data) => { download("syntavi-export.json", JSON.stringify(data, null, 2), "application/json"); setNote("Exported."); }, () => setNote("The export didn't work. Reload the page and try again."))}>Export all data</button>
+          <ImportButton />
           <button className="btn-bad" onClick={() => setDeleting(true)}>Delete all data</button>
         </div>
         <p role="status" className="mt-2">{note}</p>

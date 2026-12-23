@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Pin } from "@/lib/storage/types";
+import { download, safeFileName } from "@/lib/app/export";
 import { NoteLists } from "./NoteLists";
 import { FileList } from "./FileList";
 import { go, run, useWs, ws } from "./hooks";
@@ -13,6 +14,7 @@ export function ProjectPage({ id }: { id: string }) {
   const project = useWs((s) => s.projects.find((p) => p.id === id))!;
   const pins = useWs((s) => s.pins[scope]) ?? NONE;
   const [deleting, setDeleting] = useState(false);
+  const [note, setNote] = useState("");
   useEffect(() => run(ws.openScope(scope)), [scope]);
   return (
     <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto px-4 py-8 outline-none sm:px-10">
@@ -53,7 +55,13 @@ export function ProjectPage({ id }: { id: string }) {
           </form>
         </section>
         <FileList scope={scope} />
-        <button className="btn-bad mt-10" onClick={() => setDeleting(true)}>Delete project</button>
+        <h2 className="mt-10 font-bold">Move or delete</h2>
+        <p className="text-sm text-soft">To use this project in another browser, export it here, then choose Import in Settings there.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button className="btn" onClick={() => ws.exportProject(id).then((data) => { download(`${safeFileName(project.name)}.syntavi.json`, JSON.stringify(data), "application/json"); setNote("Exported. Look in your downloads."); }, () => setNote("The export didn't work. Reload the page and try again."))}>Export project</button>
+        <button className="btn-bad" onClick={() => setDeleting(true)}>Delete project</button>
+        </div>
+        <p role="status" className="mt-2">{note}</p>
       </div>
       {deleting && <Confirm title="Delete this project?" text={`“${project.name}”, all its chats, pins, and files will be gone for good.`} action="Delete project" onClose={() => setDeleting(false)}
         onConfirm={() => { go("/"); run(ws.deleteProject(id)); }} />}

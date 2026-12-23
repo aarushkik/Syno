@@ -3,6 +3,7 @@ import type { NoteKind } from "@/lib/packer/types";
 import type { Api } from "@/lib/client/api";
 import type { Chat, Message, Note, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "@/lib/storage/types";
 import type { Locks } from "./locks";
+import { projectExport, readImport } from "./transfer";
 import { fileProblem } from "./file-rules";
 import { answerTokens, buildPack, scopeOf } from "./request";
 
@@ -458,6 +459,15 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     loadUsage: () => storage.loadUsage(),
     search: (text: string) => storage.searchMessages(text),
     exportAll: () => storage.exportAll(),
+    exportProject: (id: string) => projectExport(storage, id),
+    /** Adds the projects and chats from an export file. Throws a message to show if the file can't be used. */
+    async importData(text: string) {
+      const changes = readImport(text);
+      const { projects = [], chats = [] } = changes;
+      await save(changes);
+      set({ projects: [...state.projects, ...projects], chats: [...state.chats, ...chats] });
+      return { projects: projects.length, chats: chats.length, ...(projects[0] ? { projectId: projects[0].id } : {}) };
+    },
     async deleteAll() {
       for (const controller of runs.values()) controller.abort();
       await storage.deleteAll();

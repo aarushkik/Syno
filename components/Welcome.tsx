@@ -1,4 +1,5 @@
 "use client";
+import { ImportButton } from "./ImportButton";
 import { createSampleProject } from "@/lib/app/sample";
 import { go, run, ws } from "./hooks";
 
@@ -17,6 +18,7 @@ export function Welcome() {
           <button className="btn-main min-h-12 px-5" onClick={() => open(() => createSampleProject(ws))}>Try the sample project</button>
           <button className="btn min-h-12 px-5" onClick={() => open(async () => (await ws.createChat(null)).id)}>Start an empty chat</button>
         </div>
+        <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-soft">Coming from another browser? <ImportButton /></div>
         <h2 className="mt-10 text-lg font-bold">Good to know</h2>
         <ul className="mt-2 list-disc space-y-1.5 pl-5">
           <li>The AI models here are demos. Their answers are made up, and nothing leaves your computer.</li>

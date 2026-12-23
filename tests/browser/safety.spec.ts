@@ -75,3 +75,22 @@ test("script code in messages, names, files, and pins never runs", async ({ page
   await expect(questions(page)).toHaveCount(1);
   await notHacked(page);
 });
+
+test("a project moves to another browser through a file", async ({ page, browser }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the sample project" }).click();
+  await send(page, "move me");
+  await page.getByRole("link", { name: "Sample: Biology test" }).first().click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export project" }).click();
+  const path = await (await download).path();
+  const other = await (await browser.newContext()).newPage();
+  await other.goto(page.url().split("#")[0]!);
+  await other.locator("input[type=file]").setInputFiles({ name: "wrong.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await expect(other.getByText("isn't a Syntavi export file")).toBeVisible();
+  await other.locator("input[type=file]").setInputFiles(path);
+  await expect(other.getByRole("heading", { level: 1 })).toHaveText("Sample: Biology test");
+  await expect(other.getByLabel("Goals, number 1")).toHaveValue(/chapters 4 to 6/);
+  await other.getByRole("link", { name: "Sample chat" }).click();
+  await expect(questions(other)).toContainText("move me");
+});
