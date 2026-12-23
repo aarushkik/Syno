@@ -26,7 +26,7 @@ Please don't change `lib/contract.ts`, `lib/packer/`, `lib/app/`, or `components
    }
    ```
 
-2. Return it from `getProvider()` in `lib/providers/index.ts`. Keep `getFakeProvider()`, because the error menu and tests use it.
+2. Return it from `getProvider()` in `lib/providers/index.ts`. Right now it returns the demo, or nothing when `SYNTAVI_DEMO=off`. Keep `getFakeProvider()`, because the error menu and tests use it.
 3. Copy `.env.example` to `.env.local` and put the key there.
 
 The API routes already check input, turn your events into lines, and handle cancelling. `getProvider()` takes no user yet. If each person connects their own account, you will need to pass in who is asking.
@@ -83,6 +83,7 @@ The answer is one JSON event per line, ending with exactly one `done` or `error`
 - **One `chat()` call makes exactly one AI request.** Never retry or change models by yourself. Failed tries can count toward the daily limit.
 - When `signal` aborts, cancel the AI request. Passing `signal` to `fetch` does this.
 - Leave out `inputTokens` and `outputTokens` if you don't know them.
+- Token sizes from the website are guesses (characters divided by 4). Japanese, Chinese, and similar text can be several times bigger, so a request may really be too long. Return `too_long` when that happens.
 - `messages` can have `system` messages in the middle (notes about left-out messages) and two `user` messages in a row (background, then the question). Send them in the same order.
 - The site shows its own words for each error. Your `message` still reaches the browser, so never put a key in it.
 

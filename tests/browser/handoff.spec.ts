@@ -63,3 +63,14 @@ test("when the browser blocks copying, the text is selected and the keys to pres
   await expect(box).toBeFocused();
   expect(await box.evaluate((el: HTMLTextAreaElement) => el.selectionEnd - el.selectionStart === el.value.length && el.value.length > 0)).toBe(true);
 });
+
+test("on a phone, Copy and its confirmation are in view without scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await startEmptyChat(page);
+  await page.getByRole("button", { name: "Handoff" }).click();
+  const copy = page.getByRole("dialog").getByRole("button", { name: "Copy" });
+  await expect(copy).toBeInViewport({ ratio: 1 });
+  await copy.click();
+  await expect(page.getByText("Copied. Paste it")).toBeInViewport({ ratio: 1 });
+  await expect(copy).toBeInViewport({ ratio: 1 });
+});
