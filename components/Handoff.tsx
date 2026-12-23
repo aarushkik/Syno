@@ -39,17 +39,18 @@ export function HandoffDialog({ chat, onClose }: { chat: Chat; onClose: () => vo
   return (
     <Modal title="Hand off to another AI" onClose={onClose} wide>
       <p className="mt-1">Copy this text and paste it into any AI app, like ChatGPT, Claude, or Gemini. This doesn't use any of your messages here.</p>
-      <fieldset className="mt-3 grid gap-x-4 sm:grid-cols-3">
+      <fieldset className="mt-3 grid grid-cols-3 gap-x-4">
         <legend className="font-bold">How much to include</legend>
         {SIZES.map((s) => (
           <label key={s.size} className="flex min-h-10 items-start gap-2 py-1">
             <input type="radio" name="handoff-size" className="mt-0.5 size-5 shrink-0 accent-accent" checked={size === s.size} onChange={() => { setSize(s.size); setResult(null); }} />
-            <span>{s.label}<span className="block text-sm text-soft">{s.help}</span></span>
+            <span>{s.label}<span className="hidden text-sm text-soft sm:block">{s.help}</span></span>
           </label>
         ))}
       </fieldset>
+      <p className="text-sm text-soft sm:hidden">{SIZES.find((s) => s.size === size)!.help}</p>
       <label className="mt-2 block font-bold">Preview. You can change it.
-        <textarea ref={box} className="field mt-1 h-[34dvh] resize-y font-mono text-sm font-normal" spellCheck={false} value={text} onChange={(e) => { setEdits({ ...edits, [size]: e.target.value }); setResult(null); }} />
+        <textarea ref={box} className="field mt-1 h-[26dvh] resize-y sm:h-[34dvh] font-mono text-sm font-normal" spellCheck={false} value={text} onChange={(e) => { setEdits({ ...edits, [size]: e.target.value }); setResult(null); }} />
       </label>
       <p className="mt-1 text-sm text-soft">
         {about(estimateTokens(text))} tokens.
