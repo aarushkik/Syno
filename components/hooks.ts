@@ -1,10 +1,11 @@
 "use client";
 import { useSyncExternalStore } from "react";
+import { browserLocks } from "@/lib/app/locks";
 import { createWorkspace, type State } from "@/lib/app/workspace";
 import { api } from "@/lib/client/api";
 import { createIndexedDbStorage } from "@/lib/storage/indexeddb";
 
-export const ws = createWorkspace(createIndexedDbStorage(), api);
+export const ws = createWorkspace(createIndexedDbStorage(), api, browserLocks());
 const initial = ws.get();
 
 /** Reads part of the app's data and updates when that part changes. */

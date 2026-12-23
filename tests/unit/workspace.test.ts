@@ -136,7 +136,7 @@ describe("privacy", () => {
   it("nothing leaks between projects or chats", async () => {
     const { ws, requests } = await setup();
     const one = await ws.createProject("One");
-    await ws.saveProject({ ...one, instructions: "SECRET-INSTRUCTIONS" });
+    await ws.saveProject(one.id, { instructions: "SECRET-INSTRUCTIONS" });
     const chatOne = await ws.createChat(one.id);
     await ws.addPin(chatOne.id, "SECRET-PIN", null);
     await ws.addFile(ws.scopeOf(chatOne.id), "s.txt", "SECRET-FILE");

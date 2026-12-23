@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { Chat, Message, Pin, Project, Scope, Settings, Storage, StoredFile, UsageRecord } from "./types";
+import type { Chat, Message, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "./types";
 
 interface Schema extends DBSchema {
   projects: { key: string; value: Project };
@@ -9,7 +9,7 @@ interface Schema extends DBSchema {
   files: { key: string; value: StoredFile; indexes: { scope: string } };
   usage: { key: string; value: UsageRecord };
   drafts: { key: string; value: { chatId: string; text: string } };
-  settings: { key: string; value: Settings };
+  settings: { key: string; value: Partial<Settings> };
 }
 const STORES = ["projects", "chats", "messages", "pins", "files", "usage", "drafts", "settings"] as const;
 
@@ -31,6 +31,11 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       opening = null;
       throw error;
     }));
+
+  const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(`${name}-changes`);
+  // Lets test programs exit. Browsers don't have unref.
+  (channel as { unref?: () => void } | null)?.unref?.();
+  const tellOtherTabs = (touched: Touched) => channel?.postMessage(touched);
 
   const writeAll = async () => (await open()).transaction(STORES, "readwrite");
   type Tx = Awaited<ReturnType<typeof writeAll>>;
@@ -68,18 +73,46 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
     },
     async save(changes) {
       const tx = await writeAll();
-      for (const store of ["projects", "chats", "messages", "pins", "files", "usage", "drafts"] as const)
-        for (const value of changes[store] ?? []) void tx.objectStore(store).put(value as never);
-      if (changes.settings) void tx.objectStore("settings").put(changes.settings, "settings");
-      for (const id of changes.deleteMessages ?? []) void tx.objectStore("messages").delete(id);
-      for (const id of changes.deletePins ?? []) void tx.objectStore("pins").delete(id);
-      for (const id of changes.deleteFiles ?? []) void tx.objectStore("files").delete(id);
-      await tx.done;
+      try {
+        for (const store of ["projects", "chats", "usage"] as const)
+          for (const value of changes[store] ?? []) void tx.objectStore(store).put(value as never);
+        for (const [store, patches] of [["projects", changes.patchProjects], ["chats", changes.patchChats]] as const)
+          for (const { id, change } of patches ?? []) {
+            const saved = await tx.objectStore(store).get(id);
+            if (saved) void tx.objectStore(store).put({ ...saved, ...change } as never);
+          }
+        if (changes.patchSettings) {
+          const saved = await tx.objectStore("settings").get("settings");
+          void tx.objectStore("settings").put({ ...saved, ...changes.patchSettings }, "settings");
+        }
+        const chatExists = async (id: string) => (await tx.objectStore("chats").getKey(id)) !== undefined;
+        const scopeExists = async (scope: Scope) => {
+          const [kind, id] = scope.split(":") as ["project" | "chat", string];
+          return (await tx.objectStore(kind === "project" ? "projects" : "chats").getKey(id)) !== undefined;
+        };
+        for (const store of ["messages", "drafts"] as const)
+          for (const value of changes[store] ?? []) if (await chatExists(value.chatId)) void tx.objectStore(store).put(value as never);
+        for (const store of ["pins", "files"] as const)
+          for (const value of changes[store] ?? []) if (await scopeExists(value.scope)) void tx.objectStore(store).put(value as never);
+        for (const id of changes.deleteMessages ?? []) void tx.objectStore("messages").delete(id);
+        for (const { id } of changes.deletePins ?? []) void tx.objectStore("pins").delete(id);
+        for (const { id } of changes.deleteFiles ?? []) void tx.objectStore("files").delete(id);
+        await tx.done;
+      } catch (error) {
+        tx.done.catch(() => {}); // the same failure, already being reported
+        throw error;
+      }
+      if (Object.keys(changes).some((key) => key !== "drafts" && key !== "usage"))
+        tellOtherTabs({
+          chatIds: [...new Set([...(changes.messages ?? []).map((m) => m.chatId), ...(changes.patchChats ?? []).map((c) => c.id)])],
+          scopes: [...new Set([...(changes.pins ?? []), ...(changes.files ?? []), ...(changes.deletePins ?? []), ...(changes.deleteFiles ?? [])].map((x) => x.scope))],
+        });
     },
     async deleteChat(chatId) {
       const tx = await writeAll();
       await deleteChatIn(tx, chatId);
       await tx.done;
+      tellOtherTabs({ chatIds: [chatId], scopes: [] });
     },
     async deleteProject(projectId) {
       const tx = await writeAll();
@@ -87,6 +120,7 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       await deleteScope(tx, `project:${projectId}`);
       void tx.objectStore("projects").delete(projectId);
       await tx.done;
+      tellOtherTabs({ chatIds: [], scopes: [] });
     },
     async searchMessages(text) {
       const needle = text.trim().toLowerCase();
@@ -110,6 +144,10 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       const tx = await writeAll();
       for (const store of STORES) void tx.objectStore(store).clear();
       await tx.done;
+      tellOtherTabs({ chatIds: [], scopes: [], everything: true });
+    },
+    onChange(listener) {
+      channel?.addEventListener("message", (event) => listener(event.data as Touched));
     },
   };
 }

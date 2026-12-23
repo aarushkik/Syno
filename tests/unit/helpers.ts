@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import type { ChatEvent, ChatRequest, ModelInfo } from "@/lib/contract";
 import type { Api } from "@/lib/client/api";
 import { createIndexedDbStorage } from "@/lib/storage/indexeddb";
+import { createLocks, type Locks } from "@/lib/app/locks";
 import { createWorkspace } from "@/lib/app/workspace";
 
 export const MODELS: ModelInfo[] = ["a", "b", "c"].map((id) => ({ id, name: `Model ${id.toUpperCase()}`, provider: "Demo", contextTokens: 100_000, free: true }));
@@ -21,8 +22,22 @@ export const hanging = (text = "part"): Script => async function* (_r, signal) {
   await new Promise<void>((r) => signal.addEventListener("abort", () => r()));
 };
 
+/** Locks shared by the open tabs of one browser. Tabs that were closed don't hold any. */
+export function memoryLocks(): Locks {
+  const held = new Map<string, Promise<void>>();
+  return createLocks({
+    async request(name: string, options: { ifAvailable?: boolean }, run: (lock: unknown) => Promise<void>) {
+      if (options.ifAvailable && held.has(name)) return run(null);
+      while (held.has(name)) await held.get(name);
+      const running = run({}).finally(() => held.delete(name));
+      held.set(name, running.catch(() => {}));
+      return running;
+    },
+  });
+}
+
 /** A real workspace on a real (in-memory) IndexedDB. Only the network is scripted. */
-export async function setup(name: string = crypto.randomUUID()) {
+export async function setup(name: string = crypto.randomUUID(), locks: Locks = memoryLocks()) {
   const requests: ChatRequest[] = [];
   const net = { script: answer() as Script };
   const api: Api = {
@@ -34,8 +49,8 @@ export async function setup(name: string = crypto.randomUUID()) {
     },
   };
   const storage = createIndexedDbStorage(name);
-  const ws = createWorkspace(storage, api);
+  const ws = createWorkspace(storage, api, locks);
   await ws.start();
-  return { ws, storage, requests, net, name };
+  return { ws, storage, requests, net, name, locks };
 }
 export const textOf = (r: ChatRequest | undefined) => (r?.messages ?? []).map((m) => m.content).join("\n");

@@ -1,6 +1,7 @@
 import type { ModelInfo, Status } from "@/lib/contract";
 import type { Api } from "@/lib/client/api";
-import type { Chat, Message, Pin, Project, Scope, Settings, Storage, StoredFile, UsageRecord } from "@/lib/storage/types";
+import type { Chat, Message, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "@/lib/storage/types";
+import type { Locks } from "./locks";
 import { fileProblem } from "./file-rules";
 import { answerTokens, buildPack, scopeOf } from "./request";
 
@@ -34,10 +35,17 @@ const SAVE_EVERY_MS = 400;
 const newId = () => crypto.randomUUID();
 const without = <T>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
+type Plan = (messages: Message[]) => {
+  history: Message[];
+  /** The existing messages that stay in the chat. */
+  keep: (messages: Message[]) => Message[];
+  userMessage?: Message;
+};
+
 export type Workspace = ReturnType<typeof createWorkspace>;
 
 /** The app's data and everything that can be done to it. No UI code. */
-export function createWorkspace(storage: Storage, api: Api) {
+export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
   let state = EMPTY;
   const listeners = new Set<() => void>();
   const runs = new Map<string, AbortController>();
@@ -46,7 +54,9 @@ export function createWorkspace(storage: Storage, api: Api) {
     state = { ...state, ...change };
     for (const listener of listeners) listener();
   };
+  let edits = 0;
   const save: Storage["save"] = async (changes) => {
+    edits++;
     try {
       await storage.save(changes);
       if (state.storageProblem) set({ storageProblem: null });
@@ -66,7 +76,7 @@ export function createWorkspace(storage: Storage, api: Api) {
   const patchChat = async (id: string, change: Partial<Chat>) => {
     const chat = { ...mustFindChat(id), ...change };
     set({ chats: state.chats.map((c) => (c.id === id ? chat : c)) });
-    await save({ chats: [chat] });
+    await save({ patchChats: [{ id, change }] });
   };
   const patchMessage = (chatId: string, id: string, change: Partial<Message>) =>
     setMessages(chatId, (state.messages[chatId] ?? []).map((m) => (m.id === id ? { ...m, ...change } : m)));
@@ -92,33 +102,96 @@ export function createWorkspace(storage: Storage, api: Api) {
     if (!chat) return;
     await openScope(scopeOf(chat));
     if (!state.messages[chatId]) {
-      const { messages, draft } = await storage.loadChat(chatId);
+      const { messages, draft } = await readChat(chatId);
       if (state.messages[chatId] || !findChat(chatId)) return;
-      // An answer still marked "streaming" was cut off by a refresh.
-      const settled = messages.map((m) => (m.status === "streaming" ? { ...m, status: "incomplete" as const } : m));
-      set({ messages: { ...state.messages, [chatId]: settled }, drafts: { ...state.drafts, [chatId]: draft } });
+      set({ messages: { ...state.messages, [chatId]: messages }, drafts: { ...state.drafts, [chatId]: draft } });
     }
   };
 
+  const lockName = (chatId: string) => `syntavi-answer-${chatId}`;
+  const readChat = async (chatId: string) => {
+    const { messages, draft } = await storage.loadChat(chatId);
+    if (!messages.some((m) => m.status === "streaming")) return { messages, draft };
+    if (await locks.isHeld(lockName(chatId))) {
+      // Another tab is still receiving this answer. Look again when it finishes or closes.
+      void locks.whenFree(lockName(chatId)).then(() => reload({ chatIds: [chatId], scopes: [] })).catch(() => {});
+      return { messages, draft };
+    }
+    // Nobody is working on it, so a refresh or a closed tab cut it off.
+    return { messages: messages.map((m) => (m.status === "streaming" ? { ...m, status: "incomplete" as const } : m)), draft };
+  };
+
+  /** Brings in what another tab saved. Never touches drafts or an answer arriving in this tab. */
+  const reload = async ({ chatIds, scopes, everything }: Touched): Promise<void> => {
+    const editsBefore = edits;
+    const { projects, chats, settings } = await storage.loadWorkspace();
+    const openChats = Object.keys(state.messages).filter((id) => (everything || chatIds.includes(id)) && !state.running[id] && chats.some((c) => c.id === id));
+    const openScopes = (Object.keys(state.pins) as Scope[]).filter((scope) => everything || scopes.includes(scope));
+    const readChats = await Promise.all(openChats.map(async (id) => [id, (await readChat(id)).messages] as const));
+    const readScopes = await Promise.all(openScopes.map(async (scope) => [scope, await storage.loadScope(scope)] as const));
+    // If this tab saved something meanwhile, what was just read may be old.
+    if (edits !== editsBefore) return reload({ chatIds, scopes, ...(everything ? { everything } : {}) });
+    const gone = Object.keys(state.messages).filter((id) => !chats.some((c) => c.id === id));
+    if (gone.length) forgetChats(gone);
+    set({
+      projects: projects.sort((a, b) => a.createdAt - b.createdAt), chats, settings: { ...DEFAULT_SETTINGS, ...settings },
+      messages: { ...state.messages, ...Object.fromEntries(readChats.filter(([id]) => !state.running[id] && state.messages[id])) },
+      pins: { ...state.pins, ...Object.fromEntries(readScopes.map(([scope, s]) => [scope, s.pins])) },
+      files: { ...state.files, ...Object.fromEntries(readScopes.map(([scope, s]) => [scope, s.files])) },
+    });
+  };
+
+  /** Reads a chat fresh from storage, so a request never misses what another tab just added. */
+  const readLatest = async (chatId: string) => {
+    const [{ projects, chats, settings }, { messages }] = await Promise.all([storage.loadWorkspace(), storage.loadChat(chatId)]);
+    const chat = chats.find((c) => c.id === chatId);
+    if (!chat) return forgetChats([chatId]);
+    const scope = scopeOf(chat);
+    const { pins, files } = await storage.loadScope(scope);
+    set({
+      projects: projects.sort((a, b) => a.createdAt - b.createdAt), chats, settings: { ...DEFAULT_SETTINGS, ...settings },
+      messages: { ...state.messages, [chatId]: messages.map((m) => (m.status === "streaming" ? { ...m, status: "incomplete" as const } : m)) },
+      pins: { ...state.pins, [scope]: pins }, files: { ...state.files, [scope]: files },
+    });
+  };
+
   /** Makes one AI request and saves the answer as it arrives. Returns a problem to show, or null. */
-  const ask = async (
-    chatId: string, text: string,
-    plan: (messages: Message[]) => { history: Message[]; change: (m: Message[]) => Message[]; userMessage?: Message },
-    modelId?: string,
-  ): Promise<string | null> => {
+  const ask = async (chatId: string, ...rest: [text: string, plan: Plan, modelId?: string]): Promise<string | null> => {
     if (state.running[chatId]) return null;
     // Locked before anything slow, so a double click can't send twice.
     set({ running: { ...state.running, [chatId]: true } });
     const controller = new AbortController();
     runs.set(chatId, controller);
+    let problem: string | null = null;
+    try {
+      const work = async () => { problem = await answerInto(controller, chatId, ...rest); };
+      let ran = false;
+      // Another tab may hold the lock for a moment just to look at it, so try a few times.
+      for (let i = 0; i < 3 && !ran; i++) {
+        if (i) await new Promise((r) => setTimeout(r, 50));
+        ran = await locks.tryRun(lockName(chatId), work);
+      }
+      return ran ? problem : "This chat is getting an answer in another tab. Wait for it to finish, then send.";
+    } finally {
+      runs.delete(chatId);
+      set({ running: without(state.running, chatId) as State["running"] });
+      void refreshStatus();
+    }
+  };
+
+  const answerInto = async (
+    controller: AbortController, chatId: string, text: string, plan: Plan, modelId?: string,
+  ): Promise<string | null> => {
     try {
       await openChat(chatId);
+      await readLatest(chatId);
+      if (!findChat(chatId)) return "This chat was deleted in another tab.";
       const chat = { ...mustFindChat(chatId), ...(modelId ? { modelId } : {}) };
       const model = state.models?.find((m) => m.id === chat.modelId);
       if (!model) return "This model isn't available. Pick another model.";
 
       const before = state.messages[chatId] ?? [];
-      const { history, change, userMessage } = plan(before);
+      const { history, keep, userMessage } = plan(before);
       const packed = buildPack(state, chat, model, text, history);
       if (!packed.ok) return packed.problem;
 
@@ -128,23 +201,23 @@ export function createWorkspace(storage: Storage, api: Api) {
       const reply: Message = {
         id: newId(), chatId, order: order + 1, role: "assistant", content: "", createdAt: now, status: "streaming", modelId: model.id, modelName: model.name,
       };
-      const kept = change(before);
+      const kept = keep(before);
       const after = [...kept, ...(userMessage ? [{ ...userMessage, order }] : []), reply];
-      const updated: Chat = {
-        ...chat, updatedAt: now, packState: packed.state,
-        title: chat.title === NEW_CHAT_TITLE && userMessage ? text.trim().split("\n")[0]!.slice(0, 60) : chat.title,
+      const change: Partial<Chat> = {
+        modelId: chat.modelId, updatedAt: now, packState: packed.state,
+        ...(chat.title === NEW_CHAT_TITLE && userMessage ? { title: text.trim().split("\n")[0]!.slice(0, 60) } : {}),
       };
       const usage: UsageRecord = { id: requestId, at: now, modelId: model.id, modelName: model.name, sentTokens: packed.sentTokens, fullTokens: packed.fullTokens };
       const keptIds = new Set(after.map((m) => m.id));
       await save({
-        chats: [updated], usage: [usage],
+        patchChats: [{ id: chatId, change }], usage: [usage],
         messages: after.filter((m) => !before.includes(m)),
         deleteMessages: before.filter((m) => !keptIds.has(m.id)).map((m) => m.id),
         ...(userMessage ? { drafts: [{ chatId, text: "" }] } : {}),
       });
       if (!findChat(chatId)) return null;
       set({
-        chats: state.chats.map((c) => (c.id === chatId ? updated : c)),
+        chats: state.chats.map((c) => (c.id === chatId ? { ...c, ...change } : c)),
         messages: { ...state.messages, [chatId]: after },
         ...(userMessage ? { drafts: { ...state.drafts, [chatId]: "" } } : {}),
       });
@@ -184,10 +257,6 @@ export function createWorkspace(storage: Storage, api: Api) {
       const stuck = state.messages[chatId]?.find((m) => m.status === "streaming");
       if (stuck) patchMessage(chatId, stuck.id, { status: "incomplete" });
       return state.storageProblem ?? (error instanceof Error ? error.message : "Something went wrong.");
-    } finally {
-      runs.delete(chatId);
-      set({ running: without(state.running, chatId) as State["running"] });
-      void refreshStatus();
     }
   };
 
@@ -227,6 +296,7 @@ export function createWorkspace(storage: Storage, api: Api) {
       } catch {
         set({ storageProblem: "This browser is blocking storage, so chats can't be saved. Turn off private browsing or allow site data, then reload." });
       }
+      storage.onChange((touched) => void reload(touched).catch(() => {}));
       await Promise.all([loadModels(), refreshStatus()]);
       set({ ready: true });
     },
@@ -298,7 +368,7 @@ export function createWorkspace(storage: Storage, api: Api) {
       if (!text.trim()) return null;
       return ask(chatId, text, (messages) => ({
         history: messages,
-        change: (m) => m,
+        keep: (m) => m,
         userMessage: { id: newId(), chatId, order: 0, role: "user", content: text, createdAt: Date.now(), status: "complete" },
       }));
     },
@@ -306,21 +376,22 @@ export function createWorkspace(storage: Storage, api: Api) {
     /** Asks the last question again. Only ever called by a click, because it uses another request. */
     async retry(chatId: string, modelId?: string) {
       await openChat(chatId);
-      const all = state.messages[chatId] ?? [];
-      const at = all.findLastIndex((m) => m.role === "user");
-      const question = all[at];
+      const question = state.messages[chatId]?.findLast((m) => m.role === "user");
       if (!question) return null;
-      return ask(chatId, question.content, () => ({
-        history: all.slice(0, at),
-        // Tries with text stay readable. Empty ones are replaced.
-        change: (m) => m.filter((x, i) => i <= at || x.content).map((x, i) => (i > at ? { ...x, superseded: true } : x)),
-      }), modelId);
+      return ask(chatId, question.content, (messages) => {
+        const at = messages.findIndex((m) => m.id === question.id);
+        return {
+          history: messages.slice(0, at),
+          // Tries with text stay readable. Empty ones are replaced.
+          keep: (m) => m.filter((x, i) => i <= at || x.content).map((x, i) => (i > at ? { ...x, superseded: true } : x)),
+        };
+      }, modelId);
     },
 
     addPin: (chatId: string, text: string, messageId: string | null) => addPinTo(scopeOf(mustFindChat(chatId)), text, messageId),
     addPinTo,
     async removePin(scope: Scope, id: string) {
-      await save({ deletePins: [id] });
+      await save({ deletePins: [{ id, scope }] });
       set({ pins: { ...state.pins, [scope]: (state.pins[scope] ?? []).filter((p) => p.id !== id) } });
     },
     async addFile(scope: Scope, name: string, text: string): Promise<StoredFile> {
@@ -337,7 +408,7 @@ export function createWorkspace(storage: Storage, api: Api) {
       await save({ files: [file] });
     },
     async deleteFile(scope: Scope, id: string) {
-      await save({ deleteFiles: [id] });
+      await save({ deleteFiles: [{ id, scope }] });
       set({ files: { ...state.files, [scope]: (state.files[scope] ?? []).filter((f) => f.id !== id) } });
     },
 
@@ -347,9 +418,9 @@ export function createWorkspace(storage: Storage, api: Api) {
       set({ projects: [...state.projects, project] });
       return project;
     },
-    async saveProject(project: Project) {
-      set({ projects: state.projects.map((p) => (p.id === project.id ? project : p)) });
-      await save({ projects: [project] });
+    async saveProject(id: string, change: Partial<Pick<Project, "name" | "instructions">>) {
+      set({ projects: state.projects.map((p) => (p.id === id ? { ...p, ...change } : p)) });
+      await save({ patchProjects: [{ id, change }] });
     },
     async deleteProject(id: string) {
       forgetChats(state.chats.filter((c) => c.projectId === id).map((c) => c.id));
@@ -358,9 +429,8 @@ export function createWorkspace(storage: Storage, api: Api) {
     },
 
     async updateSettings(change: Partial<Settings>) {
-      const settings = { ...state.settings, ...change };
-      set({ settings });
-      await save({ settings });
+      set({ settings: { ...state.settings, ...change } });
+      await save({ patchSettings: change });
     },
     loadUsage: () => storage.loadUsage(),
     search: (text: string) => storage.searchMessages(text),

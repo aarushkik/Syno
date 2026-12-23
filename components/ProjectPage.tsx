@@ -21,11 +21,11 @@ export function ProjectPage({ id }: { id: string }) {
         <button className="btn-main mt-4" onClick={() => run(ws.createChat(id).then((c) => go(`/chat/${c.id}`)))}>New chat in this project</button>
 
         <label className="mt-8 block font-bold">Name
-          <input className="field mt-1 font-normal" value={project.name} maxLength={100} onChange={(e) => run(ws.saveProject({ ...project, name: e.target.value }))} />
+          <input className="field mt-1 font-normal" value={project.name} maxLength={100} onChange={(e) => run(ws.saveProject(id, { name: e.target.value }))} />
         </label>
         <label className="mt-5 block font-bold">Instructions
           <span className="block text-sm font-normal text-soft">Sent word for word with every message.</span>
-          <textarea className="field mt-1 min-h-32 font-normal [field-sizing:content]" value={project.instructions} placeholder="For example: explain things simply and show each step." onChange={(e) => run(ws.saveProject({ ...project, instructions: e.target.value }))} />
+          <textarea className="field mt-1 min-h-32 font-normal [field-sizing:content]" value={project.instructions} placeholder="For example: explain things simply and show each step." onChange={(e) => run(ws.saveProject(id, { instructions: e.target.value }))} />
         </label>
 
         <section aria-label="Pins" className="mt-6">

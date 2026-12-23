@@ -67,21 +67,27 @@ export type Changes = Partial<{
   files: StoredFile[];
   usage: UsageRecord[];
   drafts: { chatId: string; text: string }[];
-  settings: Settings;
+  /** Change only some parts of a saved item, so two tabs can't undo each other. Skipped if it was deleted. */
+  patchProjects: { id: string; change: Partial<Project> }[];
+  patchChats: { id: string; change: Partial<Chat> }[];
+  patchSettings: Partial<Settings>;
   deleteMessages: string[];
-  deletePins: string[];
-  deleteFiles: string[];
+  deletePins: { id: string; scope: Scope }[];
+  deleteFiles: { id: string; scope: Scope }[];
 }>;
+
+/** What another tab changed. The lists of projects and chats, and the settings, may always have changed. */
+export type Touched = { chatIds: string[]; scopes: Scope[]; everything?: boolean };
 
 export type SearchHit = { chatId: string; snippet: string };
 
 /** Where everything is saved. Swap the browser version for another by implementing this. */
 export interface Storage {
-  loadWorkspace(): Promise<{ projects: Project[]; chats: Chat[]; settings: Settings | null }>;
+  loadWorkspace(): Promise<{ projects: Project[]; chats: Chat[]; settings: Partial<Settings> | null }>;
   loadChat(chatId: string): Promise<{ messages: Message[]; draft: string }>;
   loadScope(scope: Scope): Promise<{ pins: Pin[]; files: StoredFile[] }>;
   loadUsage(): Promise<UsageRecord[]>;
-  /** Saves all the changes together, or none of them. */
+  /** Saves all the changes together, or none of them. Skips anything that belongs to a deleted chat or project. */
   save(changes: Changes): Promise<void>;
   /** Also deletes the chat's messages and draft, and its own pins and files. */
   deleteChat(chatId: string): Promise<void>;
@@ -90,4 +96,6 @@ export interface Storage {
   searchMessages(text: string): Promise<SearchHit[]>;
   exportAll(): Promise<Record<string, unknown>>;
   deleteAll(): Promise<void>;
+  /** Calls back when another tab changes something. Drafts are not included. */
+  onChange(listener: (touched: Touched) => void): void;
 }
