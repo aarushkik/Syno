@@ -1,6 +1,7 @@
 import type { ModelInfo, Status } from "@/lib/contract";
+import type { NoteKind } from "@/lib/packer/types";
 import type { Api } from "@/lib/client/api";
-import type { Chat, Message, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "@/lib/storage/types";
+import type { Chat, Message, Note, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "@/lib/storage/types";
 import type { Locks } from "./locks";
 import { fileProblem } from "./file-rules";
 import { answerTokens, buildPack, scopeOf } from "./request";
@@ -20,6 +21,7 @@ export type State = {
   drafts: Record<string, string>;
   pins: Partial<Record<Scope, Pin[]>>;
   files: Partial<Record<Scope, StoredFile[]>>;
+  notes: Partial<Record<Scope, Note[]>>;
   /** Chats that are waiting for or receiving an answer. */
   running: Record<string, true>;
 };
@@ -29,7 +31,7 @@ export const NEW_CHAT_TITLE = "New chat";
 
 const EMPTY: State = {
   ready: false, storageProblem: null, models: null, modelsFailed: false, status: null, settings: DEFAULT_SETTINGS,
-  projects: [], chats: [], messages: {}, drafts: {}, pins: {}, files: {}, running: {},
+  projects: [], chats: [], messages: {}, drafts: {}, pins: {}, files: {}, notes: {}, running: {},
 };
 const SAVE_EVERY_MS = 400;
 const newId = () => crypto.randomUUID();
@@ -96,8 +98,8 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
 
   const openScope = async (scope: Scope) => {
     if (!state.pins[scope]) {
-      const { pins, files } = await storage.loadScope(scope);
-      set({ pins: { ...state.pins, [scope]: pins }, files: { ...state.files, [scope]: files } });
+      const { pins, files, notes } = await storage.loadScope(scope);
+      set({ pins: { ...state.pins, [scope]: pins }, files: { ...state.files, [scope]: files }, notes: { ...state.notes, [scope]: notes } });
     }
   };
   const openChat = async (chatId: string) => {
@@ -141,6 +143,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       messages: { ...state.messages, ...Object.fromEntries(readChats.filter(([id]) => !state.running[id] && state.messages[id])) },
       pins: { ...state.pins, ...Object.fromEntries(readScopes.map(([scope, s]) => [scope, s.pins])) },
       files: { ...state.files, ...Object.fromEntries(readScopes.map(([scope, s]) => [scope, s.files])) },
+      notes: { ...state.notes, ...Object.fromEntries(readScopes.map(([scope, s]) => [scope, s.notes])) },
     });
   };
 
@@ -150,11 +153,11 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     const chat = chats.find((c) => c.id === chatId);
     if (!chat) return forgetChats([chatId]);
     const scope = scopeOf(chat);
-    const { pins, files } = await storage.loadScope(scope);
+    const { pins, files, notes } = await storage.loadScope(scope);
     set({
       projects: projects.sort((a, b) => a.createdAt - b.createdAt), chats, settings: { ...DEFAULT_SETTINGS, ...settings },
       messages: { ...state.messages, [chatId]: messages.map((m) => (m.status === "streaming" ? { ...m, status: "incomplete" as const } : m)) },
-      pins: { ...state.pins, [scope]: pins }, files: { ...state.files, [scope]: files },
+      pins: { ...state.pins, [scope]: pins }, files: { ...state.files, [scope]: files }, notes: { ...state.notes, [scope]: notes },
     });
   };
 
@@ -275,14 +278,15 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
 
   const forgetChats = (ids: string[]) => {
     ids.forEach(stop);
-    let { messages, drafts, pins, files } = state;
+    let { messages, drafts, pins, files, notes } = state;
     for (const id of ids) {
       messages = without(messages, id);
       drafts = without(drafts, id);
       pins = without(pins, `chat:${id}`);
       files = without(files, `chat:${id}`);
+      notes = without(notes, `chat:${id}`);
     }
-    set({ chats: state.chats.filter((c) => !ids.includes(c.id)), messages, drafts, pins, files });
+    set({ chats: state.chats.filter((c) => !ids.includes(c.id)), messages, drafts, pins, files, notes });
   };
 
   return {
@@ -398,6 +402,21 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       await save({ deletePins: [{ id, scope }] });
       set({ pins: { ...state.pins, [scope]: (state.pins[scope] ?? []).filter((p) => p.id !== id) } });
     },
+    async addNote(scope: Scope, kind: NoteKind, text: string): Promise<Note> {
+      await openScope(scope);
+      const note: Note = { id: newId(), scope, kind, text, done: false, createdAt: Date.now() };
+      await save({ notes: [note] });
+      set({ notes: { ...state.notes, [scope]: [...(state.notes[scope] ?? []), note] } });
+      return note;
+    },
+    async saveNote(note: Note) {
+      set({ notes: { ...state.notes, [note.scope]: (state.notes[note.scope] ?? []).map((n) => (n.id === note.id ? note : n)) } });
+      await save({ notes: [note] });
+    },
+    async deleteNote(scope: Scope, id: string) {
+      await save({ deleteNotes: [{ id, scope }] });
+      set({ notes: { ...state.notes, [scope]: (state.notes[scope] ?? []).filter((n) => n.id !== id) } });
+    },
     async addFile(scope: Scope, name: string, text: string): Promise<StoredFile> {
       const problem = fileProblem(name, text);
       if (problem) throw new Error(problem);
@@ -428,7 +447,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     },
     async deleteProject(id: string) {
       forgetChats(state.chats.filter((c) => c.projectId === id).map((c) => c.id));
-      set({ projects: state.projects.filter((p) => p.id !== id), pins: without(state.pins, `project:${id}`), files: without(state.files, `project:${id}`) });
+      set({ projects: state.projects.filter((p) => p.id !== id), pins: without(state.pins, `project:${id}`), files: without(state.files, `project:${id}`), notes: without(state.notes, `project:${id}`) });
       await storage.deleteProject(id);
     },
 

@@ -3,7 +3,7 @@ import { rank, sharedWords } from "./bm25";
 import { splitFile, type FileSection } from "./files";
 import { shortenLog } from "./logs";
 import { estimateTokens } from "./tokens";
-import type { PackInput, PackItemKind, PackMessage, PackReportItem, PackResult, SavingLevel } from "./types";
+import type { NoteKind, PackInput, PackItemKind, PackMessage, PackReportItem, PackResult, SavingLevel } from "./types";
 
 export const LEVEL_LIMITS: Record<SavingLevel, number> = { light: 24_000, balanced: 12_000, max: 6_000 };
 
@@ -38,9 +38,19 @@ const preview = (text: string) => {
   return line.length > 90 ? line.slice(0, 89) + "…" : line;
 };
 
-function systemText({ systemInstructions, projectInstructions, pins }: PackInput): string {
+const NOTE_TITLES: Record<NoteKind, [heading: string, label: string]> = {
+  goal: ["Goals:", "Goal"],
+  decision: ["Decisions already made:", "Decision"],
+  todo: ["To-dos not finished yet:", "To-do"],
+};
+
+function systemText({ systemInstructions, projectInstructions, pins, notes }: PackInput): string {
   const parts = [systemInstructions];
   if (projectInstructions.trim()) parts.push(`Project instructions:\n${projectInstructions}`);
+  for (const kind of ["goal", "decision", "todo"] as const) {
+    const texts = notes.filter((n) => n.kind === kind).map((n) => `- ${n.text}`);
+    if (texts.length) parts.push(`${NOTE_TITLES[kind][0]}\n${texts.join("\n")}`);
+  }
   if (pins.length) parts.push(`Pinned by the user. Always keep these in mind:\n\n${pins.map((p) => p.text).join("\n\n")}`);
   return parts.filter(Boolean).join("\n\n");
 }
@@ -113,6 +123,7 @@ export function pack(input: PackInput): PackResult {
     const report: PackReportItem[] = [];
     if (input.systemInstructions) report.push(fixed("system", "system", "Basic instructions", input.systemInstructions, "Always sent."));
     if (input.projectInstructions.trim()) report.push(fixed("project", "project", "Project instructions", input.projectInstructions, "Always sent, word for word."));
+    for (const note of input.notes) report.push(fixed(note.id, "note", NOTE_TITLES[note.kind][1], note.text, "A project note, so it is always sent word for word."));
     for (const pin of input.pins) report.push(fixed(pin.id, "pin", "Pin", pin.text, "Pinned, so it is always sent word for word."));
 
     let hidden = 0;
@@ -294,6 +305,7 @@ function explainProblem(input: PackInput, limit: number): string {
   const sizes: [number, string][] = [
     [estimateTokens(input.newMessage), "Your new message is too long. Shorten it, or attach the long part as a file"],
     [input.pins.reduce((n, p) => n + estimateTokens(p.text), 0), "Your pins take up too much room. Unpin something"],
+    [input.notes.reduce((n, x) => n + estimateTokens(x.text), 0), "The project's notes take up too much room. Shorten or delete some"],
     [estimateTokens(input.projectInstructions), "The project instructions are too long. Shorten them"],
   ];
   const [, fix] = sizes.reduce((a, b) => (b[0] > a[0] ? b : a));

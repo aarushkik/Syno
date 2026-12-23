@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Pin } from "@/lib/storage/types";
+import { NoteLists } from "./NoteLists";
 import { FileList } from "./FileList";
 import { go, run, useWs, ws } from "./hooks";
 import { Confirm } from "./Modal";
@@ -28,8 +29,11 @@ export function ProjectPage({ id }: { id: string }) {
           <textarea className="field mt-1 min-h-32 font-normal [field-sizing:content]" value={project.instructions} placeholder="For example: explain things simply and show each step." onChange={(e) => run(ws.saveProject(id, { instructions: e.target.value }))} />
         </label>
 
+        <NoteLists scope={scope} />
+
         <section aria-label="Pins" className="mt-6">
-          <h3 className="font-bold">Pins</h3>
+          <h2 className="font-bold">Pins</h2>
+          <p className="text-sm text-soft">Anything else every model must remember.</p>
           <ul>
             {pins.map((pin) => (
               <li key={pin.id} className="flex items-start gap-2 border-b border-line py-2.5">

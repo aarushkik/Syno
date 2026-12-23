@@ -14,7 +14,7 @@ const filler = (n: number, tokens = 300) => {
 const chat = (count: number, tokens = 300): PackMessage[] =>
   Array.from({ length: count }, (_, i) => ({ id: `m${i}`, role: i % 2 ? "assistant" : "user", content: filler(i, tokens) }));
 const input = (over: Partial<PackInput> = {}): PackInput => ({
-  systemInstructions: "SYSTEM RULES", projectInstructions: "", pins: [], messages: [], files: [], newMessage: "hello there",
+  systemInstructions: "SYSTEM RULES", projectInstructions: "", pins: [], notes: [], messages: [], files: [], newMessage: "hello there",
   model: { id: "big", name: "Big", contextTokens: 200_000 }, maxOutputTokens: 1000, level: "balanced",
   removed: [], forced: [], previous: null, ...over,
 });

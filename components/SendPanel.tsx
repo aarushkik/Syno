@@ -7,7 +7,7 @@ import { FileList } from "./FileList";
 import { about, run, ws } from "./hooks";
 
 const COLORS: Record<PackItemKind, string> = {
-  system: "var(--ink)", project: "var(--ink)", pin: "var(--pin)", message: "var(--part-message)", file: "var(--part-file)", new: "var(--accent)",
+  system: "var(--ink)", project: "var(--ink)", note: "var(--part-note)", pin: "var(--pin)", message: "var(--part-message)", file: "var(--part-file)", new: "var(--accent)",
 };
 const LEVELS = { light: "Light", balanced: "Balanced", max: "Max" };
 const SHOW_AT_ONCE = 40;

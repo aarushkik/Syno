@@ -4,6 +4,8 @@ export type SavingLevel = "light" | "balanced" | "max";
 
 export type PackMessage = { id: string; role: "user" | "assistant"; content: string; incomplete?: boolean };
 export type PackPin = { id: string; text: string };
+export type NoteKind = "goal" | "decision" | "todo";
+export type PackNote = { id: string; kind: NoteKind; text: string };
 export type PackFile = { id: string; name: string; text: string; blockedModels: string[] };
 
 /** Remembers which older messages were chosen, so the start of the request stays the same. */
@@ -19,6 +21,8 @@ export type PackInput = {
   systemInstructions: string;
   projectInstructions: string;
   pins: PackPin[];
+  /** Goals, decisions, and unfinished to-dos. Always sent. */
+  notes: PackNote[];
   messages: PackMessage[];
   files: PackFile[];
   newMessage: string;
@@ -31,7 +35,7 @@ export type PackInput = {
   previous: PackState | null;
 };
 
-export type PackItemKind = "system" | "project" | "pin" | "message" | "file" | "new";
+export type PackItemKind = "system" | "project" | "note" | "pin" | "message" | "file" | "new";
 
 export type PackReportItem = {
   id: string;

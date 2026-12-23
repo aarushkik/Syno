@@ -5,6 +5,9 @@ export async function createSampleProject(ws: Workspace): Promise<string> {
   const project = await ws.createProject("Sample: Biology test", "Explain things for a 10th grade biology class. Use one everyday example for each idea.");
   const scope = `project:${project.id}` as const;
   await ws.addPinTo(scope, "The test is on Friday and covers chapters 4 to 6 only.");
+  await ws.addNote(scope, "goal", "Understand chapters 4 to 6 well enough to explain them to a friend.");
+  await ws.addNote(scope, "decision", "Study cell parts first, then photosynthesis.");
+  await ws.addNote(scope, "todo", "Make flash cards for the phases of mitosis.");
   await ws.addFile(scope, "cell-notes.md", NOTES);
   const chat = await ws.createChat(project.id);
   await ws.renameChat(chat.id, "Sample chat");

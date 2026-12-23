@@ -30,7 +30,7 @@ export function ChatScreen({ id, panelOpen, setPanel }: { id: string; panelOpen:
   // The panel follows typing, but never makes typing wait.
   const state = useDeferredValue(useWs((s) => s));
   const model = models?.find((m) => m.id === chat.modelId);
-  const inputs = [state.drafts[id], state.messages[id], state.pins[scope], state.files[scope], state.settings, state.projects, state.chats.find((c) => c.id === id), model];
+  const inputs = [state.drafts[id], state.messages[id], state.pins[scope], state.files[scope], state.notes[scope], state.settings, state.projects, state.chats.find((c) => c.id === id), model];
   const packed = useMemo(() => {
     const current = state.chats.find((c) => c.id === id);
     if (!model || !current || !state.messages[id] || !state.pins[scope]) return null;

@@ -1,5 +1,5 @@
 import type { ChatErrorCode } from "@/lib/contract";
-import type { PackState, SavingLevel } from "@/lib/packer/types";
+import type { NoteKind, PackState, SavingLevel } from "@/lib/packer/types";
 
 /**
  * Where pins and files belong. Everything is looked up by scope, so one project
@@ -37,6 +37,7 @@ export type Message = {
 };
 
 export type Pin = { id: string; scope: Scope; text: string; messageId: string | null; createdAt: number };
+export type Note = { id: string; scope: Scope; kind: NoteKind; text: string; done: boolean; createdAt: number };
 export type StoredFile = { id: string; scope: Scope; name: string; text: string; size: number; blockedModels: string[]; createdAt: number };
 
 export type UsageRecord = {
@@ -65,6 +66,7 @@ export type Changes = Partial<{
   messages: Message[];
   pins: Pin[];
   files: StoredFile[];
+  notes: Note[];
   usage: UsageRecord[];
   drafts: { chatId: string; text: string }[];
   /** Change only some parts of a saved item, so two tabs can't undo each other. Skipped if it was deleted. */
@@ -73,6 +75,7 @@ export type Changes = Partial<{
   patchSettings: Partial<Settings>;
   deleteMessages: string[];
   deletePins: { id: string; scope: Scope }[];
+  deleteNotes: { id: string; scope: Scope }[];
   deleteFiles: { id: string; scope: Scope }[];
 }>;
 
@@ -85,7 +88,7 @@ export type SearchHit = { chatId: string; snippet: string };
 export interface Storage {
   loadWorkspace(): Promise<{ projects: Project[]; chats: Chat[]; settings: Partial<Settings> | null }>;
   loadChat(chatId: string): Promise<{ messages: Message[]; draft: string }>;
-  loadScope(scope: Scope): Promise<{ pins: Pin[]; files: StoredFile[] }>;
+  loadScope(scope: Scope): Promise<{ pins: Pin[]; files: StoredFile[]; notes: Note[] }>;
   loadUsage(): Promise<UsageRecord[]>;
   /** Saves all the changes together, or none of them. Skips anything that belongs to a deleted chat or project. */
   save(changes: Changes): Promise<void>;

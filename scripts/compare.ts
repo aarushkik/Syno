@@ -60,7 +60,7 @@ for (const sample of SAMPLES)
     sample.asks.forEach(({ q, needs }, i) => {
       if (!messages.some((m) => m.content.includes(needs))) throw new Error(`Sample is broken: "${needs}" isn't in the chat.`);
       const r = pack({
-        systemInstructions: "You are a helpful assistant.", projectInstructions: "", pins: [], files: [], messages, newMessage: q,
+        systemInstructions: "You are a helpful assistant.", projectInstructions: "", pins: [], notes: [], files: [], messages, newMessage: q,
         model: { id: "m", name: "M", contextTokens: 128_000 }, maxOutputTokens: 1_500, level, removed: [], forced: [], previous,
       });
       if (!r.ok || r.sentTokens > r.limit) problems++;

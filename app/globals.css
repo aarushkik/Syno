@@ -16,6 +16,7 @@
   --bad: light-dark(#a32a1c, #ffab9c);
   --bad-soft: light-dark(#fdf0ed, #35201d);
   --part-message: light-dark(#6d919e, #6f94a2);
+  --part-note: light-dark(#8a4b2d, #d99a78);
   --part-file: light-dark(#a9bfc7, #46606b);
   /* Highlighter yellow is only for pinned things. */
   --pin: #ffea3d;

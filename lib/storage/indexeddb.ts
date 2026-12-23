@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { Chat, Message, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "./types";
+import type { Chat, Message, Note, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "./types";
 
 interface Schema extends DBSchema {
   projects: { key: string; value: Project };
@@ -7,17 +7,20 @@ interface Schema extends DBSchema {
   messages: { key: string; value: Message; indexes: { chatId: string } };
   pins: { key: string; value: Pin; indexes: { scope: string } };
   files: { key: string; value: StoredFile; indexes: { scope: string } };
+  notes: { key: string; value: Note; indexes: { scope: string } };
   usage: { key: string; value: UsageRecord };
   drafts: { key: string; value: { chatId: string; text: string } };
   settings: { key: string; value: Partial<Settings> };
 }
-const STORES = ["projects", "chats", "messages", "pins", "files", "usage", "drafts", "settings"] as const;
+const STORES = ["projects", "chats", "messages", "pins", "files", "notes", "usage", "drafts", "settings"] as const;
 
 export function createIndexedDbStorage(name = "syntavi"): Storage {
   let opening: Promise<IDBPDatabase<Schema>> | null = null;
   const open = () =>
-    (opening ??= openDB<Schema>(name, 1, {
-      upgrade(db) {
+    (opening ??= openDB<Schema>(name, 2, {
+      upgrade(db, from) {
+        if (from < 2) db.createObjectStore("notes", { keyPath: "id" }).createIndex("scope", "scope");
+        if (from >= 1) return;
         db.createObjectStore("projects", { keyPath: "id" });
         db.createObjectStore("chats", { keyPath: "id" }).createIndex("projectId", "projectId");
         db.createObjectStore("messages", { keyPath: "id" }).createIndex("chatId", "chatId");
@@ -26,6 +29,11 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
         db.createObjectStore("usage", { keyPath: "id" });
         db.createObjectStore("drafts", { keyPath: "chatId" });
         db.createObjectStore("settings");
+      },
+      // A tab with a newer version of the site needs this one to let go.
+      blocking(_current, _blocked, event) {
+        (event.target as IDBDatabase).close();
+        opening = null;
       },
     }).catch((error: unknown) => {
       opening = null;
@@ -41,7 +49,7 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
   type Tx = Awaited<ReturnType<typeof writeAll>>;
 
   const deleteScope = async (tx: Tx, scope: Scope) => {
-    for (const store of ["pins", "files"] as const)
+    for (const store of ["pins", "files", "notes"] as const)
       for (const key of await tx.objectStore(store).index("scope").getAllKeys(scope)) void tx.objectStore(store).delete(key);
   };
   const deleteChatIn = async (tx: Tx, chatId: string) => {
@@ -64,9 +72,9 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
     },
     async loadScope(scope) {
       const db = await open();
-      const [pins, files] = await Promise.all([db.getAllFromIndex("pins", "scope", scope), db.getAllFromIndex("files", "scope", scope)]);
+      const [pins, files, notes] = await Promise.all([db.getAllFromIndex("pins", "scope", scope), db.getAllFromIndex("files", "scope", scope), db.getAllFromIndex("notes", "scope", scope)]);
       const byAge = (a: { createdAt: number }, b: { createdAt: number }) => a.createdAt - b.createdAt;
-      return { pins: pins.sort(byAge), files: files.sort(byAge) };
+      return { pins: pins.sort(byAge), files: files.sort(byAge), notes: notes.sort(byAge) };
     },
     async loadUsage() {
       return (await (await open()).getAll("usage")).sort((a, b) => a.at - b.at);
@@ -92,11 +100,12 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
         };
         for (const store of ["messages", "drafts"] as const)
           for (const value of changes[store] ?? []) if (await chatExists(value.chatId)) void tx.objectStore(store).put(value as never);
-        for (const store of ["pins", "files"] as const)
+        for (const store of ["pins", "files", "notes"] as const)
           for (const value of changes[store] ?? []) if (await scopeExists(value.scope)) void tx.objectStore(store).put(value as never);
         for (const id of changes.deleteMessages ?? []) void tx.objectStore("messages").delete(id);
         for (const { id } of changes.deletePins ?? []) void tx.objectStore("pins").delete(id);
         for (const { id } of changes.deleteFiles ?? []) void tx.objectStore("files").delete(id);
+        for (const { id } of changes.deleteNotes ?? []) void tx.objectStore("notes").delete(id);
         await tx.done;
       } catch (error) {
         tx.done.catch(() => {}); // the same failure, already being reported
@@ -105,7 +114,7 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       if (Object.keys(changes).some((key) => key !== "drafts" && key !== "usage"))
         tellOtherTabs({
           chatIds: [...new Set([...(changes.messages ?? []).map((m) => m.chatId), ...(changes.patchChats ?? []).map((c) => c.id)])],
-          scopes: [...new Set([...(changes.pins ?? []), ...(changes.files ?? []), ...(changes.deletePins ?? []), ...(changes.deleteFiles ?? [])].map((x) => x.scope))],
+          scopes: [...new Set([...(changes.pins ?? []), ...(changes.files ?? []), ...(changes.notes ?? []), ...(changes.deleteNotes ?? []), ...(changes.deletePins ?? []), ...(changes.deleteFiles ?? [])].map((x) => x.scope))],
         });
     },
     async deleteChat(chatId) {

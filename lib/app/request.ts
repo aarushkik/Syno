@@ -34,6 +34,7 @@ export function buildPack(state: State, chat: Chat, model: ModelInfo, text: stri
     systemInstructions: `${BASIC_INSTRUCTIONS} ${LENGTHS[state.settings.answerLength].rule}`,
     projectInstructions: state.projects.find((p) => p.id === chat.projectId)?.instructions ?? "",
     pins: state.pins[scope] ?? [],
+    notes: (state.notes[scope] ?? []).filter((n) => !n.done && n.text.trim()),
     files: state.files[scope] ?? [],
     messages: sendable(history),
     newMessage: text,
