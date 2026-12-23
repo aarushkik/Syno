@@ -61,7 +61,10 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       await storage.save(changes);
       if (state.storageProblem) set({ storageProblem: null });
     } catch (error) {
-      set({ storageProblem: "Your last change couldn't be saved. The browser's storage may be full or blocked. Export your data in Settings, then delete old chats or files." });
+      const full = error instanceof DOMException && error.name === "QuotaExceededError";
+      set({ storageProblem: full
+        ? "This browser's storage is full, so your last change wasn't saved. Export your data in Settings, then delete old chats or files to make room."
+        : "Your last change wasn't saved. Reload the page. If this keeps happening, check that the browser allows this site to save data." });
       throw error;
     }
   };
@@ -256,7 +259,8 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       // Only storage problems reach here. The api turns its own failures into events.
       const stuck = state.messages[chatId]?.find((m) => m.status === "streaming");
       if (stuck) patchMessage(chatId, stuck.id, { status: "incomplete" });
-      return state.storageProblem ?? (error instanceof Error ? error.message : "Something went wrong.");
+      // The storage message is already at the top of the page, so don't repeat it here.
+      return state.storageProblem ? null : "Something went wrong. Reload the page and try again.";
     }
   };
 

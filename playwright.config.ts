@@ -6,6 +6,7 @@ const groups = [
   { name: "errors", port: 3112 },
   { name: "screens", port: 3113 },
   { name: "long", port: 3114 },
+  { name: "safety", port: 3116 },
 ];
 
 export default defineConfig({
