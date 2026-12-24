@@ -6,6 +6,7 @@ import type { Locks } from "./locks";
 import { projectExport, readImport } from "./transfer";
 import type { ImportedChat } from "@/lib/import";
 import { connectorById, type ConnectorSetup } from "@/lib/connectors";
+import type { SavedPrompt } from "./prompts";
 import type { StyleChoice } from "@/lib/style";
 import { AUTO } from "@/lib/router";
 import { fileProblem } from "./file-rules";
@@ -42,7 +43,7 @@ export type State = {
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultModelId: null, level: "balanced", answerLength: "normal", theme: "system", welcomed: false,
-  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true, split: true, connectors: {}, style: null,
+  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true, split: true, connectors: {}, style: null, prompts: [],
 };
 export const NEW_CHAT_TITLE = "New chat";
 
@@ -478,13 +479,14 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const models = state.models ?? [];
       const wanted = state.settings.defaultModelId;
       const modelId = wanted === AUTO ? AUTO : (models.find((m) => m.id === wanted) ?? models[0])?.id ?? "";
-      const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto" };
+      const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto", starred: false };
       await save({ chats: [chat] });
       set({ chats: [...state.chats, chat], messages: { ...state.messages, [chat.id]: [] }, drafts: { ...state.drafts, [chat.id]: "" } });
       await openScope(scopeOf(chat));
       return chat;
     },
     renameChat: (id: string, title: string) => patchChat(id, { title: title.trim() || NEW_CHAT_TITLE }),
+    starChat: (id: string, starred: boolean) => patchChat(id, { starred }),
     setStyle: (id: string, style: StyleChoice) => patchChat(id, { style }),
     setSkill: (id: string, skill: string) => patchChat(id, { skill }),
     archiveChat: (id: string, archived: boolean) => patchChat(id, { archived }),
@@ -531,7 +533,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
         const [base, part] = item.split("#");
         return (ids.get(base!) ?? base!) + (part === undefined ? "" : `#${part}`);
       });
-      const branch: Chat = { ...chat, id, title: `${chat.title} (branch)`, createdAt: now, updatedAt: now, packState: null, archived: false, choices: {}, removed: move(chat.removed), forced: move(chat.forced) };
+      const branch: Chat = { ...chat, id, title: `${chat.title} (branch)`, createdAt: now, updatedAt: now, packState: null, archived: false, starred: false, choices: {}, removed: move(chat.removed), forced: move(chat.forced) };
       await save({ chats: [branch], messages, files, pins });
       set({
         chats: [...state.chats, branch], messages: { ...state.messages, [id]: messages }, drafts: { ...state.drafts, [id]: "" },
@@ -751,6 +753,16 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const shown = new Set(state.projects.filter((p) => !p.archived).map((p) => `project:${p.id}`));
       return (await storage.loadTodos()).filter((n) => shown.has(n.scope));
     },
+    /** Adds a prompt, or changes one that has an id. */
+    async savePrompt(prompt: Omit<SavedPrompt, "id"> & { id?: string }): Promise<SavedPrompt> {
+      const saved = { id: prompt.id ?? newId(), name: prompt.name.trim().slice(0, 60) || "Untitled", text: prompt.text };
+      const { prompts } = state.settings;
+      await this.updateSettings({ prompts: prompts.some((p) => p.id === saved.id) ? prompts.map((p) => (p.id === saved.id ? saved : p)) : [...prompts, saved] });
+      return saved;
+    },
+    deletePrompt(id: string) {
+      return this.updateSettings({ prompts: state.settings.prompts.filter((p) => p.id !== id) });
+    },
     loadUsage: () => storage.loadUsage(),
     search: (text: string) => storage.searchMessages(text),
     exportAll: () => storage.exportAll(),
@@ -777,7 +789,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
           messages.push(message);
           parentId = message.id;
         });
-        return { id, projectId, title: titleFrom(from.title), modelId, createdAt: from.at, updatedAt: Date.now(), removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto" };
+        return { id, projectId, title: titleFrom(from.title), modelId, createdAt: from.at, updatedAt: Date.now(), removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto", starred: false };
       });
       await save({ chats, messages });
       set({ chats: [...state.chats, ...chats] });

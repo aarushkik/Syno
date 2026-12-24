@@ -1,5 +1,5 @@
 "use client";
-import { ChevronLeft, ChevronRight, Columns2, FileText, GitBranch, Info, Lightbulb, Pencil, Pin as PinIcon, RefreshCw, Sparkles } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Columns2, FileText, GitBranch, Info, Lightbulb, Pencil, Pin as PinIcon, RefreshCw, Sparkles } from "lucide-react";
 import { memo, useDeferredValue, useEffect, useRef, useState } from "react";
 import { errorHelp, otherModels } from "@/lib/app/errors";
 import type { ModelInfo } from "@/lib/contract";
@@ -9,6 +9,8 @@ import type { Message, Pin } from "@/lib/storage/types";
 import { about } from "./hooks";
 import { CopyButton, Markdown } from "./Markdown";
 import { CompareDialog } from "./CompareDialog";
+import { PromptDialog } from "./PromptSettings";
+import { ReadAloud } from "./ReadAloud";
 import { PartsView } from "./PartsView";
 import { usePinHighlight } from "./pin-highlight";
 import { IconButton, Menu } from "./ui";
@@ -35,6 +37,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const shown = useDeferredValue(content);
   const mine = pins.filter((pin) => pin.messageId === message.id).map((pin) => pin.text);
   usePinHighlight(body, shown, mine);
@@ -136,6 +139,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
               <>
                 <button type="button" className={`icon-btn ${selected ? "w-auto gap-1.5 px-2 text-xs" : ""}`} aria-label={selected ? "Pin selected text" : "Pin"} title={selected ? "Pin selected text" : "Pin"} onMouseDown={(e) => e.preventDefault()}
                   onClick={() => { p.onPin(selected || content, message.id); document.getSelection()?.removeAllRanges(); }}><PinIcon size={16} aria-hidden />{selected && "Pin selected text"}</button>
+                {user ? <IconButton label="Save as prompt" icon={Bookmark} size={16} onClick={() => setSaving(true)} /> : <ReadAloud text={content} />}
                 <IconButton label="Branch from here" icon={GitBranch} size={16} onClick={() => p.onBranch(message.id)} />
               </>
             )}
@@ -145,6 +149,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
           </div>
         )}
         {details && <Details message={message} />}
+        {saving && <PromptDialog prompt={{ name: content.split("\n")[0]!.slice(0, 40), text: content }} onClose={() => setSaving(false)} />}
         {comparing && <CompareDialog versions={versions} onUse={p.onVersion} onClose={() => setComparing(false)} />}
       </article>
     </>

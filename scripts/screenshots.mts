@@ -71,12 +71,28 @@ async function shoot(width: number, theme: "light" | "dark") {
   await page.getByRole("button", { name: /^cell-notes/ }).click();
   await shot("file");
   await page.keyboard.press("Escape");
+  await open("/connectors");
+  await page.getByRole("button", { name: "Connect Gmail" }).click();
+  await shot("connect");
+  await page.getByRole("button", { name: "Try with sample data" }).click();
+  await shot("connectors");
+  await open("/style");
+  await page.getByLabel(/^Your writing/).fill("hey Maya!! so i finally finished the poster and it's honestly pretty good lol. i'm gonna bring it tomorrow, don't worry about the tape. also can you grab markers? we're totally gonna win this thing! hey! quick update, the glue didn't dry so i'm gonna redo the corner tonight.");
+  await page.getByRole("button", { name: "Learn my style" }).click();
+  await shot("style");
   for (const name of ["settings", "usage"]) {
     await open(`/${name}`);
     await shot(name);
   }
   await open("/");
   await shot("home");
+  await page.getByLabel("Message", { exact: true }).fill("/");
+  await shot("prompts");
+  await page.getByLabel("Message", { exact: true }).fill("");
+  await page.getByRole("button", { name: "Bring in from Claude" }).click();
+  await page.getByLabel(/Paste a prompt/).fill("You said:\nHow do plants eat?\nClaude responded:\nThey make sugar from light.");
+  await shot("bring-in");
+  await page.keyboard.press("Escape");
   await page.keyboard.press("ControlOrMeta+k");
   await shot("search");
   await page.keyboard.press("Escape");

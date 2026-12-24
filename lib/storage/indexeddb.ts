@@ -5,7 +5,7 @@ import type { Chat, Message, Note, Pin, Project, Scope, Settings, Storage, Store
 
 // Items saved by older versions of the site don't have the newer fields. These fill them in.
 const fullProject = (p: Project): Project => ({ ...p, archived: p.archived ?? false, blockedProviders: p.blockedProviders ?? [] });
-const fullChat = (c: Chat): Chat => ({ ...c, archived: c.archived ?? false, choices: c.choices ?? {}, skill: c.skill ?? "auto", style: c.style ?? "auto" });
+const fullChat = (c: Chat): Chat => ({ ...c, archived: c.archived ?? false, choices: c.choices ?? {}, skill: c.skill ?? "auto", style: c.style ?? "auto", starred: c.starred ?? false });
 const fullFile = (f: StoredFile): StoredFile => ({ ...f, folder: f.folder ?? "", pinned: f.pinned ?? false, private: f.private ?? false, version: f.version ?? 1, history: f.history ?? [] });
 const fullUsage = (u: UsageRecord): UsageRecord => ({
   ...u, chatId: u.chatId ?? "", projectId: u.projectId ?? null, provider: u.provider ?? "Unknown", repeatedTokens: u.repeatedTokens ?? 0,

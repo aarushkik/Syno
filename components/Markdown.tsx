@@ -1,5 +1,5 @@
 "use client";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Play } from "lucide-react";
 import { Children, isValidElement, memo, useRef, useState } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
@@ -7,6 +7,8 @@ import rehypeKatex from "rehype-katex";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import { previewPage } from "@/lib/app/preview";
+import { PreviewDialog } from "./PreviewDialog";
 import { normalizeMath } from "@/lib/app/math";
 
 export function CopyButton({ text, label = "Copy" }: { text: string | (() => string); label?: string }) {
@@ -29,10 +31,13 @@ function CodeBlock({ children }: { children?: React.ReactNode }) {
   const ref = useRef<HTMLPreElement>(null);
   const code = Children.toArray(children).find(isValidElement<{ className?: string }>);
   const language = /language-([\w+#-]+)/.exec(code?.props.className ?? "")?.[1];
+  const [page, setPage] = useState<string | null>(null);
+  const canPreview = language === "html" || language === "svg";
   return (
     <div className="overflow-hidden rounded-md border border-line bg-side">
-      <div className="flex items-center justify-between border-b border-line pl-3.5 pr-1 text-xs text-soft"><span>{language ?? "code"}</span><CopyButton label="Copy code" text={() => ref.current?.textContent ?? ""} /></div>
+      <div className="flex items-center justify-between border-b border-line pl-3.5 pr-1 text-xs text-soft"><span className="flex-1">{language ?? "code"}</span>{canPreview && <button type="button" className="icon-btn w-auto gap-1.5 px-2 text-xs" onClick={() => setPage(previewPage(language, ref.current?.textContent ?? ""))}><Play size={14} aria-hidden />Preview</button>}<CopyButton label="Copy code" text={() => ref.current?.textContent ?? ""} /></div>
       <pre ref={ref} tabIndex={0} className="overflow-x-auto p-3.5 text-sm">{children}</pre>
+      {page !== null && <PreviewDialog page={page} onClose={() => setPage(null)} />}
     </div>
   );
 }

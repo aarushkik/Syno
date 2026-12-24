@@ -6,11 +6,12 @@ import { fileSize } from "./FileList";
 import { go, run, useWs, ws } from "./hooks";
 import { ImportButton } from "./ImportButton";
 import { Confirm } from "./Modal";
+import { PromptSettings } from "./PromptSettings";
 import { ModelPicker } from "./ModelPicker";
 import { Page, Shell } from "./Shell";
 import { Segmented, Toggle } from "./ui";
 
-const SECTIONS = [["look", "Look"], ["models", "Models"], ["tokens", "Token saving"], ["spending", "Spending"], ["data", "Your data"]] as const;
+const SECTIONS = [["look", "Look"], ["models", "Models"], ["tokens", "Token saving"], ["prompts", "Prompts"], ["spending", "Spending"], ["data", "Your data"]] as const;
 const LEVEL_HELP = { light: "Up to about 24,000 tokens per message. Remembers the most.", balanced: "Up to about 12,000 tokens per message.", max: "Up to about 6,000 tokens per message. Sends the least." };
 const PREFERENCE_HELP = { economy: "Uses the lightest model that can do the job.", balanced: "Stronger models for harder tasks, lighter ones for easy tasks.", quality: "Leans toward the strongest allowed model." };
 
@@ -65,6 +66,8 @@ export function SettingsPage() {
         <p className="mt-4 font-medium">Answer length</p>
         <div className="mt-1.5"><Segmented label="Answer length" value={settings.answerLength} onChange={(answerLength) => change({ answerLength })} options={[["short", "Short"], ["normal", "Normal"], ["detailed", "Detailed"]]} /></div>
       </section>
+
+      <PromptSettings />
 
       <section id="set-spending" aria-label="Spending" className="scroll-mt-14 border-b border-line py-6">
         <h2 className="section-title">Spending</h2>

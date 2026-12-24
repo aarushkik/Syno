@@ -13,7 +13,7 @@ import { AskName } from "./Modal";
 import { Header, MessagesLeft, Shell } from "./Shell";
 
 /** Stands in for the chat that is made when you send, to preview a split. */
-const BLANK: Chat = { id: "new", projectId: null, title: "", modelId: AUTO, createdAt: 0, updatedAt: 0, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto" };
+const BLANK: Chat = { id: "new", projectId: null, title: "", modelId: AUTO, createdAt: 0, updatedAt: 0, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto", starred: false };
 
 export function Home() {
   const { bringIn } = use(Shell);

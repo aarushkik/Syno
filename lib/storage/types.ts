@@ -1,4 +1,5 @@
 import type { ChatErrorCode } from "@/lib/contract";
+import type { SavedPrompt } from "@/lib/app/prompts";
 import type { Preference } from "@/lib/router";
 import type { NoteKind, PackState, SavingLevel } from "@/lib/packer/types";
 
@@ -21,6 +22,8 @@ export type Chat = {
   choices: Record<string, string>;
   /** "auto", "off", or a skill's id. */
   skill: string;
+  /** Kept at the top of the side list. */
+  starred: boolean;
   /** Whether to write like the person: "auto", "on", or "off". */
   style: string;
   createdAt: number;
@@ -133,6 +136,8 @@ export type Settings = {
   festive: boolean;
   /** Whether prompts with several tasks are split across models. */
   split: boolean;
+  /** Prompts the person saved, opened with "/". */
+  prompts: SavedPrompt[];
   /** How the person writes. The sample never leaves the device; only the rules and example are sent. */
   style: { sample: string; rules: string; example: string } | null;
   /** Connected apps, and what the person typed to set them up. Never keys or passwords. */

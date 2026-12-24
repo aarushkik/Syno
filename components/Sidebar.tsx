@@ -1,5 +1,5 @@
 "use client";
-import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, FolderPlus, MessageSquarePlus, PenLine, Pencil, Plug, Plus, Search, Settings, Trash2, Ellipsis } from "lucide-react";
+import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, FolderPlus, MessageSquarePlus, PenLine, Pencil, Plug, Plus, Search, Settings, Star, StarOff, Trash2, Ellipsis } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Chat, SearchHit } from "@/lib/storage/types";
 import { Logo } from "./Logo";
@@ -43,6 +43,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
           {running[chat.id] && <span className="size-2 shrink-0 animate-pulse rounded-full bg-accent" role="img" aria-label="Answering" />}
         </a>
         <Menu label={`Options for ${chat.title}`} icon={Ellipsis} className="icon-btn opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100" items={[
+          chat.starred ? { label: "Remove star", icon: StarOff, onSelect: () => run(ws.starChat(chat.id, false)) } : { label: "Star", icon: Star, hint: "Keep it at the top", onSelect: () => run(ws.starChat(chat.id, true)) },
           { label: "Rename", icon: Pencil, onSelect: () => setDialog({ kind: "rename", chat }) },
           chat.archived ? { label: "Move out of archive", icon: ArchiveRestore, onSelect: () => run(ws.archiveChat(chat.id, false)) } : { label: "Archive", icon: Archive, onSelect: () => run(ws.archiveChat(chat.id, true)) },
           null,
@@ -57,7 +58,8 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
   });
   const open = projects.filter((p) => !p.archived);
   const openIds = new Set(open.map((p) => p.id));
-  const loose = sorted.filter((c) => !c.projectId && !c.archived);
+  const starred = sorted.filter((c) => c.starred && !c.archived);
+  const loose = sorted.filter((c) => !c.projectId && !c.archived && !c.starred);
   const archivedProjects = projects.filter((p) => p.archived);
   const archivedChats = sorted.filter((c) => c.archived && (!c.projectId || openIds.has(c.projectId)));
 
@@ -83,10 +85,11 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
           </section>
         ) : (
           <>
+            {starred.length > 0 && <section aria-label="Starred" className="mt-2"><h2 className="flex items-center gap-1.5 px-2.5 pb-1 text-xs font-bold text-soft"><Star size={12} aria-hidden />Starred</h2><ul>{starred.map((c) => chatRow(c))}</ul></section>}
             <div className="mt-2 flex items-center justify-between"><h2 className="px-2.5 text-xs font-bold text-soft">Projects</h2><IconButton label="New project" icon={FolderPlus} onClick={() => setDialog({ kind: "project" })} /></div>
             {!open.length && <p className="px-2.5 py-1 text-xs text-soft">A project shares notes, pins, and files between its chats. Choose New project to make one.</p>}
             {open.map((project) => {
-              const inside = sorted.filter((c) => c.projectId === project.id && !c.archived);
+              const inside = sorted.filter((c) => c.projectId === project.id && !c.archived && !c.starred);
               const shut = closed.includes(project.id);
               const here = hash === `#/project/${project.id}`;
               return (
