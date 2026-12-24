@@ -1,6 +1,6 @@
 "use client";
 import { ArrowUp, Paperclip, Plug, Square } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FILE_TYPES, MAX_FILE_BYTES } from "@/lib/app/file-rules";
 import { estimateTokens } from "@/lib/packer/tokens";
 import type { Scope } from "@/lib/storage/types";
@@ -60,6 +60,7 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
   const canSend = !!value.trim() && !blocked && !!models?.length;
   const mine = useWs((s) => s.settings.prompts);
   const box = useRef<HTMLTextAreaElement>(null);
+  const blank = useRef<{ text: string; from: number; to: number } | null>(null);
   const listId = useId();
   const [active, setActive] = useState(0);
   const [closed, setClosed] = useState("");
@@ -68,9 +69,16 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
     const { text, from, to } = fillPrompt(prompt.text);
     onChange(text);
     setActive(0);
-    // Wait for the text to be in the box, then select the first blank.
-    requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(from, to); });
+    blank.current = { text, from, to };
   };
+  // Selects the first blank in the same moment the text appears, so nothing typed can land elsewhere.
+  useLayoutEffect(() => {
+    const next = blank.current;
+    if (!next || next.text !== value) return;
+    blank.current = null;
+    box.current?.focus();
+    box.current?.setSelectionRange(next.from, next.to);
+  }, [value]);
   const send = () => { if (canSend && !running) onSend(); };
   return (
     <form className="mx-auto w-full max-w-3xl" onSubmit={(e) => { e.preventDefault(); send(); }}>
