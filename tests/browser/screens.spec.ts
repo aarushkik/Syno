@@ -130,13 +130,13 @@ test("the whole journey works with only the keyboard", async ({ page, browserNam
   await page.keyboard.type("hello");
   await page.keyboard.press("Enter");
   await expect(answers(page).getByRole("button", { name: "Regenerate" })).toBeVisible();
-  await tabTo(/^All models/);
+  await tabTo(/^All models/, "Shift+Tab");
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Search models")).toBeFocused();
   await page.keyboard.type("claude");
   await page.keyboard.press("Enter");
   await expect(modelButton(page)).toHaveAccessibleName("All models, using Claude");
-  await tabTo(/^Message$/, "Shift+Tab");
+  await tabTo(/^Message$/);
   await page.keyboard.type("again");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("separator")).toHaveCount(1);
