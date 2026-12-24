@@ -58,7 +58,7 @@ export function HandoffDialog({ chat, onClose }: { chat: Chat; onClose: () => vo
         {edits[size] !== undefined && <button className="link" onClick={() => { const { [size]: _, ...rest } = edits; setEdits(rest); }}>Undo my changes</button>}
       </p>
       <p className="mt-1 text-sm">The company that runs the other AI will see this text. Take out anything private.</p>
-      <div className="sticky -bottom-4 -mb-4 mt-3 border-t border-line bg-page py-3 sm:-bottom-6 sm:-mb-6">
+      <div className="sticky -bottom-4 -mb-4 mt-3 border-t border-line bg-raised py-3 sm:-bottom-6 sm:-mb-6">
       <p role="status" className="pb-2 font-semibold empty:hidden">
         {result === "copied" && "Copied. Paste it into the other AI. When it answers, copy the answer and choose “Paste answer back” here."}
         {result === "manual" && "Your browser blocked copying. The text is selected, so press Ctrl+C (or ⌘C on a Mac). On a phone, press and hold the text, then choose Copy."}

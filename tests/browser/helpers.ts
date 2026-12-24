@@ -24,3 +24,15 @@ export async function send(page: Page, text: string, wait = true) {
 export const answers = (page: Page) => page.locator("article[data-role=assistant]");
 export const questions = (page: Page) => page.locator("article[data-role=user]");
 export const panel = (page: Page) => page.getByTestId("send-panel");
+
+/** Chooses an item from a menu button. */
+export async function menu(page: Page, button: string | RegExp, item: string | RegExp) {
+  await page.getByRole("button", { name: button }).first().click();
+  await page.getByRole("menuitem", { name: item }).click();
+}
+export const chatMenu = (page: Page, item: string) => menu(page, /^Chat options for/, item);
+export async function pickModel(page: Page, name: string) {
+  await page.getByRole("button", { name: /^Model: / }).click();
+  await page.getByRole("dialog", { name: "Choose a model" }).getByRole("button", { name: new RegExp(`^${name} `) }).first().click();
+}
+export const modelButton = (page: Page) => page.getByRole("button", { name: /^Model: / });

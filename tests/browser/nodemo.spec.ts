@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, startEmptyChat, watchRequests } from "./helpers";
+import { answers, menu, startEmptyChat, watchRequests } from "./helpers";
 
 // This server runs with SYNTAVI_DEMO=off.
 test("with the demo off: no fake answers, and notes, handoff, and paste back still work", async ({ page }) => {
@@ -18,10 +18,10 @@ test("with the demo off: no fake answers, and notes, handoff, and paste back sti
   await page.getByLabel("Message", { exact: true }).fill("Which color?");
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
   await page.getByLabel("Message", { exact: true }).press("Enter");
-  await page.getByRole("button", { name: "Handoff" }).click();
+  await menu(page, "Handoff", /^Hand off to another AI/);
   await expect(page.getByLabel("Preview")).toHaveValue(/- Use blue[\s\S]*Which color\?$/);
   await page.getByRole("button", { name: "Close" }).last().click();
-  await page.getByRole("button", { name: "Paste answer back" }).click();
+  await menu(page, "Handoff", /^Paste answer back/);
   await page.getByLabel("Which AI").fill("Gemini");
   await page.getByLabel("Its answer").fill("Blue.");
   await page.getByRole("button", { name: "Save answer" }).click();

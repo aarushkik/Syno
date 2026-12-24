@@ -1,5 +1,6 @@
 import "@fontsource-variable/atkinson-hyperlegible-next";
 import "@fontsource-variable/atkinson-hyperlegible-mono";
+import "katex/dist/katex.min.css";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 

@@ -1,41 +1,55 @@
 "use client";
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Pencil, ReceiptText, Share, Trash2 } from "lucide-react";
+import { use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { download, exportChatMarkdown, safeFileName } from "@/lib/app/export";
-import { buildPack, scopeOf } from "@/lib/app/request";
+import { planRequest, scopeOf } from "@/lib/app/request";
+import { activePath, parentKey } from "@/lib/app/tree";
+import { formatCost } from "@/lib/models/cost";
+import { estimateTokens } from "@/lib/packer/tokens";
+import { AUTO } from "@/lib/router";
 import type { Message, Pin } from "@/lib/storage/types";
-import { Composer } from "./Composer";
-import { go, run, useWs, ws } from "./hooks";
-import { MessageItem } from "./MessageItem";
+import { addFiles, Composer, DemoNote } from "./Composer";
 import { HandoffDialog, PasteDialog } from "./Handoff";
-import { AskName, Confirm } from "./Modal";
+import { about, go, run, useWs, ws } from "./hooks";
+import { MessageItem } from "./MessageItem";
+import { AskName } from "./Modal";
 import { SendPanel } from "./SendPanel";
+import { Header, MessagesLeft, Shell } from "./Shell";
+import { DeleteChat } from "./Sidebar";
 import { SidePanel } from "./SidePanel";
+import { Menu } from "./ui";
 
 const NO_MESSAGES: Message[] = [];
 const NO_PINS: Pin[] = [];
 
-export function ChatScreen({ id, panelOpen, setPanel }: { id: string; panelOpen: boolean; setPanel: (open: boolean) => void }) {
+export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => void }) {
+  const { panelOpen, togglePanel } = use(Shell);
   const chat = useWs((s) => s.chats.find((c) => c.id === id))!;
   const scope = scopeOf(chat);
   const loaded = useWs((s) => !!s.messages[id] && !!s.pins[scope]);
-  const messages = useWs((s) => s.messages[id]) ?? NO_MESSAGES;
+  const all = useWs((s) => s.messages[id]) ?? NO_MESSAGES;
   const pins = useWs((s) => s.pins[scope]) ?? NO_PINS;
   const running = useWs((s) => !!s.running[id]);
   const models = useWs((s) => s.models);
+  const modelsFailed = useWs((s) => s.modelsFailed);
+  const draft = useWs((s) => s.drafts[id]) ?? "";
   const project = useWs((s) => s.projects.find((p) => p.id === chat.projectId));
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState<"rename" | "delete" | "handoff" | "paste" | null>(null);
 
   useEffect(() => run(ws.openChat(id)), [id]);
 
+  const path = useMemo(() => activePath(all, chat.choices), [all, chat.choices]);
+  const versions = useMemo(() => Map.groupBy(all, parentKey), [all]);
+
   // The panel follows typing, but never makes typing wait.
   const state = useDeferredValue(useWs((s) => s));
-  const model = models?.find((m) => m.id === chat.modelId);
-  const inputs = [state.drafts[id], state.messages[id], state.pins[scope], state.files[scope], state.notes[scope], state.settings, state.projects, state.chats.find((c) => c.id === id), model];
-  const packed = useMemo(() => {
-    const current = state.chats.find((c) => c.id === id);
-    if (!model || !current || !state.messages[id] || !state.pins[scope]) return null;
-    return buildPack(state, current, model, state.drafts[id] ?? "", state.messages[id]);
+  const later = state.chats.find((c) => c.id === id);
+  const inputs = [state.drafts[id], state.messages[id], state.pins[scope], state.files[scope], state.notes[scope], state.settings, state.projects, state.models, state.resting, later];
+  const planned = useMemo(() => {
+    const messages = state.messages[id];
+    if (!later || !messages || !state.pins[scope] || !state.models?.length) return null;
+    return planRequest(state, later, state.drafts[id] ?? "", activePath(messages, later.choices));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the parts of state that matter
   }, inputs);
 
@@ -43,64 +57,88 @@ export function ChatScreen({ id, panelOpen, setPanel }: { id: string; panelOpen:
     setProblem(null);
     setProblem(await action);
   }, []);
-  const onRetry = useCallback((modelId?: string) => void act(ws.retry(id, modelId)), [act, id]);
+  const follow = useRef(true);
+  const onRetry = useCallback((modelId?: string) => { follow.current = true; void act(ws.retry(id, modelId)); }, [act, id]);
+  const onRegenerate = useCallback((answerId: string, modelId?: string) => { follow.current = true; void act(ws.regenerate(id, answerId, modelId)); }, [act, id]);
+  const onEdit = useCallback((messageId: string, text: string) => { follow.current = true; void act(ws.edit(id, messageId, text)); }, [act, id]);
   const onPin = useCallback((text: string, messageId: string) => run(ws.addPin(id, text, messageId)), [id]);
   const onBranch = useCallback((messageId: string) => run(ws.branch(id, messageId).then((b) => go(`/chat/${b.id}`))), [id]);
+  const onVersion = useCallback((messageId: string) => run(ws.showVersion(id, messageId)), [id]);
 
   // Stay at the bottom while an answer arrives, unless the reader scrolled up.
   const scroller = useRef<HTMLDivElement>(null);
-  const follow = useRef(true);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && follow.current) el.scrollTop = el.scrollHeight;
-  }, [messages, loaded]);
+  }, [path, loaded]);
 
-  const lastAsk = messages.findLastIndex((m) => m.role === "user");
+  const lastAsk = path.findLastIndex((m) => m.role === "user");
+  const tokens = useMemo(() => path.reduce((n, m) => n + estimateTokens(m.content), 0), [path]);
+  const costs = all.flatMap((m) => (m.usage ? [m.usage.cost] : []));
+  const cost = costs.some((c) => c === null) ? null : costs.reduce<number>((n, c) => n + (c ?? 0), 0);
+  const packed = planned?.packed;
+  const share = packed?.limit ? Math.min(100, (packed.sentTokens / packed.limit) * 100) : 0;
   let modelBefore: string | undefined;
+  const warning = problem || (planned && !planned.ok ? planned.problem : null) || (modelsFailed && (
+    <>The list of models couldn&apos;t be loaded. <button type="button" className="link" onClick={() => void ws.loadModels()}>Load again</button></>
+  ));
 
   return (
     <>
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-4 py-2">
-          <div className="min-w-0 flex-1 basis-full sm:basis-48">
-            {project && <a href={`#/project/${project.id}`} className="block truncate text-sm text-accent hover:underline">{project.name}</a>}
-            <h1 className="truncate text-lg font-bold">{chat.title}</h1>
+        <Header>
+          <div className="min-w-0 flex-1">
+            {project && <a href={`#/project/${project.id}`} className="block min-h-6 w-fit max-w-full truncate px-2 pt-1 text-xs text-accent hover:underline">{project.name}</a>}
+            <h1 className="flex min-w-0 text-base font-semibold">
+              <Menu label={`Chat options for ${chat.title}`} align="start" className="flex min-w-0 max-w-full items-center gap-1 rounded-sm px-2 py-0.5 hover:bg-hover" items={[
+                { label: "Rename", icon: Pencil, onSelect: () => setAsking("rename") },
+                { label: "Export as Markdown", icon: Download, disabled: !path.length, onSelect: () => download(`${safeFileName(chat.title)}.md`, exportChatMarkdown(chat, path), "text/markdown") },
+                chat.archived ? { label: "Move out of archive", icon: ArchiveRestore, onSelect: () => run(ws.archiveChat(id, false)) } : { label: "Archive", icon: Archive, onSelect: () => { go("/"); run(ws.archiveChat(id, true)); } },
+                null,
+                { label: "Delete", icon: Trash2, danger: true, onSelect: () => setAsking("delete") },
+              ]}><span className="truncate">{chat.title}</span><ChevronDown size={16} aria-hidden className="shrink-0 text-soft" /></Menu>
+            </h1>
           </div>
-          <button className="btn" disabled={!loaded} onClick={() => setAsking("handoff")}>Handoff</button>
-          <button className="btn" disabled={!loaded || running} onClick={() => setAsking("paste")}>Paste answer back</button>
-          <button className="link" onClick={() => setAsking("rename")}>Rename</button>
-          <button className="link" disabled={!messages.length} onClick={() => download(`${safeFileName(chat.title)}.md`, exportChatMarkdown(chat, messages), "text/markdown")}>Export</button>
-          <button className="link" onClick={() => setAsking("delete")}>Delete</button>
-        </div>
+          <MessagesLeft />
+          <Menu label="Handoff" disabled={!loaded} className="icon-btn w-auto gap-1.5 px-2 text-sm font-medium" icon={Share} items={[
+            { label: "Hand off to another AI", icon: ArrowRightLeft, hint: "Copy this chat as text", onSelect: () => setAsking("handoff") },
+            { label: "Paste answer back", icon: ClipboardPaste, hint: "Save another AI's answer here", disabled: running, onSelect: () => setAsking("paste") },
+          ]}><span className="hidden sm:inline">Handoff</span></Menu>
+          <button type="button" aria-label={`What gets sent: ${about(share)}% full`} title="What gets sent" aria-expanded={panelOpen} className={`icon-btn ${panelOpen ? "bg-accent-soft text-accent" : ""}`} onClick={togglePanel}><ReceiptText size={18} aria-hidden /></button>
+        </Header>
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-6" tabIndex={0} role="region" aria-label="Messages"
           onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
-          <div className="mx-auto max-w-[44rem]">
-            {loaded && !messages.length && (
-              <div className="py-8">
-                <h2 className="text-2xl font-bold">Ask your first question</h2>
-                <p className="mt-2 text-soft">{models?.length === 0 ? "Type a question below, then choose Handoff to ask any AI app." : "Type a question below and press Send. You can change models at any time. “What gets sent” shows exactly what the model will read."}</p>
+          <div className="mx-auto max-w-3xl">
+            {loaded && !path.length && (
+              <div className="arrive py-10">
+                <h2 className="text-xl font-bold">Ask your first question</h2>
+                <p className="mt-2 max-w-xl text-soft">{models?.length === 0 ? "Type a question below, then choose Handoff to ask any AI app." : "Type a question below and press Send. You can change models at any time. “What gets sent” shows exactly what the model will read."}</p>
               </div>
             )}
-            {messages.map((m, i) => {
+            {path.map((m, i) => {
               const switched = m.role === "assistant" && !!modelBefore && modelBefore !== m.modelName;
               if (m.role === "assistant") modelBefore = m.modelName;
-              return <MessageItem key={m.id} message={m} switched={switched} pins={pins} models={models} busy={running}
-                last={i === messages.length - 1 && i > lastAsk} onRetry={onRetry} onPin={onPin} onBranch={onBranch} />;
+              return <MessageItem key={m.id} message={m} versions={versions.get(parentKey(m))} switched={switched} pins={pins} models={models} busy={running}
+                last={i === path.length - 1 && i > lastAsk} onRetry={onRetry} onRegenerate={onRegenerate} onEdit={onEdit} onPin={onPin} onBranch={onBranch} onVersion={onVersion} />;
             })}
           </div>
         </div>
-        <p role="status" className="sr-only">{running ? "The AI is answering." : messages.at(-1)?.role === "assistant" ? "The answer has ended." : ""}</p>
-        <Composer chat={chat} scope={scope} packed={packed} running={running} problem={problem} onOpenPanel={() => setPanel(true)}
-          onSend={(text) => { follow.current = true; void act(ws.send(id, text)); }} />
+        <p role="status" className="sr-only">{running ? "The AI is answering." : path.at(-1)?.role === "assistant" ? "The answer has ended." : ""}</p>
+        <div className="px-3 sm:px-4">
+          <Composer value={draft} onChange={(text) => run(ws.setDraft(id, text))} onSend={() => { follow.current = true; void act(ws.send(id, draft)); }}
+            modelId={chat.modelId} onModel={(modelId) => { setProblem(null); run(ws.setModel(id, modelId)); }} blockedProviders={project?.blockedProviders}
+            running={running} onStop={() => ws.stop(id)} onFiles={(files) => void act(addFiles(scope, files).then((p) => p || null))}
+            warning={warning} blocked={planned?.ok === false}
+            note={chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Auto will use {planned.model.name}. {planned.autoReason}</> : <DemoNote />} />
+        </div>
       </main>
-      <SidePanel side="right" label="What gets sent" open={panelOpen} onClose={() => setPanel(false)}>
-        <SendPanel chat={chat} scope={scope} packed={packed} model={model} noAi={models?.length === 0} />
+      <SidePanel side="right" label="What gets sent" open={panelOpen} onClose={closePanel}>
+        <SendPanel chat={chat} scope={scope} planned={planned} soFar={path.length ? `This chat so far: ${about(tokens)} tokens, ${cost === null ? "cost unknown" : formatCost(cost)}` : null} noAi={models?.length === 0} onClose={togglePanel} />
       </SidePanel>
       {asking === "handoff" && <HandoffDialog chat={chat} onClose={() => setAsking(null)} />}
       {asking === "paste" && <PasteDialog chatId={id} onClose={() => setAsking(null)} />}
       {asking === "rename" && <AskName title="Rename chat" label="Chat name" initial={chat.title} action="Rename" onClose={() => setAsking(null)} onSave={(name) => run(ws.renameChat(id, name))} />}
-      {asking === "delete" && <Confirm title="Delete this chat?" text={`“${chat.title}” and its messages will be gone for good.${chat.projectId ? " The project's pins and files stay." : ""}`} action="Delete chat"
-        onClose={() => setAsking(null)} onConfirm={() => { go("/"); run(ws.deleteChat(id)); }} />}
+      {asking === "delete" && <DeleteChat chat={chat} onClose={() => setAsking(null)} />}
     </>
   );
 }

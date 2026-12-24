@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, panel, questions, send, startEmptyChat, textOf, watchRequests } from "./helpers";
+import { answers, chatMenu, menu, panel, questions, send, startEmptyChat, textOf, watchRequests } from "./helpers";
 
 test("the panel follows typing and matches what is really sent", async ({ page }) => {
   const requests = watchRequests(page);
@@ -28,14 +28,15 @@ test("projects share files and pins inside, and nothing outside", async ({ page 
   await page.getByLabel("Instructions").fill("INSTRUCTION-X");
   await page.getByLabel("New pin").fill("PIN-X");
   await page.getByRole("button", { name: "Pin", exact: true }).click();
-  await page.locator("input[type=file]").setInputFiles({ name: "club.md", mimeType: "text/markdown", buffer: Buffer.from("FILE-X") });
+  await page.locator("main input[aria-label='Add file']").setInputFiles({ name: "club.md", mimeType: "text/markdown", buffer: Buffer.from("FILE-X") });
   await expect(page.getByText("club.md", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "New chat in this project" }).click();
   await send(page, "inside");
   for (const secret of ["INSTRUCTION-X", "PIN-X", "FILE-X"]) expect(textOf(requests[0])).toContain(secret);
 
-  await panel(page).getByText("Block from some models").click();
-  await panel(page).getByLabel("Block Demo Quick").check();
+  await menu(page, "Options for club.md", "Block from some models");
+  await page.getByLabel("Block Demo Quick").check();
+  await page.getByRole("button", { name: "Done" }).click();
   await send(page, "now blocked");
   expect(textOf(requests[1])).not.toContain("FILE-X");
 
@@ -50,19 +51,19 @@ test("branch, rename, search, export, and delete", async ({ page }) => {
   await send(page, "First topic");
   await send(page, "Second topic");
   await answers(page).first().getByRole("button", { name: "Branch from here" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("First topic (branch)");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("First topic (branch)");
   await expect(questions(page)).toHaveCount(1);
-  await page.getByRole("button", { name: "Rename" }).click();
+  await chatMenu(page, "Rename");
   await page.getByLabel("Chat name").fill("Side road");
   await page.getByRole("dialog").getByRole("button", { name: "Rename" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Side road");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Side road");
   await page.getByLabel("Search chats").fill("second topic");
   await expect(page.getByRole("region", { name: "Search results" }).getByRole("link")).toHaveCount(1);
   await page.getByLabel("Search chats").fill("");
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export" }).click();
+  await chatMenu(page, "Export as Markdown");
   expect((await download).suggestedFilename()).toBe("Side road.md");
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await chatMenu(page, "Delete");
   await page.getByRole("button", { name: "Delete chat" }).click();
   await expect(page.getByRole("link", { name: "Side road" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /First topic/ })).toHaveCount(1);

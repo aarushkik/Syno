@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, panel, questions, send, startEmptyChat, watchRequests } from "./helpers";
+import { answers, panel, questions, send, startEmptyChat, watchRequests, pickModel } from "./helpers";
 
 test("20 messages across 3 models: one request each, pinned rule in every one, and a refresh keeps it all", async ({ page }) => {
   test.setTimeout(90_000);
@@ -9,9 +9,9 @@ test("20 messages across 3 models: one request each, pinned rule in every one, a
   await send(page, rule);
   await questions(page).first().getByRole("button", { name: "Pin", exact: true }).click();
   await expect(panel(page).locator("[data-kind=pin]")).toHaveCount(1);
-  const models = ["demo/thinker", "demo/tiny", "demo/quick"];
+  const models = ["Demo Thinker", "Demo Tiny", "Demo Quick"];
   for (let i = 1; i < 20; i++) {
-    await page.getByLabel("Model", { exact: true }).selectOption(models[i % 3]!);
+    await pickModel(page, models[i % 3]!);
     await send(page, `Question number ${i}`);
   }
   expect(requests).toHaveLength(20);

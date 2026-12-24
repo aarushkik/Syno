@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answers, panel, questions, send, startEmptyChat, watchRequests } from "./helpers";
+import { answers, menu, panel, questions, send, startEmptyChat, watchRequests } from "./helpers";
 
 const EVIL = `<img src=x onerror="window.hacked=1"><script>window.hacked=1</script><svg onload="window.hacked=1">[x](javascript:window.hacked=1)`;
 const notHacked = async (page: Page) => {
@@ -63,7 +63,7 @@ test("script code in messages, names, files, and pins never runs", async ({ page
   await page.getByLabel("Project name").fill(EVIL.slice(0, 100));
   await page.getByRole("button", { name: "Create project" }).click();
   await page.getByLabel("Instructions").fill(EVIL);
-  await page.locator("input[type=file]").setInputFiles({ name: `<img src=x onerror="window.hacked=1">.md`, mimeType: "text/markdown", buffer: Buffer.from(EVIL) });
+  await page.locator("main input[aria-label='Add file']").setInputFiles({ name: `<img src=x onerror="window.hacked=1">.md`, mimeType: "text/markdown", buffer: Buffer.from(EVIL) });
   await expect(page.getByText(".md", { exact: false }).first()).toBeVisible();
   await notHacked(page);
   await page.getByRole("button", { name: "New chat in this project" }).click();
@@ -82,7 +82,7 @@ test("a project moves to another browser through a file", async ({ page, browser
   await send(page, "move me");
   await page.getByRole("link", { name: "Sample: Biology test" }).first().click();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export project" }).click();
+  await menu(page, "Project options", /^Export project/);
   const path = await (await download).path();
   const other = await (await browser.newContext()).newPage();
   await other.goto(page.url().split("#")[0]!);
@@ -91,6 +91,6 @@ test("a project moves to another browser through a file", async ({ page, browser
   await other.locator("input[type=file]").setInputFiles(path);
   await expect(other.getByRole("heading", { level: 1 })).toHaveText("Sample: Biology test");
   await expect(other.getByLabel("Goals, number 1")).toHaveValue(/chapters 4 to 6/);
-  await other.getByRole("link", { name: "Sample chat" }).click();
+  await other.getByRole("link", { name: "Sample chat" }).first().click();
   await expect(questions(other)).toContainText("move me");
 });

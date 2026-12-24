@@ -1,17 +1,25 @@
 "use client";
-import { useRef, useState } from "react";
+import { ArrowUp, Paperclip, Square } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import { FILE_TYPES, MAX_FILE_BYTES } from "@/lib/app/file-rules";
-import type { PackResult } from "@/lib/packer/types";
-import type { Chat, Scope } from "@/lib/storage/types";
-import { about, run, useWs, ws } from "./hooks";
+import { estimateTokens } from "@/lib/packer/tokens";
+import type { Scope } from "@/lib/storage/types";
+import { about, useWs, ws } from "./hooks";
+import { ModelPicker } from "./ModelPicker";
+import { IconButton } from "./ui";
 
-/** Reads picked files into a project or chat. Returns the problems, if any. */
+/** Reads one picked file as text. Throws a message to show if it is too big. */
+export async function readFile(file: File): Promise<string> {
+  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is bigger than 1 MB. Split it into smaller files.`);
+  return file.text();
+}
+
+/** Adds picked files to a project or chat. Returns the problems, if any. */
 export async function addFiles(scope: Scope, files: Iterable<File>): Promise<string> {
   const problems: string[] = [];
   for (const file of files) {
     try {
-      if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is bigger than 1 MB. Split it into smaller files.`);
-      await ws.addFile(scope, file.name, await file.text());
+      await ws.addFile(scope, file.name, await readFile(file));
     } catch (error) {
       problems.push(error instanceof Error ? error.message : `${file.name} couldn't be added.`);
     }
@@ -19,65 +27,68 @@ export async function addFiles(scope: Scope, files: Iterable<File>): Promise<str
   return problems.join(" ");
 }
 
-export function FileButton({ scope, onProblem }: { scope: Scope; onProblem: (text: string) => void }) {
+export function FileInput({ onFiles, multiple = true, label = "Add file", children }: { label?: string; onFiles: (files: File[]) => void; multiple?: boolean; children: (open: () => void) => ReactNode }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button type="button" className="btn" onClick={() => input.current?.click()}>Add file</button>
-      <input ref={input} type="file" multiple hidden aria-label="Add file" accept={FILE_TYPES.map((t) => `.${t}`).join(",")} onChange={async (e) => {
+      {children(() => input.current?.click())}
+      <input ref={input} type="file" multiple={multiple} hidden aria-label={label} accept={FILE_TYPES.map((t) => `.${t}`).join(",")} onChange={(e) => {
         const picked = [...(e.target.files ?? [])];
         e.target.value = "";
-        onProblem(await addFiles(scope, picked));
+        if (picked.length) onFiles(picked);
       }} />
     </>
   );
 }
 
-type Props = { chat: Chat; scope: Scope; packed: PackResult | null; running: boolean; problem: string | null; onSend: (text: string) => void; onOpenPanel: () => void };
+type Props = {
+  value: string; onChange: (text: string) => void; onSend: () => void;
+  modelId: string; onModel: (id: string) => void; blockedProviders?: string[];
+  running?: boolean; onStop?: () => void;
+  onFiles?: (files: File[]) => void;
+  warning?: ReactNode; blocked?: boolean; note?: ReactNode; children?: ReactNode;
+};
 
-export function Composer({ chat, scope, packed, running, problem, onSend, onOpenPanel }: Props) {
-  const draft = useWs((s) => s.drafts[chat.id]) ?? "";
+/** The message box. */
+export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, warning, blocked, note, children }: Props) {
   const models = useWs((s) => s.models);
-  const modelsFailed = useWs((s) => s.modelsFailed);
-  const [fileProblem, setFileProblem] = useState("");
+  const [over, setOver] = useState(false);
   const noAi = models?.length === 0;
-  const missing = !!models?.length && !models.some((m) => m.id === chat.modelId);
-  const blocked = packed && !packed.ok ? packed.problem : null;
-  const warning = fileProblem || blocked || problem || (modelsFailed ? "The list of models couldn't be loaded." : missing ? "This chat's model isn't available. Pick another model." : "");
-  const canSend = !!draft.trim() && !blocked && !!models?.length && !missing;
-  const send = () => { if (canSend && !running) onSend(draft); };
-  const share = packed?.limit ? Math.min(100, (packed.sentTokens / packed.limit) * 100) : 0;
-
+  const canSend = !!value.trim() && !blocked && !!models?.length;
+  const send = () => { if (canSend && !running) onSend(); };
   return (
-    <form className="border-t border-line px-3 pb-3 pt-2 sm:px-4" onSubmit={(e) => { e.preventDefault(); send(); }}>
-      <div className="mx-auto max-w-[44rem]">
-        <div role="alert" className="text-bad">{warning && <p className="pb-2">{warning} {modelsFailed && <button type="button" className="link" onClick={() => void ws.loadModels()}>Load again</button>}</p>}</div>
-        {noAi && <p className="pb-2">No AI is connected here. Type your question, use <strong>Handoff</strong> to ask another AI, then <strong>Paste answer back</strong>.</p>}
-        <textarea className="field max-h-[40dvh] min-h-12 resize-none sm:min-h-20 [field-sizing:content]" placeholder="Write a message" aria-label="Message" value={draft} autoFocus
-          onChange={(e) => run(ws.setDraft(chat.id, e.target.value))}
+    <form className="mx-auto w-full max-w-3xl" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <div role="alert" className="text-sm text-bad">{warning && <div className="px-1 pb-2">{warning}</div>}</div>
+      {noAi && <p className="px-1 pb-2 text-sm">No AI is connected here. Type your question, use <strong>Handoff</strong> to ask another AI, then <strong>Paste answer back</strong>.</p>}
+      <div className={`rounded-lg border bg-raised shadow-float focus-within:border-accent ${over ? "border-accent bg-accent-soft" : "border-line"}`}
+        onDragOver={(e) => { if (onFiles && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
+        onDrop={(e) => { if (!onFiles) return; setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); onFiles([...e.dataTransfer.files]); } }}>
+        <textarea className="block max-h-[40dvh] min-h-14 w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-base outline-none [field-sizing:content] placeholder:text-soft" placeholder="Write a message" aria-label="Message" value={value} autoFocus
+          onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             // On touch keyboards, Enter makes a new line and the Send button sends.
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || window.matchMedia("(pointer: coarse)").matches) return;
             e.preventDefault();
             send();
           }} />
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {!noAi && <select aria-label="Model" className="btn -order-2 min-w-0 flex-1 sm:order-none sm:flex-none" value={chat.modelId} disabled={!models} onChange={(e) => run(ws.setModel(chat.id, e.target.value))}>
-            {(missing || !models) && <option value={chat.modelId}>{models ? "Pick a model" : "Loading models"}</option>}
-            {models?.map((m) => <option key={m.id} value={m.id}>{m.name}, {m.provider}</option>)}
-          </select>}
-          <span aria-hidden className="-order-1 h-0 basis-full sm:hidden" />
-          <FileButton scope={scope} onProblem={setFileProblem} />
-          {!noAi && <button type="button" className="btn lg:hidden" onClick={onOpenPanel} aria-label={`What gets sent: ${about(share)}% full`}>
-            What gets sent
-            <span aria-hidden className="h-2.5 w-10 overflow-hidden rounded-sm border border-edge"><span className="block h-full bg-accent" style={{ width: `${share}%` }} /></span>
-          </button>}
-          <span className="hidden flex-1 sm:block" />
+        <div className="flex items-center gap-1 p-2">
+          {onFiles && <FileInput onFiles={onFiles}>{(open) => <IconButton label="Add file" icon={Paperclip} onClick={open} />}</FileInput>}
+          {!noAi && <ModelPicker value={modelId} onPick={onModel} {...(blockedProviders ? { blockedProviders } : {})} />}
+          <span className="flex-1" />
+          {value && <span className="hidden shrink-0 px-1 text-xs text-soft sm:inline">{about(estimateTokens(value))} tokens</span>}
+          {children}
           {running
-            ? <button type="button" className="btn-bad -order-2 px-5 sm:order-none" onClick={() => ws.stop(chat.id)}>Stop</button>
-            : <button className="btn-main -order-2 px-5 sm:order-none" disabled={!canSend}>Send</button>}
+            ? <button type="button" aria-label="Stop" title="Stop" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-bad text-bad hover:bg-bad-soft" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden /></button>
+            : <button aria-label="Send" title="Send" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:brightness-110 disabled:bg-hover disabled:text-soft" disabled={!canSend}><ArrowUp size={20} aria-hidden /></button>}
         </div>
       </div>
+      <div className="min-h-7 px-1 pt-1.5 text-center text-xs text-soft">{note}</div>
     </form>
   );
+}
+
+/** Says when answers are invented, so nobody mistakes the demo for a real AI. */
+export function DemoNote() {
+  const demo = useWs((s) => s.models?.some((m) => m.provider.startsWith("Demo")) ?? false);
+  return demo ? <>Demo: answers are invented, and nothing costs money.</> : <>AI can make mistakes. Check anything important.</>;
 }

@@ -7,14 +7,18 @@ const groups = [
   { name: "handoff", port: 3117 },
   { name: "screens", port: 3113 },
   { name: "quality", port: 3119 },
+  { name: "layout", port: 3121 },
+  { name: "speed", port: 3122 },
   { name: "long", port: 3114 },
+  { name: "features", port: 3120 },
   { name: "nodemo", port: 3118 },
   { name: "safety", port: 3116 },
 ];
 
 export default defineConfig({
   testDir: "tests/browser",
-  workers: groups.length,
+  // More at once makes the timing-sensitive tests unreliable.
+  workers: 5,
   timeout: 30_000,
   expect: { timeout: 7_000 },
   reporter: "list",

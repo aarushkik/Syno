@@ -131,7 +131,7 @@ export function pack(input: PackInput): PackResult {
     const report: PackReportItem[] = [];
     if (input.systemInstructions) report.push(fixed("system", "system", "Basic instructions", input.systemInstructions, "Always sent."));
     if (input.projectInstructions.trim()) report.push(fixed("project", "project", "Project instructions", input.projectInstructions, "Always sent, word for word."));
-    for (const note of input.notes) report.push(fixed(note.id, "note", NOTE_TITLES[note.kind][1], note.text, "A project note, so it is always sent word for word."));
+    for (const kind of ["goal", "decision", "todo"] as const) for (const note of input.notes) if (note.kind === kind) report.push(fixed(note.id, "note", NOTE_TITLES[note.kind][1], note.text, "A project note, so it is always sent word for word."));
     for (const pin of input.pins) report.push(fixed(pin.id, "pin", "Pin", pin.text, "Pinned, so it is always sent word for word."));
 
     if (rest.trimmed && rest.ok && (summary || removed.has("summary")))

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, panel, send, startEmptyChat, watchRequests } from "./helpers";
+import { answers, modelButton, panel, pickModel, send, startEmptyChat, watchRequests } from "./helpers";
 
 const noSidewaysScroll = async (page: import("@playwright/test").Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -22,14 +22,14 @@ test("settings are used and remembered", async ({ page }) => {
   const requests = watchRequests(page);
   await startEmptyChat(page);
   await page.goto("/#/settings");
-  await page.getByLabel("Short").check();
-  await page.getByLabel("Dark").check();
-  await page.getByLabel("Model for new chats").selectOption("demo/thinker");
+  await page.getByRole("radio", { name: "Short" }).check();
+  await page.getByRole("radio", { name: "Dark" }).check();
+  await pickModel(page, "Demo Thinker");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
-  await expect(page.getByLabel("Dark")).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await page.getByRole("button", { name: "New chat", exact: true }).click();
-  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("demo/thinker");
+  await expect(modelButton(page)).toHaveText("Demo Thinker");
   await send(page, "hi");
   expect(requests[0]!.messages[0]!.content).toContain("Keep answers short");
   await page.screenshot({ path: "test-results/dark.png" });
@@ -39,9 +39,9 @@ test("usage counts messages and marks estimates", async ({ page }) => {
   await startEmptyChat(page);
   await send(page, "one");
   await page.getByRole("link", { name: "Usage" }).click();
-  await expect(page.getByText("1 message sent")).toBeVisible();
-  await expect(page.getByText(/token numbers are estimates/)).toBeVisible();
-  await expect(page.getByRole("definition").first()).toContainText("about");
+  await expect(page.getByRole("definition").first()).toHaveText("1");
+  await expect(page.getByText(/Token numbers are estimates/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Token saving" }).getByRole("definition").first()).toContainText("about");
 });
 
 test("delete all data needs a confirmation and brings back the welcome", async ({ page }) => {
@@ -81,7 +81,7 @@ test("fits a 360px phone, with both side panels sliding in", async ({ page }) =>
   await page.screenshot({ path: "test-results/phone-panel.png" });
   await page.keyboard.press("Escape");
   await expect(panel(page)).not.toBeVisible();
-  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("button", { name: "Show side list" }).click();
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await noSidewaysScroll(page);
@@ -118,10 +118,13 @@ test("the whole journey works with only the keyboard", async ({ page }) => {
   await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
   await page.keyboard.type("hello");
   await page.keyboard.press("Enter");
-  await expect(answers(page).getByRole("button", { name: "Retry" })).toBeVisible();
-  await tabTo(/^Model$/);
-  await page.keyboard.type("Demo Thinker");
-  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("demo/thinker");
+  await expect(answers(page).getByRole("button", { name: "Regenerate" })).toBeVisible();
+  await tabTo(/^Model: /);
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Search models")).toBeFocused();
+  await page.keyboard.type("thinker");
+  await page.keyboard.press("Enter");
+  await expect(modelButton(page)).toHaveText("Demo Thinker");
   await tabTo(/^Message$/, "Shift+Tab");
   await page.keyboard.type("again");
   await page.keyboard.press("Enter");
@@ -132,10 +135,14 @@ test("the whole journey works with only the keyboard", async ({ page }) => {
   await expect(panel(page).locator("[data-kind=pin]")).toHaveCount(1);
   await tabTo(/^Handoff$/, "Shift+Tab");
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: /^Hand off/ })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByLabel("Preview")).toHaveValue(/Use no mouse/);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Handoff" })).toBeFocused();
-  await tabTo(/^Paste answer back$/);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: /^Hand off/ })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Claude");
   await page.keyboard.press("Tab");

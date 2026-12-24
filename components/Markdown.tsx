@@ -1,13 +1,19 @@
 "use client";
-import { memo, useRef, useState } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
-import rehypeSanitize from "rehype-sanitize";
+import { Check, Copy } from "lucide-react";
+import { Children, isValidElement, memo, useRef, useState } from "react";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
+import rehypeHighlight from "rehype-highlight";
+import rehypeKatex from "rehype-katex";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import { normalizeMath } from "@/lib/app/math";
 
 export function CopyButton({ text, label = "Copy" }: { text: string | (() => string); label?: string }) {
   const [state, setState] = useState("");
+  const Icon = state === "Copied" ? Check : Copy;
   return (
-    <button className="link" onClick={async () => {
+    <button type="button" className="icon-btn w-auto gap-1.5 px-2 text-xs" aria-label={state || label} title={label} onClick={async () => {
       try {
         await navigator.clipboard.writeText(typeof text === "string" ? text : text());
         setState("Copied");
@@ -15,16 +21,18 @@ export function CopyButton({ text, label = "Copy" }: { text: string | (() => str
         setState("Couldn't copy");
       }
       setTimeout(() => setState(""), 1_500);
-    }}><span aria-live="polite">{state || label}</span></button>
+    }}><Icon size={16} aria-hidden /><span aria-live="polite">{state}</span></button>
   );
 }
 
 function CodeBlock({ children }: { children?: React.ReactNode }) {
   const ref = useRef<HTMLPreElement>(null);
+  const code = Children.toArray(children).find(isValidElement<{ className?: string }>);
+  const language = /language-([\w+#-]+)/.exec(code?.props.className ?? "")?.[1];
   return (
     <div className="overflow-hidden rounded-md border border-line bg-side">
-      <div className="flex justify-end border-b border-line px-1"><CopyButton label="Copy code" text={() => ref.current?.textContent ?? ""} /></div>
-      <pre ref={ref} tabIndex={0} className="overflow-x-auto p-3 text-sm">{children}</pre>
+      <div className="flex items-center justify-between border-b border-line pl-3.5 pr-1 text-xs text-soft"><span>{language ?? "code"}</span><CopyButton label="Copy code" text={() => ref.current?.textContent ?? ""} /></div>
+      <pre ref={ref} tabIndex={0} className="overflow-x-auto p-3.5 text-sm">{children}</pre>
     </div>
   );
 }
@@ -40,6 +48,11 @@ const components: Components = {
   img: ({ src, alt }) => <a href={typeof src === "string" ? src : undefined} target="_blank" rel="noopener noreferrer">Picture: {alt || "open"}</a>,
 };
 
+// Cleaning comes first. Math and code colors are added afterwards, from text that is already safe.
+const schema = { ...defaultSchema, attributes: { ...defaultSchema.attributes, code: [["className", /^language-./, "math-inline", "math-display"]] } } as typeof defaultSchema;
+const rehype: Options["rehypePlugins"] = [[rehypeSanitize, schema], [rehypeKatex, { throwOnError: false, errorColor: "currentColor", strict: false }], [rehypeHighlight, { plainText: ["math", "text", "txt"] }]];
+const remark: Options["remarkPlugins"] = [remarkGfm, [remarkMath, { singleDollarTextMath: false }]];
+
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
-  return <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]} components={components}>{text}</ReactMarkdown>;
+  return <ReactMarkdown remarkPlugins={remark} rehypePlugins={rehype} components={components}>{normalizeMath(text)}</ReactMarkdown>;
 });

@@ -14,11 +14,11 @@ export function NoteLists({ scope }: { scope: Scope }) {
   const notes = useWs((s) => s.notes[scope]) ?? NONE;
   return (
     <section aria-label="Notes" className="mt-8">
-      <h2 className="text-xl font-bold">Notes</h2>
-      <p className="text-soft">Goals, decisions, and unfinished to-dos go to every model word for word. Checked to-dos stay here.</p>
+      <h2 className="section-title">Notes</h2>
+      <p className="text-sm text-soft">Goals, decisions, and unfinished to-dos go to every model word for word. Checked to-dos stay here.</p>
       {LISTS.map(({ kind, title, name, hint }) => (
         <section key={kind} aria-label={title} className="mt-4">
-          <h3 className="font-bold">{title}</h3>
+          <h3 className="text-sm font-semibold">{title}</h3>
           <ul>
             {notes.filter((n) => n.kind === kind).map((note, i) => (
               <li key={note.id} className="mt-1.5 flex items-center gap-2">

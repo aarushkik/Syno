@@ -1,56 +1,92 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { download } from "@/lib/app/export";
-import type { Settings } from "@/lib/storage/types";
+import { AUTO } from "@/lib/router";
+import { fileSize } from "./FileList";
 import { go, run, useWs, ws } from "./hooks";
 import { ImportButton } from "./ImportButton";
 import { Confirm } from "./Modal";
+import { ModelPicker } from "./ModelPicker";
+import { Page } from "./Shell";
+import { Segmented, Toggle } from "./ui";
 
-type Choice = "level" | "answerLength" | "theme";
-const CHOICES: { key: Choice; title: string; help?: string; options: [Settings[Choice], string, string?][] }[] = [
-  { key: "level", title: "Saving level", help: "How much of a long chat goes to the AI. Short chats are always sent whole.", options: [
-    ["light", "Light", "Up to about 24,000 tokens. Remembers the most."], ["balanced", "Balanced", "Up to about 12,000 tokens."], ["max", "Max", "Up to about 6,000 tokens. Sends the least."]] },
-  { key: "answerLength", title: "Answer length", options: [["short", "Short"], ["normal", "Normal"], ["detailed", "Detailed"]] },
-  { key: "theme", title: "Theme", options: [["system", "Same as my device"], ["light", "Light"], ["dark", "Dark"]] },
-];
+const SECTIONS = [["look", "Look"], ["models", "Models"], ["tokens", "Token saving"], ["spending", "Spending"], ["data", "Your data"]] as const;
+const LEVEL_HELP = { light: "Up to about 24,000 tokens per message. Remembers the most.", balanced: "Up to about 12,000 tokens per message.", max: "Up to about 6,000 tokens per message. Sends the least." };
+const PREFERENCE_HELP = { economy: "Uses the lightest model that can do the job.", balanced: "Stronger models for harder tasks, lighter ones for easy tasks.", quality: "Leans toward the strongest allowed model." };
 
 export function SettingsPage() {
   const settings = useWs((s) => s.settings);
   const models = useWs((s) => s.models) ?? [];
+  const status = useWs((s) => s.status);
   const [deleting, setDeleting] = useState(false);
   const [note, setNote] = useState("");
+  const [storage, setStorage] = useState<{ used: number; room: number } | null>(null);
+  useEffect(() => {
+    navigator.storage?.estimate?.().then(({ usage, quota }) => { if (usage !== undefined && quota) setStorage({ used: usage, room: quota }); }, () => {});
+  }, []);
+  const change = (...args: Parameters<typeof ws.updateSettings>) => run(ws.updateSettings(...args));
+  const providers = [...new Set(models.map((m) => m.provider))];
+
   return (
-    <main id="main" tabIndex={-1} className="flex-1 overflow-y-auto px-4 py-8 outline-none sm:px-10">
-      <div className="max-w-2xl">
-        <h1 className="text-3xl font-bold">Settings</h1>
-        {models.length > 0 && <label className="mt-6 block text-lg font-bold">Model for new chats
-          <select className="field mt-1 text-base font-normal" value={settings.defaultModelId ?? models[0]?.id ?? ""} onChange={(e) => run(ws.updateSettings({ defaultModelId: e.target.value }))}>
-            {models.map((m) => <option key={m.id} value={m.id}>{m.name}, {m.provider}</option>)}
-          </select>
-        </label>}
-        {CHOICES.map(({ key, title, help, options }) => (
-          <fieldset key={key} className="mt-7">
-            <legend className="text-lg font-bold">{title}</legend>
-            {help && <p className="text-soft">{help}</p>}
-            {options.map(([value, label, detail]) => (
-              <label key={value} className="flex min-h-10 items-center gap-3 py-1">
-                <input type="radio" name={key} className="size-5 shrink-0 accent-accent" checked={settings[key] === value} onChange={() => run(ws.updateSettings({ [key]: value }))} />
-                <span>{label}{detail && <span className="block text-sm text-soft">{detail}</span>}</span>
-              </label>
-            ))}
-          </fieldset>
-        ))}
-        <h2 className="mt-8 text-lg font-bold">Your data</h2>
-        <p className="text-soft">Everything is saved in this browser only. Clearing the browser's site data deletes it. To move to another browser, export here and import there. <a className="text-accent underline" href="/privacy">What is saved, and what is sent</a></p>
+    <Page title="Settings">
+      <nav aria-label="Settings sections" className="sticky top-0 z-10 -mx-1 mt-4 flex gap-1 overflow-x-auto bg-page py-2">
+        {SECTIONS.map(([id, name]) => <button key={id} type="button" className="shrink-0 rounded-sm px-2.5 py-1.5 text-sm text-soft hover:bg-hover hover:text-ink" onClick={() => document.getElementById(`set-${id}`)?.scrollIntoView({ block: "start" })}>{name}</button>)}
+      </nav>
+
+      <section id="set-look" aria-label="Look" className="scroll-mt-14 border-b border-line py-6">
+        <h2 className="section-title mb-3">Look</h2>
+        <Segmented label="Theme" value={settings.theme} onChange={(theme) => change({ theme })} options={[["system", "Same as my device"], ["light", "Light"], ["dark", "Dark"]]} />
+      </section>
+
+      <section id="set-models" aria-label="Models" className="scroll-mt-14 border-b border-line py-6">
+        <h2 className="section-title">Models</h2>
+        {models.length > 0 ? (
+          <>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="font-medium">Model for new chats</span><ModelPicker value={settings.defaultModelId === AUTO || models.some((m) => m.id === settings.defaultModelId) ? settings.defaultModelId! : models[0]!.id} onPick={(defaultModelId) => change({ defaultModelId })} /></div>
+            <p className="mt-4 font-medium">What Auto aims for</p>
+            <div className="mt-1.5"><Segmented label="What Auto aims for" value={settings.autoPreference} onChange={(autoPreference) => change({ autoPreference })} options={[["economy", "Economy"], ["balanced", "Balanced"], ["quality", "Quality"]]} /></div>
+            <p className="mt-1.5 text-sm text-soft">{PREFERENCE_HELP[settings.autoPreference]}</p>
+            <div className="mt-3"><Toggle label="Let Auto use paid models" help="Off: Auto only picks free models." checked={settings.autoPaid} onChange={(autoPaid) => change({ autoPaid })} /></div>
+            <p className="mt-3 font-medium">Connected now</p>
+            <ul className="mt-1 text-sm">{providers.map((name) => <li key={name} className="flex justify-between border-b border-line py-2"><span>{name}</span><span className="text-soft">{models.filter((m) => m.provider === name).length} models</span></li>)}</ul>
+            <p className="mt-2 text-sm text-soft">{status?.connected === false ? "The AI connection says it isn't ready." : "Paying for an AI app usually doesn't cover using that AI here. Companies charge separately for that."}</p>
+          </>
+        ) : <p className="mt-1 text-soft">No AI is connected yet. You can still write notes, use Handoff, and paste answers back. Models show up here once an AI is connected.</p>}
+      </section>
+
+      <section id="set-tokens" aria-label="Token saving" className="scroll-mt-14 border-b border-line py-6">
+        <h2 className="section-title">Token saving</h2>
+        <p className="text-sm text-soft">How much of a long chat goes to the AI. Short chats are always sent whole.</p>
+        <div className="mt-2"><Segmented label="Saving level" value={settings.level} onChange={(level) => change({ level })} options={[["light", "Light"], ["balanced", "Balanced"], ["max", "Max"]]} /></div>
+        <p className="mt-1.5 text-sm text-soft">{LEVEL_HELP[settings.level]}</p>
+        <p className="mt-4 font-medium">Answer length</p>
+        <div className="mt-1.5"><Segmented label="Answer length" value={settings.answerLength} onChange={(answerLength) => change({ answerLength })} options={[["short", "Short"], ["normal", "Normal"], ["detailed", "Detailed"]]} /></div>
+      </section>
+
+      <section id="set-spending" aria-label="Spending" className="scroll-mt-14 border-b border-line py-6">
+        <h2 className="section-title">Spending</h2>
+        <Toggle label="Monthly spending limit" help="Stops paid messages before they could pass the limit." checked={settings.monthlyLimit !== null} onChange={(on) => change({ monthlyLimit: on ? 5 : null })} />
+        {settings.monthlyLimit !== null && (
+          <label className="mt-1 flex items-center gap-2 text-sm">US dollars per month
+            <input type="number" min={0} step={1} inputMode="decimal" className="field w-28" defaultValue={settings.monthlyLimit} onChange={(e) => { const n = e.target.valueAsNumber; if (Number.isFinite(n) && n >= 0) change({ monthlyLimit: n }); }} />
+          </label>
+        )}
+        <p className="mt-2 text-sm text-soft">The limit uses estimated prices and only counts this browser. While it is on, models with an unknown price are blocked. Also set a limit on the AI company&apos;s own website.</p>
+      </section>
+
+      <section id="set-data" aria-label="Your data" className="scroll-mt-14 py-6">
+        <h2 className="section-title">Your data</h2>
+        <p className="text-sm text-soft">Everything is saved in this browser only. Clearing the browser&apos;s site data deletes it. To move to another browser, export here and import there. <a className="text-accent underline" href="/privacy">What is saved, and what is sent</a></p>
+        {storage && <p className="mt-2 text-sm">Using {fileSize(storage.used)}. The browser allows about {fileSize(storage.room)}.</p>}
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="btn" onClick={() => ws.exportAll().then((data) => { download("syntavi-export.json", JSON.stringify(data, null, 2), "application/json"); setNote("Exported."); }, () => setNote("The export didn't work. Reload the page and try again."))}>Export all data</button>
           <ImportButton />
           <button className="btn-bad" onClick={() => setDeleting(true)}>Delete all data</button>
         </div>
-        <p role="status" className="mt-2">{note}</p>
-      </div>
+        <p role="status" className="mt-2 text-sm">{note}</p>
+      </section>
       {deleting && <Confirm title="Delete everything?" text="All chats, projects, pins, files, usage, and settings in this browser will be gone for good. Export first if you want a copy." action="Delete everything" onClose={() => setDeleting(false)}
         onConfirm={() => ws.deleteAll().then(() => go("/"), () => setNote("Deleting didn't work. Reload the page and try again."))} />}
-    </main>
+    </Page>
   );
 }

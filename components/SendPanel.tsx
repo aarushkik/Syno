@@ -1,23 +1,34 @@
 "use client";
+import { X } from "lucide-react";
 import { useState } from "react";
-import type { ModelInfo } from "@/lib/contract";
-import type { PackItemKind, PackReportItem, PackResult } from "@/lib/packer/types";
+import type { Planned } from "@/lib/app/request";
+import type { PackItemKind, PackReportItem } from "@/lib/packer/types";
 import type { Chat, Scope } from "@/lib/storage/types";
 import { FileList } from "./FileList";
 import { about, run, ws } from "./hooks";
+import { IconButton } from "./ui";
 
 const COLORS: Record<PackItemKind, string> = {
-  system: "var(--ink)", project: "var(--ink)", note: "var(--part-note)", pin: "var(--pin)", message: "var(--part-message)", file: "var(--part-file)", new: "var(--accent)",
+  system: "var(--ink)", project: "var(--ink)", note: "var(--part-note)", pin: "var(--pin)", summary: "var(--part-summary)", message: "var(--part-message)", file: "var(--part-file)", new: "var(--accent)",
 };
-const LEVELS = { light: "Light", balanced: "Balanced", max: "Max" };
 const SHOW_AT_ONCE = 40;
 
-export function SendPanel({ chat, scope, packed, model, noAi }: { chat: Chat; scope: Scope; packed: PackResult | null; model: ModelInfo | undefined; noAi: boolean }) {
+type Props = { chat: Chat; scope: Scope; planned: Planned | null; noAi: boolean; soFar: string | null; onClose: () => void };
+
+export function SendPanel({ chat, scope, planned, noAi, soFar, onClose }: Props) {
   const [active, setActive] = useState<string | null>(null);
-  if (!packed || !model) return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-4">
+  const packed = planned?.packed;
+  const model = planned?.model;
+  const heading = (
+    <div className="flex items-start justify-between gap-2">
       <h2 className="text-xl font-bold">What gets sent</h2>
-      <p className="mt-2">{noAi ? "Nothing. No AI is connected here. Handoff shows you the exact text before you copy it." : "Pick a model to see this."}</p>
+      <IconButton label="Close" icon={X} className="-mr-2 -mt-1" onClick={onClose} />
+    </div>
+  );
+  if (!packed || !model) return (
+    <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:w-[22rem]">
+      {heading}
+      <p className="mt-1 text-sm">{noAi ? "Nothing. No AI is connected here. Handoff shows you the exact text before you copy it." : planned && !planned.ok ? planned.problem : "Pick a model to see this."}</p>
       <FileList scope={scope} chat={chat} />
     </div>
   );
@@ -29,16 +40,17 @@ export function SendPanel({ chat, scope, packed, model, noAi }: { chat: Chat; sc
   const row = (item: PackReportItem) => <Row key={item.id} item={item} chat={chat} scope={scope} active={active === item.id} onActive={setActive} />;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="send-panel">
-      <h2 className="text-xl font-bold">What gets sent</h2>
+    <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:w-[22rem]" data-testid="send-panel">
+      {heading}
       <p className="text-sm text-soft">To {model.name} ({model.provider}) with your next message</p>
+      {soFar && <p className="mt-1 text-sm">{soFar}</p>}
 
-      <div className="mt-4 flex h-16 overflow-hidden rounded-md border-2 border-ink bg-page" role="img"
+      <div className="mt-4 flex h-14 overflow-hidden rounded-md border-2 border-ink bg-page" role="img"
         aria-label={packed.ok ? `The request is ${about(share)}% full.` : "The request doesn't fit."}
         style={packed.ok ? undefined : { background: "repeating-linear-gradient(45deg, var(--bad-soft) 0 8px, var(--page) 8px 16px)", borderColor: "var(--bad)" }}>
         {packed.ok && going.map((item) => (
           <span key={item.id} onMouseEnter={() => setActive(item.id)} onMouseLeave={() => setActive(null)} title={`${item.label}: ${about(item.tokens)} tokens`}
-            className="h-full shrink-0 border-r border-page" style={{ width: `${(item.tokens / limit) * 100}%`, minWidth: item.kind === "pin" ? 5 : 1, background: COLORS[item.kind], opacity: active && active !== item.id ? 0.35 : 1 }} />
+            className="h-full shrink-0 border-r border-page transition-opacity" style={{ width: `${(item.tokens / limit) * 100}%`, minWidth: item.kind === "pin" ? 5 : 1, background: COLORS[item.kind], opacity: active && active !== item.id ? 0.35 : 1 }} />
         ))}
       </div>
       <p className="mt-2"><strong className="text-lg">{packed.ok ? `About ${sentTokens.toLocaleString("en-US")}` : "Too big"}</strong> of {limit.toLocaleString("en-US")} tokens</p>
@@ -79,14 +91,14 @@ function Row({ item, chat, scope, active, onActive }: { item: PackReportItem; ch
     <li data-kind={item.kind} data-sent={item.sent} onMouseEnter={() => onActive(item.id)} onMouseLeave={() => onActive(null)}
       className={`border-b border-line py-2.5 ${active ? "bg-page" : ""}`}>
       <div className="flex items-baseline gap-2">
-        <span aria-hidden className="size-3 shrink-0 translate-y-px rounded-[3px] border" style={{ background: item.sent ? COLORS[item.kind] : "transparent", borderColor: item.kind === "pin" ? "var(--ink)" : "var(--edge)" }} />
-        <span className="min-w-0 flex-1 truncate font-semibold">{item.label}</span>
-        <span className="shrink-0 text-sm tabular-nums text-soft">about {item.tokens.toLocaleString("en-US")}</span>
+        <span aria-hidden className="size-3 shrink-0 translate-y-px rounded-sm border" style={{ background: item.sent ? COLORS[item.kind] : "transparent", borderColor: item.kind === "pin" ? "var(--ink)" : "var(--edge)" }} />
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold">{item.label}</span>
+        <span className="shrink-0 text-xs tabular-nums text-soft">about {item.tokens.toLocaleString("en-US")}</span>
       </div>
-      <p className="mt-0.5 line-clamp-2 pl-5 text-[15px] wrap-anywhere">
+      <p className="mt-0.5 line-clamp-2 pl-5 text-sm wrap-anywhere">
         {item.kind === "pin" ? <mark className="box-decoration-clone bg-pin px-1 text-on-pin">{item.preview}</mark> : item.preview}
       </p>
-      <p className="mt-0.5 pl-5 text-sm text-soft">{item.reason}</p>
+      <p className="mt-0.5 pl-5 text-xs text-soft">{item.reason}</p>
       <div className="pl-3.5">
         {item.kind === "pin" && <button className="link" aria-label={`Unpin ${item.preview}`} onClick={() => run(ws.removePin(scope, item.id))}>Unpin</button>}
         {!item.required && !isBlocked && !wholeFile && (
@@ -94,7 +106,7 @@ function Row({ item, chat, scope, active, onActive }: { item: PackReportItem; ch
             {item.choice ? <button className="link" aria-label={`Undo your choice for ${name}`} onClick={() => choose(null)}>Undo</button> : (
               <>
                 {item.sent && <button className="link" aria-label={`Remove ${name}`} onClick={() => choose("removed")}>Remove</button>}
-                <button className="link" aria-label={`Always include ${name}`} onClick={() => choose("forced")}>Always include</button>
+                {item.kind !== "summary" && <button className="link" aria-label={`Always include ${name}`} onClick={() => choose("forced")}>Always include</button>}
               </>
             )}
             {item.kind === "message" && item.choice !== "removed" && (

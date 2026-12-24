@@ -17,7 +17,7 @@ export function Modal({ title, onClose, wide, children }: { title: string; onClo
   }, [opener]);
   return (
     <dialog ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-line bg-page p-4 sm:p-6 ${wide ? "w-[min(44rem,calc(100vw-1.5rem))]" : "w-[min(30rem,calc(100vw-2rem))]"} text-ink backdrop:bg-black/50`}>
+      className={`m-auto max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-lg border border-line bg-raised p-4 shadow-float sm:p-6 ${wide ? "w-[min(44rem,calc(100vw-1.5rem))]" : "w-[min(30rem,calc(100vw-2rem))]"} text-ink backdrop:bg-black/50`}>
       <h2 id={id} className="text-xl font-bold">{title}</h2>
       {children}
     </dialog>

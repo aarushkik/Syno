@@ -1,24 +1,38 @@
 "use client";
+import { ChevronLeft, ChevronRight, FileText, GitBranch, Info, Pencil, Pin as PinIcon, RefreshCw, Sparkles } from "lucide-react";
 import { memo, useDeferredValue, useEffect, useRef, useState } from "react";
 import { errorHelp, otherModels } from "@/lib/app/errors";
 import type { ModelInfo } from "@/lib/contract";
+import { formatCost } from "@/lib/models/cost";
+import { estimateTokens } from "@/lib/packer/tokens";
 import type { Message, Pin } from "@/lib/storage/types";
+import { about } from "./hooks";
 import { CopyButton, Markdown } from "./Markdown";
 import { usePinHighlight } from "./pin-highlight";
+import { IconButton, Menu } from "./ui";
 
 type Props = {
-  message: Message; switched: boolean; pins: Pin[]; models: ModelInfo[] | null; busy: boolean;
-  /** This is the latest answer, so it can be retried. */
+  message: Message;
+  /** This message and its other versions, oldest first. */
+  versions: Message[] | undefined;
+  switched: boolean; pins: Pin[]; models: ModelInfo[] | null; busy: boolean;
+  /** This is the latest answer. */
   last: boolean;
-  onRetry: (modelId?: string) => void; onPin: (text: string, messageId: string) => void; onBranch: (messageId: string) => void;
+  onRetry: (modelId?: string) => void; onRegenerate: (answerId: string, modelId?: string) => void; onEdit: (messageId: string, text: string) => void;
+  onPin: (text: string, messageId: string) => void; onBranch: (messageId: string) => void; onVersion: (messageId: string) => void;
 };
 
-export const MessageItem = memo(function MessageItem({ message, switched, pins, models, busy, last, onRetry, onPin, onBranch }: Props) {
-  const { content, error, role, status } = message;
+const number = (n: number) => n.toLocaleString("en-US");
+
+export const MessageItem = memo(function MessageItem(p: Props) {
+  const { message, versions = [], switched, pins, models, busy, last } = p;
+  const { content, error, role, status, usage } = message;
   const body = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [details, setDetails] = useState(false);
   const shown = useDeferredValue(content);
-  const mine = pins.filter((p) => p.messageId === message.id).map((p) => p.text);
+  const mine = pins.filter((pin) => pin.messageId === message.id).map((pin) => pin.text);
   usePinHighlight(body, shown, mine);
 
   useEffect(() => {
@@ -31,62 +45,131 @@ export const MessageItem = memo(function MessageItem({ message, switched, pins, 
     return () => document.removeEventListener("selectionchange", onSelect);
   }, []);
 
+  const user = role === "user";
   const streaming = status === "streaming";
   const help = error && errorHelp(error);
   const others = last && error && help?.otherModel ? otherModels(models ?? [], message.modelId, error.code) : [];
-  const user = role === "user";
+  const at = versions.findIndex((v) => v.id === message.id);
+  // Only new messages slide in. Opening an old chat stays still.
+  const [fresh] = useState(() => Date.now() - message.createdAt < 2_000);
 
-  const text = (
-    <div ref={body} className={user ? "whitespace-pre-wrap wrap-anywhere" : "prose wrap-anywhere"}>{user ? content : <Markdown text={shown} />}</div>
+  const pager = versions.length > 1 && (
+    <span className="flex items-center text-xs text-soft" role="group" aria-label="Versions">
+      <IconButton label="Previous version" icon={ChevronLeft} size={16} className="w-7" disabled={at <= 0 || busy} onClick={() => p.onVersion(versions[at - 1]!.id)} />
+      <span className="tabular-nums">{at + 1}/{versions.length}</span>
+      <IconButton label="Next version" icon={ChevronRight} size={16} className="w-7" disabled={at >= versions.length - 1 || busy} onClick={() => p.onVersion(versions[at + 1]!.id)} />
+    </span>
   );
+
+  if (editing)
+    return (
+      <form className="mb-7 rounded-lg border border-accent bg-raised p-3" onSubmit={(e) => {
+        e.preventDefault();
+        const text = String(new FormData(e.currentTarget).get("text")).replace(/\r\n/g, "\n");
+        if (!text.trim()) return;
+        setEditing(false);
+        p.onEdit(message.id, text);
+      }}>
+        <textarea name="text" aria-label="Edit your message" className="field max-h-[50dvh] min-h-20 resize-none [field-sizing:content]" defaultValue={content} autoFocus onKeyDown={(e) => { if (e.key === "Escape") setEditing(false); }} />
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <p className="flex-1 text-xs text-soft">Uses 1 message. The old version stays, and you can switch back to it.</p>
+          <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
+          <button className="btn-main" disabled={busy}>Send new version</button>
+        </div>
+      </form>
+    );
+
   return (
     <>
       {switched && (
-        <div role="separator" aria-label={`Switched to ${message.modelName}`} className="my-6 flex items-center gap-3 text-sm text-soft before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+        <div role="separator" aria-label={`Switched to ${message.modelName}`} className="my-6 flex items-center gap-3 text-xs text-soft before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
           Switched to {message.modelName}
         </div>
       )}
-      <article aria-label={user ? "You" : message.modelName} data-role={role} className={`mb-7 ${user ? "ml-auto w-fit max-w-[88%] rounded-lg bg-side px-4 py-3" : ""}`}>
+      <article aria-label={user ? "You" : message.modelName} data-role={role} className={`mb-6 ${fresh ? "arrive" : ""} ${user ? "ml-auto flex w-fit max-w-[88%] flex-col items-end" : ""}`}>
         {user ? <h2 className="sr-only">You</h2> : (
-          <h2 className="mb-1.5 text-sm font-bold text-accent">
+          <h2 className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold">
             {message.modelName}
-            {status === "incomplete" && <span className="ml-2 rounded border border-bad px-1.5 font-normal text-bad">Incomplete</span>}
+            {message.autoReason && <span className="badge font-normal" title={message.autoReason}><Sparkles size={12} aria-hidden />Auto</span>}
+            {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
           </h2>
         )}
-        {message.superseded
-          ? <details><summary className="text-sm text-soft">Earlier try. Not sent to the AI.</summary><div className="mt-2">{text}</div></details>
-          : content ? text : streaming ? <p className="text-soft">Waiting for the answer…</p> : !error && <p className="text-soft">Stopped before any text arrived.</p>}
+        {content ? <div ref={body} className={user ? "w-fit whitespace-pre-wrap rounded-lg bg-accent-soft px-4 py-2.5 wrap-anywhere" : "prose wrap-anywhere"}>{user ? content : <Markdown text={shown} />}</div>
+          : streaming ? <p className="waiting flex items-center gap-1 py-2 text-soft" aria-label="Waiting for the answer"><span className="size-2 rounded-full bg-accent" /><span className="size-2 rounded-full bg-accent" /><span className="size-2 rounded-full bg-accent" /></p>
+          : !error && <p className="text-soft">Stopped before any text arrived.</p>}
 
-        {help && !message.superseded && (
+        {help && (
           <div role="alert" className="mt-3 rounded-md border border-bad bg-bad-soft px-4 py-3">
             <p className="font-bold text-bad">{help.title}</p>
             <p className="mt-1">{help.next}</p>
             {last && (help.retry || others.length > 0) && (
               <>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  {others.map((m) => <button key={m.id} className="btn" disabled={busy} onClick={() => onRetry(m.id)}>Continue with {m.name}</button>)}
-                  {help.retry && <button className="btn" disabled={busy} onClick={() => onRetry()}>Try again</button>}
+                  {others.map((m) => <button key={m.id} className="btn" disabled={busy} onClick={() => p.onRetry(m.id)}>Continue with {m.name}</button>)}
+                  {help.retry && <button className="btn" disabled={busy} onClick={() => p.onRetry()}>Try again</button>}
                 </div>
-                <p className="mt-2 text-sm text-soft">Each try uses one message.{others.length > 0 && " Another model means your chat goes to a different company."}</p>
+                <p className="mt-2 text-sm">Each try uses one message.{others.length > 0 && " Another model means your chat goes to a different company."}</p>
               </>
             )}
           </div>
         )}
-        {!streaming && !message.superseded && (content || (last && !error)) && (
-          <div className={`mt-1 flex flex-wrap gap-x-1 ${user ? "-mb-1.5 justify-end" : "-ml-1.5"}`}>
+        {!streaming && (
+          <div className={`mt-1 flex flex-wrap items-center ${user ? "" : "-ml-2"}`}>
+            {pager}
+            {content && <CopyButton text={content} />}
+            {user && <IconButton label="Edit" icon={Pencil} size={16} disabled={busy} onClick={() => setEditing(true)} />}
+            {!user && message.modelId && !error && (
+              <Menu label="Regenerate" icon={RefreshCw} align="start" disabled={busy || !models?.length} items={[
+                { label: "Answer again", icon: RefreshCw, hint: "Uses 1 message. Keeps this answer too.", onSelect: () => p.onRegenerate(message.id) },
+                null,
+                ...(models ?? []).filter((m) => m.id !== message.modelId).slice(0, 12).map((m) => ({ label: `Answer with ${m.name}`, hint: m.provider, onSelect: () => p.onRegenerate(message.id, m.id) })),
+              ]} />
+            )}
             {content && (
               <>
-                <CopyButton text={content} />
-                <button className="link" onMouseDown={(e) => e.preventDefault()} onClick={() => { onPin(selected || content, message.id); document.getSelection()?.removeAllRanges(); }}>
-                  {selected ? "Pin selected text" : "Pin"}
-                </button>
-                <button className="link" onClick={() => onBranch(message.id)}>Branch from here</button>
+                <button type="button" className={`icon-btn ${selected ? "w-auto gap-1.5 px-2 text-xs" : ""}`} aria-label={selected ? "Pin selected text" : "Pin"} title={selected ? "Pin selected text" : "Pin"} onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => { p.onPin(selected || content, message.id); document.getSelection()?.removeAllRanges(); }}><PinIcon size={16} aria-hidden />{selected && "Pin selected text"}</button>
+                <IconButton label="Branch from here" icon={GitBranch} size={16} onClick={() => p.onBranch(message.id)} />
               </>
             )}
-            {last && !error && message.modelId && <button className="link" disabled={busy} title="Uses one message" onClick={() => onRetry()}>Retry (uses 1 message)</button>}
+            {(content || usage) && (
+              <button type="button" className="icon-btn w-auto gap-1.5 px-2 text-xs" aria-expanded={details} aria-label={`Details: ${about(estimateTokens(content))} tokens`} onClick={() => setDetails(!details)}><Info size={16} aria-hidden />{number(estimateTokens(content))} tokens</button>
+            )}
           </div>
         )}
+        {details && <Details message={message} />}
       </article>
     </>
   );
 });
+
+function Details({ message }: { message: Message }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise here, which React would mistake for a clean-up function.
+    void box.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+  const { usage, sources } = message;
+  const rows: [string, string][] = [["This text", `${about(estimateTokens(message.content))} tokens`]];
+  if (usage) {
+    rows.push(
+      ["Sent to the model", usage.reportedInput !== undefined ? `${number(usage.reportedInput)} tokens, reported by the company` : `${about(usage.sentTokens)} tokens`],
+      ["Left out to save tokens", `${about(usage.fullTokens - usage.sentTokens)} tokens`],
+      ["Same start as last time", `${about(usage.repeatedTokens)} tokens. Some companies charge less for these.`],
+      ["Answer", usage.reportedOutput !== undefined ? `${number(usage.reportedOutput)} tokens, reported by the company` : `${about(estimateTokens(message.content))} tokens`],
+      ["Cost", formatCost(usage.cost)], ["Time", `${usage.seconds.toFixed(1)} seconds`],
+    );
+  }
+  if (message.autoReason) rows.push(["Why this model", message.autoReason]);
+  return (
+    <div ref={box} className="arrive mt-1 w-full scroll-mb-6 rounded-md border border-line bg-raised p-3 text-left text-sm">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{rows.map(([name, value]) => <div key={name} className="contents"><dt className="text-soft">{name}</dt><dd>{value}</dd></div>)}</dl>
+      {!!sources?.length && (
+        <div className="mt-2 border-t border-line pt-2">
+          <p className="text-soft">File parts the model was given</p>
+          <ul>{sources.map((s) => <li key={s.fileId} className="flex gap-2 wrap-anywhere"><FileText size={16} aria-hidden className="mt-0.5 shrink-0 text-soft" />{s.name}, version {s.version}, lines {s.lines}</li>)}</ul>
+        </div>
+      )}
+    </div>
+  );
+}

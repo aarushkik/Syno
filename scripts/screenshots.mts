@@ -11,45 +11,66 @@ const server = spawn("node_modules/.bin/next", ["start", "-p", "3115"], { env: {
 const browser = await chromium.launch();
 
 async function shoot(width: number, theme: "light" | "dark") {
-  const page: Page = await browser.newPage({ viewport: { width, height: width < 500 ? 640 : 800 }, colorScheme: theme });
+  const page: Page = await browser.newPage({ viewport: { width, height: width < 500 ? 640 : 860 }, colorScheme: theme });
   page.setDefaultTimeout(10_000);
+  const phone = width < 1024;
   const shot = async (name: string) => {
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(350);
     await page.screenshot({ path: `${out}/${name}-${width}-${theme}.png` });
   };
-  const open = async (hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
+  const open = (hash: string) => page.evaluate((h) => { location.hash = h; }, hash);
+  const send = async (text: string) => {
+    await page.getByLabel("Message", { exact: true }).fill(text);
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByRole("button", { name: "Stop", exact: true }).waitFor({ state: "detached" });
+    await page.waitForTimeout(150);
+  };
+  const pick = async (name: string) => {
+    await page.getByRole("button", { name: /^Model: / }).click();
+    await page.locator("[data-option]").filter({ hasText: name }).first().click();
+  };
   await page.goto(url);
   await page.getByRole("button", { name: "Try the sample project" }).waitFor();
   await shot("welcome");
   await page.getByRole("button", { name: "Try the sample project" }).click();
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await page.getByText("Retry (uses 1 message)").waitFor();
+  await page.getByLabel("Message", { exact: true }).waitFor();
+  await shot("empty-chat");
+  await send("What happens in the mitochondria?");
+  await pick("Demo Thinker");
+  await send("Make a short plan for studying chapters 4 to 6.");
   await shot("chat");
-  const chat = await page.evaluate(() => location.hash);
-  if (width < 1024) {
+  await page.getByRole("button", { name: /^Model: / }).click();
+  await shot("models");
+  await page.keyboard.press("Escape");
+  await page.locator("article[data-role=assistant]").last().getByRole("button", { name: /^Details/ }).click();
+  await page.locator("article[data-role=assistant]").last().getByRole("button", { name: /^Details/ }).scrollIntoViewIfNeeded();
+  await shot("details");
+  if (phone) {
     await page.getByRole("button", { name: /^What gets sent/ }).click();
     await shot("panel");
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Menu" }).click();
-    await shot("menu");
+    await page.getByRole("button", { name: "Show side list" }).click();
+    await shot("side-list");
     await page.keyboard.press("Escape");
   }
-  await open(await page.locator('main a[href^="#/project/"]').getAttribute("href") ?? "");
-  await page.getByLabel("Instructions").waitFor();
-  await shot("project");
-  await page.locator("main").evaluate((m) => m.scrollTo(0, m.scrollHeight));
-  await shot("project-end");
-  await open("/settings");
-  await shot("settings");
-  await open("/usage");
-  await shot("usage");
-  await open(chat);
-  for (const [button, name] of [["Handoff", "handoff"], ["Paste answer back", "paste"]] as const) {
-    if (!(await page.getByRole("button", { name: button }).count())) continue;
-    await page.getByRole("button", { name: button }).click();
+  for (const [item, name] of [[/^Hand off/, "handoff"], [/^Paste answer/, "paste"]] as const) {
+    await page.getByRole("button", { name: "Handoff" }).click();
+    await page.getByRole("menuitem", { name: item }).click();
     await shot(name);
     await page.keyboard.press("Escape");
   }
+  await open((await page.locator('main a[href^="#/project/"]').getAttribute("href"))!.slice(1));
+  await page.getByLabel("Instructions").waitFor();
+  await shot("project");
+  await page.getByRole("button", { name: /^cell-notes/ }).click();
+  await shot("file");
+  await page.keyboard.press("Escape");
+  for (const name of ["settings", "usage"]) {
+    await open(`/${name}`);
+    await shot(name);
+  }
+  await open("/");
+  await shot("home");
   for (const path of ["privacy", "no-such-page"]) {
     await page.goto(`${url}/${path}`);
     await shot(path);
