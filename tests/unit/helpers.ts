@@ -54,6 +54,8 @@ export async function setup(name: string = crypto.randomUUID(), locks: Locks = m
   const storage = createIndexedDbStorage(name);
   const ws = createWorkspace(storage, api, locks);
   await ws.start();
+  // Most tests are about one known model. Auto, the default, has its own tests.
+  if (ws.get().settings.defaultModelId === null) await ws.updateSettings({ defaultModelId: "a" });
   return { ws, storage, requests, net, name, locks };
 }
 export const textOf = (r: ChatRequest | undefined) => (r?.messages ?? []).map((m) => m.content).join("\n");

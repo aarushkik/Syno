@@ -2,7 +2,7 @@
 
 One chat app with many AI models connected. Switch models in the middle of a chat without losing your work, and see exactly what each model gets to read.
 
-Right now it uses **demo models with made-up answers and made-up prices**. No real AI is connected, it costs nothing, and it runs only on your computer.
+Right now it uses **practice mode with fake answers**. No real AI is connected yet, it costs nothing, and it runs only on your computer.
 
 ## Run it
 
@@ -16,6 +16,15 @@ npm run dev
 ```
 
 Open <http://localhost:3000>. Press Ctrl+C in the terminal to stop.
+
+## How to use it
+
+Type a question and press Enter. That is all you need. Everything else is in four menus:
+
+- **+** in the message box: files, your apps, saved prompts, and chats from Claude
+- **The chat's name** at the top: rename, share with another AI, or see what gets sent
+- **…** under a message: pin, branch, read aloud, or see its cost
+- **More** at the bottom left: connectors, your writing style, usage, and settings
 
 ## What it does
 

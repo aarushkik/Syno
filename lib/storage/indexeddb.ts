@@ -87,9 +87,6 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       const byAge = (a: { createdAt: number }, b: { createdAt: number }) => a.createdAt - b.createdAt;
       return { pins: pins.sort(byAge), files: files.map(fullFile).sort(byAge), notes: notes.sort(byAge) };
     },
-    async loadTodos() {
-      return (await (await open()).getAll("notes")).filter((n) => n.kind === "todo" && !n.done && n.text.trim()).sort((a, b) => a.createdAt - b.createdAt);
-    },
     async loadUsage() {
       return (await (await open()).getAll("usage")).map(fullUsage).sort((a, b) => a.at - b.at);
     },

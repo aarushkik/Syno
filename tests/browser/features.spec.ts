@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, chatMenu, menu, modelButton, panel, pickModel, questions, send, startEmptyChat, watchRequests, sideList } from "./helpers";
+import { answers, chatMenu, menu, messageMenu, modelButton, panel, pickModel, questions, send, sideList, startEmptyChat, watchRequests } from "./helpers";
 
 test("edit a question, flip between versions, and regenerate with another model", async ({ page }) => {
   const requests = watchRequests(page);
@@ -36,9 +36,11 @@ test("Auto mode says which model it will use and why, and favorites move to the 
   await picker.getByLabel("Search models").fill("");
   await picker.getByRole("button", { name: /^Auto / }).click();
   await page.getByLabel("Message", { exact: true }).fill("fix this typo");
-  await expect(page.getByText(/Auto will use Demo \w+\. This looks like a simple message/)).toBeVisible();
+  await expect(page.getByText(/Auto picked Demo \w+\./)).toBeVisible();
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(answers(page).getByText("Auto", { exact: true })).toBeVisible();
+  await expect(answers(page).getByRole("button", { name: "Regenerate" })).toBeVisible();
+  await messageMenu(answers(page), /^Details/);
+  await expect(answers(page)).toContainText("This looks like a simple message");
   await expect(modelButton(page)).toHaveText("Auto");
 });
 
@@ -95,7 +97,7 @@ test("files: new version, private, and shown as a source", async ({ page }) => {
   await page.locator("main input[aria-label='Add file']").setInputFiles(file("ALPHA plan"));
   await expect(panel(page).getByRole("button", { name: /^plan.md/ })).toBeVisible();
   await send(page, "what is the plan?");
-  await answers(page).getByRole("button", { name: /^Details/ }).click();
+  await messageMenu(answers(page), /^Details/);
   await expect(answers(page)).toContainText("plan.md, version 1, lines 1–1");
   const chooser = page.waitForEvent("filechooser");
   await menu(page, "Options for plan.md", "Replace with a new version");
@@ -113,7 +115,7 @@ test("files: new version, private, and shown as a source", async ({ page }) => {
 test("the side list and the panel can be hidden on a computer, and stay hidden", async ({ page }) => {
   await startEmptyChat(page);
   await page.getByRole("button", { name: "Hide side list" }).click();
-  await page.getByRole("button", { name: /^What gets sent/ }).click();
+  await panel(page).getByRole("button", { name: "Close" }).click();
   await expect(panel(page)).toBeHidden();
   await expect(page.getByRole("button", { name: "New chat", exact: true })).toBeHidden();
   await page.reload();

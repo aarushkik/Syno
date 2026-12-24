@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answers, modelButton, questions, send, startEmptyChat, textOf, watchRequests } from "./helpers";
+import { answers, modelButton, more, questions, send, startEmptyChat, textOf, watchRequests } from "./helpers";
 
 const failNext = async (page: Page, code: string, halfway = false) => {
-  await page.getByRole("button", { name: "Test errors" }).click();
+  await more(page, "Test errors");
   if (halfway) await page.getByLabel("Fail halfway").check();
   await page.getByRole("button", { name: code, exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

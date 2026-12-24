@@ -173,8 +173,6 @@ export interface Storage {
   loadWorkspace(): Promise<{ projects: Project[]; chats: Chat[]; settings: Partial<Settings> | null }>;
   loadChat(chatId: string): Promise<{ messages: Message[]; draft: string }>;
   loadScope(scope: Scope): Promise<{ pins: Pin[]; files: StoredFile[]; notes: Note[] }>;
-  /** Every unfinished to-do, from all projects. */
-  loadTodos(): Promise<Note[]>;
   loadUsage(): Promise<UsageRecord[]>;
   /** Saves all the changes together, or none of them. Skips anything that belongs to a deleted chat or project. */
   save(changes: Changes): Promise<void>;

@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium, expect, test } from "@playwright/test";
-import { answers, questions, send, watchRequests } from "./helpers";
+import { answers, menu, questions, send, watchRequests } from "./helpers";
 
 test("paste a chat from Claude and continue it with another model", async ({ page }) => {
   const requests = watchRequests(page);
   await page.goto("/");
-  await page.getByRole("button", { name: "Bring in from Claude" }).click();
+  await menu(page, /^Add$/, "Bring in from Claude");
   await page.getByLabel(/Paste a prompt/).fill("You said:\nHow do plants eat?\nClaude responded:\nThey make sugar <img src=x onerror=window.hacked=1>");
   await expect(page.getByText("This is a chat with 2 messages")).toBeVisible();
   await page.getByRole("button", { name: "Import chat" }).click();
@@ -20,7 +20,7 @@ test("paste a chat from Claude and continue it with another model", async ({ pag
 
 test("import chosen chats from an export file", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Bring in from Claude" }).click();
+  await menu(page, /^Add$/, "Bring in from Claude");
   await page.getByRole("radio", { name: "Export file" }).check();
   const file = (value: unknown) => ({ name: "conversations.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(value)) });
   await page.getByLabel("Chat export file").setInputFiles(file({ no: 1 }));

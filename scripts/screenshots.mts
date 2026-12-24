@@ -48,11 +48,12 @@ async function shoot(width: number, theme: "light" | "dark") {
   await page.getByRole("button", { name: /^Model: / }).click();
   await shot("models");
   await page.keyboard.press("Escape");
-  await page.locator("article[data-role=assistant]").last().getByRole("button", { name: /^Details/ }).click();
-  await page.locator("article[data-role=assistant]").last().getByRole("button", { name: /^Details/ }).scrollIntoViewIfNeeded();
+  await page.locator("article[data-role=assistant]").last().getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: /^Details/ }).click();
   await shot("details");
   if (phone) {
-    await page.getByRole("button", { name: /^What gets sent/ }).click();
+    await page.getByRole("button", { name: /^Chat options/ }).click();
+    await page.getByRole("menuitemcheckbox", { name: "See what gets sent" }).click();
     await shot("panel");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Show side list" }).click();
@@ -60,7 +61,7 @@ async function shoot(width: number, theme: "light" | "dark") {
     await page.keyboard.press("Escape");
   }
   for (const [item, name] of [[/^Hand off/, "handoff"], [/^Paste answer/, "paste"]] as const) {
-    await page.getByRole("button", { name: "Handoff" }).click();
+    await page.getByRole("button", { name: /^Chat options/ }).click();
     await page.getByRole("menuitem", { name: item }).click();
     await shot(name);
     await page.keyboard.press("Escape");
@@ -89,7 +90,8 @@ async function shoot(width: number, theme: "light" | "dark") {
   await page.getByLabel("Message", { exact: true }).fill("/");
   await shot("prompts");
   await page.getByLabel("Message", { exact: true }).fill("");
-  await page.getByRole("button", { name: "Bring in from Claude" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Bring in from Claude" }).click();
   await page.getByLabel(/Paste a prompt/).fill("You said:\nHow do plants eat?\nClaude responded:\nThey make sugar from light.");
   await shot("bring-in");
   await page.keyboard.press("Escape");

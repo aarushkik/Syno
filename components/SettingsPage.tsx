@@ -45,7 +45,7 @@ export function SettingsPage() {
         <h2 className="section-title">Models</h2>
         {models.length > 0 ? (
           <>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="font-medium">Model for new chats</span><ModelPicker value={settings.defaultModelId === AUTO || models.some((m) => m.id === settings.defaultModelId) ? settings.defaultModelId! : models[0]!.id} onPick={(defaultModelId) => change({ defaultModelId })} /></div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="font-medium">Model for new chats</span><ModelPicker value={models.some((m) => m.id === settings.defaultModelId) ? settings.defaultModelId! : AUTO} onPick={(defaultModelId) => change({ defaultModelId })} /></div>
             <p className="mt-4 font-medium">What Auto aims for</p>
             <div className="mt-1.5"><Segmented label="What Auto aims for" value={settings.autoPreference} onChange={(autoPreference) => change({ autoPreference })} options={[["economy", "Economy"], ["balanced", "Balanced"], ["quality", "Quality"]]} /></div>
             <p className="mt-1.5 text-sm text-soft">{PREFERENCE_HELP[settings.autoPreference]}</p>

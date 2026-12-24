@@ -20,7 +20,7 @@ test("a new user can start a project, chat, switch models, hand off, and paste t
   await expect(page.getByRole("separator", { name: "Switched to Demo Thinker" })).toBeVisible();
 
   await page.getByLabel("Message", { exact: true }).fill("third question");
-  await menu(page, "Handoff", /^Hand off to another AI/);
+  await menu(page, /^Chat options for/, /^Hand off to another AI/);
   const preview = page.getByLabel("Preview");
   const lengths: number[] = [];
   for (const size of ["Short", "Medium", "Full"]) {
@@ -39,7 +39,7 @@ test("a new user can start a project, chat, switch models, hand off, and paste t
   if (browserName === "chromium") expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("my edited text");
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
-  await menu(page, "Handoff", /^Paste answer back/);
+  await menu(page, /^Chat options for/, /^Paste answer back/);
   await page.getByRole("button", { name: "Save answer" }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Paste the answer first");
   await page.getByLabel("Which AI").fill("ChatGPT");
@@ -58,7 +58,7 @@ test("a new user can start a project, chat, switch models, hand off, and paste t
 test("when the browser blocks copying, the text is selected and the keys to press are shown", async ({ page }) => {
   await startEmptyChat(page);
   await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("blocked")); });
-  await menu(page, "Handoff", /^Hand off to another AI/);
+  await menu(page, /^Chat options for/, /^Hand off to another AI/);
   await page.getByRole("dialog").getByRole("button", { name: "Copy" }).click();
   await expect(page.getByText("press Ctrl+C")).toBeVisible();
   const box = page.getByLabel("Preview");
@@ -69,7 +69,7 @@ test("when the browser blocks copying, the text is selected and the keys to pres
 test("on a phone, Copy and its confirmation are in view without scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await startEmptyChat(page);
-  await menu(page, "Handoff", /^Hand off to another AI/);
+  await menu(page, /^Chat options for/, /^Hand off to another AI/);
   const copy = page.getByRole("dialog").getByRole("button", { name: "Copy" });
   await expect(copy).toBeInViewport({ ratio: 1 });
   await copy.click();

@@ -44,6 +44,24 @@ describe("sending", () => {
     expect(requests).toHaveLength(0);
     expect(ws.get().messages[chat.id]).toEqual([]);
   });
+  it("keeps what is typed right after pressing Send", async () => {
+    const { ws, storage } = await setup();
+    const chat = await ws.createChat(null);
+    await ws.setDraft(chat.id, "first");
+    // Type at the worst moment: while the sent message is being saved.
+    const save = storage.save.bind(storage);
+    let typed = false;
+    storage.save = async (changes) => {
+      if (changes.messages && !typed) {
+        typed = true;
+        await ws.setDraft(chat.id, "second, typed quickly");
+      }
+      return save(changes);
+    };
+    await ws.send(chat.id, "first");
+    expect(ws.get().drafts[chat.id]).toBe("second, typed quickly");
+    expect((await storage.loadChat(chat.id)).draft).toBe("second, typed quickly");
+  });
   it("ignores empty messages", async () => {
     const { ws, requests } = await setup();
     const chat = await ws.createChat(null);

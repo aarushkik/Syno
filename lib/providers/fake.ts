@@ -44,13 +44,11 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", finish);
   });
 
-function reply(model: ModelInfo, request: ChatRequest, inputTokens: number): string {
-  const intro = `This is a **demo answer** from ${model.name}. No real AI was used, so I can't answer your question yet.`;
-  const received = `I received ${request.messages.length} piece${request.messages.length === 1 ? "" : "s"} of text, about ${inputTokens.toLocaleString("en-US")} tokens in total.`;
-  if (model.id === "demo/tiny") return `${intro}\n\n${received}`;
-  if (model.id === "demo/thinker")
-    return `${intro}\n\n${received}\n\n### What a longer answer looks like\n\n1. First, a real model would read everything you sent.\n2. Then it would work through the question.\n3. Last, it would write an answer in this space.\n\n| Part | Example |\n| --- | --- |\n| Table | Like this one |\n| List | The steps above |`;
-  return `${intro}\n\n${received}\n\nCode will look like this:\n\n\`\`\`js\nconst greeting = "Hello from the demo";\nconsole.log(greeting);\n\`\`\``;
+function reply(model: ModelInfo): string {
+  const intro = "This is a **demo answer**, not a real one. No real AI is connected yet. When one is, its answer to your question will show up here.";
+  if (model.id !== "demo/thinker" && model.id !== "demo/coder") return intro;
+  if (model.id === "demo/coder") return `${intro}\n\nCode will look like this:\n\n\`\`\`js\nconst greeting = "Hello from the demo";\nconsole.log(greeting);\n\`\`\``;
+  return `${intro}\n\n### What a longer answer looks like\n\n1. First, a real model would read your question.\n2. Then it would work through it.\n3. Last, it would write an answer here.\n\n| Part | Example |\n| --- | --- |\n| Table | Like this one |\n| List | The steps above |`;
 }
 
 export interface FakeProvider extends Provider {
@@ -98,7 +96,7 @@ export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeP
       const inputTokens = request.messages.reduce((sum, m) => sum + estimateTokens(m.content), 0);
       if (inputTokens + request.maxOutputTokens > model.contextTokens) return yield fail("too_long");
 
-      const words = reply(model, request, inputTokens).match(/\s*\S+/g) ?? [];
+      const words = reply(model).match(/\s*\S+/g) ?? [];
       for (const [i, word] of words.entries()) {
         if (failure && i === 8) return yield fail(failure.code);
         await sleep(delayMs, signal);

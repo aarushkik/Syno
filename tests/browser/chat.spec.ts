@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, chatMenu, menu, panel, questions, send, startEmptyChat, textOf, watchRequests, sideList } from "./helpers";
+import { answers, chatMenu, menu, messageMenu, openPanel, panel, questions, send, sideList, startEmptyChat, textOf, watchRequests } from "./helpers";
 
 test("the panel follows typing and matches what is really sent", async ({ page }) => {
   const requests = watchRequests(page);
@@ -31,6 +31,7 @@ test("projects share files and pins inside, and nothing outside", async ({ page 
   await page.locator("main input[aria-label='Add file']").setInputFiles({ name: "club.md", mimeType: "text/markdown", buffer: Buffer.from("FILE-X") });
   await expect(page.getByText("club.md", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "New chat in this project" }).click();
+  await openPanel(page);
   await send(page, "inside");
   for (const secret of ["INSTRUCTION-X", "PIN-X", "FILE-X"]) expect(textOf(requests[0])).toContain(secret);
 
@@ -41,7 +42,7 @@ test("projects share files and pins inside, and nothing outside", async ({ page 
   expect(textOf(requests[1])).not.toContain("FILE-X");
 
   await page.getByRole("button", { name: "New chat", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ask your first question" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ask anything", level: 2 })).toBeVisible();
   await send(page, "outside, tell me INSTRUCTION PIN FILE");
   expect(textOf(requests[2])).not.toMatch(/-X/);
 });
@@ -50,7 +51,7 @@ test("branch, rename, search, export, and delete", async ({ page }) => {
   await startEmptyChat(page);
   await send(page, "First topic");
   await send(page, "Second topic");
-  await answers(page).first().getByRole("button", { name: "Branch from here" }).click();
+  await messageMenu(answers(page).first(), /^Branch from here/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("First topic (branch)");
   await expect(questions(page)).toHaveCount(1);
   await chatMenu(page, "Rename");
@@ -84,7 +85,7 @@ test("a long chat is trimmed, but an old fact is found again from similar words"
   await page.route("**/api/chat", (route) => route.fulfill({ body: `${JSON.stringify({ type: "text", text: long + requests.length })}\n${JSON.stringify({ type: "done", modelId: "demo/quick" })}\n` }));
   await startEmptyChat(page);
   await send(page, "My locker combination is 24-7-31.");
-  await questions(page).first().getByRole("button", { name: "Pin", exact: true }).click();
+  await messageMenu(questions(page).first(), /^Pin/);
   await panel(page).getByRole("button", { name: /^Unpin/ }).click();
   for (let i = 0; i < 12; i++) await send(page, `Tell me about topic ${i}`);
   await page.getByLabel("Message", { exact: true }).fill("What were the combinations for my lockers?");

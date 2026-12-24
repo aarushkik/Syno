@@ -5,7 +5,7 @@ test("connect a sample app, add an item to a chat, and see it in what gets sent"
   const requests = watchRequests(page);
   await startEmptyChat(page);
   const chat = page.url();
-  await menu(page, "Add file", "Add from your apps");
+  await menu(page, /^Add$/, "Add from your apps");
   await page.getByRole("button", { name: "Choose apps" }).click();
   await expect(page.getByText("made-up sample items")).toBeVisible();
   await page.getByRole("button", { name: "Connect Gmail" }).click();
@@ -13,7 +13,7 @@ test("connect a sample app, add an item to a chat, and see it in what gets sent"
   await page.getByRole("button", { name: "Try with sample data" }).click();
   await expect(page.getByRole("region", { name: "Connected" })).toContainText("Gmail");
   await page.goto(chat);
-  await menu(page, "Add file", "Add from your apps");
+  await menu(page, /^Add$/, "Add from your apps");
   await page.getByLabel("Search Gmail").fill("trip");
   await page.getByRole("button", { name: "Add Field trip form due Friday" }).click();
   await expect(page.getByRole("button", { name: "Added Field trip form due Friday" })).toBeDisabled();
@@ -40,7 +40,7 @@ test("GitHub reads a public project, and explains problems", async ({ page }) =>
   await page.getByLabel("Public project").fill("https://github.com/octo/demo");
   await page.getByRole("dialog").getByRole("button", { name: "Connect", exact: true }).click();
   await page.goto(chat);
-  await menu(page, "Add file", "Add from your apps");
+  await menu(page, /^Add$/, "Add from your apps");
   await page.getByRole("button", { name: "Add src/main.py" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(panel(page).getByRole("button", { name: /^main.py/ })).toBeVisible();

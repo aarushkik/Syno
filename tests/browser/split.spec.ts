@@ -9,7 +9,8 @@ test("a prompt with several tasks is split across models, joined, and labeled", 
   const box = page.getByLabel("Message", { exact: true });
   await box.fill(PROMPT);
   const plan = page.getByRole("region", { name: "Split plan" });
-  await expect(plan.getByRole("heading")).toHaveText("3 tasks, 3 messages");
+  await expect(plan.getByRole("heading")).toHaveText("3 tasks for 3 AIs. Uses 3 messages.");
+  await plan.getByRole("button", { name: "Change" }).click();
   await expect(plan.getByRole("listitem")).toHaveCount(3);
   // The panel shows each part exactly.
   await expect(panel(page).locator("[data-kind=new]")).toContainText("photosynthesis");
@@ -32,7 +33,7 @@ test("splitting can be turned off, and stays off", async ({ page }) => {
   const requests = watchRequests(page);
   await startEmptyChat(page);
   await page.getByLabel("Message", { exact: true }).fill(PROMPT);
-  await page.getByRole("button", { name: "Send as 1 message" }).click();
+  await page.getByRole("button", { name: "Send as one" }).click();
   await expect(page.getByText("This looks like 3 tasks.")).toBeVisible();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(answers(page)).toContainText("demo answer");

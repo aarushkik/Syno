@@ -76,16 +76,3 @@ it("the holiday look shows from December 1 to January 1 only", () => {
   const on = (m: number, d: number) => isFestive(new Date(2026, m - 1, d, 12));
   expect([on(11, 30), on(12, 1), on(12, 25), on(12, 31), on(1, 1), on(1, 2), on(7, 4)]).toEqual([false, true, true, true, true, false, false]);
 });
-
-it("finds unfinished to-dos across projects, but not archived ones", async () => {
-  const { ws } = await setup();
-  const a = await ws.createProject("A");
-  const b = await ws.createProject("B");
-  await ws.addNote(`project:${a.id}`, "todo", "open one");
-  const done = await ws.addNote(`project:${a.id}`, "todo", "done one");
-  await ws.saveNote({ ...done, done: true });
-  await ws.addNote(`project:${a.id}`, "goal", "a goal");
-  await ws.addNote(`project:${b.id}`, "todo", "hidden");
-  await ws.archiveProject(b.id, true);
-  expect((await ws.loadTodos()).map((t) => t.text)).toEqual(["open one"]);
-});

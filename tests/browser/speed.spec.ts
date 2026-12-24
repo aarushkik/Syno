@@ -8,8 +8,8 @@ test("a 300-message chat types and scrolls smoothly on a slow computer", async (
     app: "Syntavi", version: 2, projects: [], chats: [{ id: chatId, projectId: null, title: "Big chat", modelId: "demo/quick", createdAt: 1, updatedAt: 1, removed: [], forced: [] }],
     messages: Array.from({ length: 300 }, (_, i) => ({ id: `m${i}`, chatId, order: i, role: i % 2 ? "assistant" : "user", content: i % 2 ? `${i}. ${text}` : `Question ${i} about topic ${i % 17}`, createdAt: 1, status: "complete", ...(i % 2 ? { modelId: "demo/quick", modelName: "Demo Quick" } : {}) })),
   };
-  await page.goto("/");
-  await page.locator("input[type=file]").setInputFiles({ name: "big.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+  await page.goto("/#/settings");
+  await page.locator("input[aria-label='Import a file']").setInputFiles({ name: "big.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
   await page.getByRole("link", { name: "Big chat" }).click();
   await expect(page.locator("article")).toHaveCount(300);
   const cdp = await page.context().newCDPSession(page);

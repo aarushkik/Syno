@@ -1,5 +1,5 @@
 "use client";
-import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Pencil, ReceiptText, Share, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Lightbulb, PenLine, Pencil, ReceiptText, Trash2 } from "lucide-react";
 import { use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { download, exportChatMarkdown, safeFileName } from "@/lib/app/export";
 import { planRequest, scopeOf } from "@/lib/app/request";
@@ -13,14 +13,14 @@ import { followUps } from "@/lib/app/follow-ups";
 import { planSplit } from "@/lib/split";
 import { SplitBar } from "./SplitBar";
 import { AppPicker } from "./AppPicker";
-import { StyleToggle } from "./StyleToggle";
-import { SkillPicker } from "./SkillPicker";
+import { wantsStyle } from "@/lib/style";
+import { SkillChip, SkillDialog, StyleChip } from "./Chips";
 import { HandoffDialog, PasteDialog } from "./Handoff";
 import { about, go, run, useWs, ws } from "./hooks";
 import { MessageItem } from "./MessageItem";
 import { AskName } from "./Modal";
 import { SendPanel } from "./SendPanel";
-import { Header, MessagesLeft, Shell } from "./Shell";
+import { Header, Shell } from "./Shell";
 import { DeleteChat } from "./Sidebar";
 import { SidePanel } from "./SidePanel";
 import { Menu } from "./ui";
@@ -41,7 +41,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const draft = useWs((s) => s.drafts[id]) ?? "";
   const project = useWs((s) => s.projects.find((p) => p.id === chat.projectId));
   const [problem, setProblem] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"rename" | "delete" | "handoff" | "paste" | "apps" | null>(null);
+  const [asking, setAsking] = useState<"rename" | "delete" | "handoff" | "paste" | "apps" | "skill" | null>(null);
 
   useEffect(() => run(ws.openChat(id)), [id]);
 
@@ -61,6 +61,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
 
   const [picks, setPicks] = useState<Record<number, string>>({});
   const [shownPart, setShownPart] = useState(0);
+  const hasStyle = useWs((s) => !!s.settings.style);
   const splitOn = useWs((s) => s.settings.split);
   const plan = useMemo(() => {
     const messages = state.messages[id];
@@ -102,8 +103,6 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const tokens = useMemo(() => path.reduce((n, m) => n + estimateTokens(m.content), 0), [path]);
   const costs = all.flatMap((m) => (m.usage ? [m.usage.cost] : []));
   const cost = costs.some((c) => c === null) ? null : costs.reduce<number>((n, c) => n + (c ?? 0), 0);
-  const packed = shown?.packed;
-  const share = packed?.limit ? Math.min(100, (packed.sentTokens / packed.limit) * 100) : 0;
   let modelBefore: string | undefined;
   const warning = problem || stuck || (modelsFailed && (
     <>The list of models couldn&apos;t be loaded. <button type="button" className="link" onClick={() => void ws.loadModels()}>Load again</button></>
@@ -118,6 +117,10 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
             <h1 className="flex min-w-0 text-base font-semibold">
               <Menu label={`Chat options for ${chat.title}`} align="start" className="flex min-w-0 max-w-full items-center gap-1 rounded-sm px-2 py-0.5 hover:bg-hover" items={[
                 { label: "Rename", icon: Pencil, onSelect: () => setAsking("rename") },
+                { label: "See what gets sent", icon: ReceiptText, checked: panelOpen, onSelect: togglePanel },
+                null,
+                { label: "Hand off to another AI", icon: ArrowRightLeft, onSelect: () => setAsking("handoff") },
+                { label: "Paste answer back", icon: ClipboardPaste, disabled: running, onSelect: () => setAsking("paste") },
                 { label: "Export as Markdown", icon: Download, disabled: !path.length, onSelect: () => download(`${safeFileName(chat.title)}.md`, exportChatMarkdown(chat, path), "text/markdown") },
                 chat.archived ? { label: "Move out of archive", icon: ArchiveRestore, onSelect: () => run(ws.archiveChat(id, false)) } : { label: "Archive", icon: Archive, onSelect: () => { go("/"); run(ws.archiveChat(id, true)); } },
                 null,
@@ -125,20 +128,14 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
               ]}><span className="truncate">{chat.title}</span><ChevronDown size={16} aria-hidden className="shrink-0 text-soft" /></Menu>
             </h1>
           </div>
-          <MessagesLeft />
-          <Menu label="Handoff" disabled={!loaded} className="icon-btn w-auto gap-1.5 px-2 text-sm font-medium" icon={Share} items={[
-            { label: "Hand off to another AI", icon: ArrowRightLeft, hint: "Copy this chat as text", onSelect: () => setAsking("handoff") },
-            { label: "Paste answer back", icon: ClipboardPaste, hint: "Save another AI's answer here", disabled: running, onSelect: () => setAsking("paste") },
-          ]}><span className="hidden sm:inline">Handoff</span></Menu>
-          <button type="button" aria-label={`What gets sent: ${about(share)}% full`} title="What gets sent" aria-expanded={panelOpen} className={`icon-btn ${panelOpen ? "bg-accent-soft text-accent" : ""}`} onClick={togglePanel}><ReceiptText size={18} aria-hidden /></button>
         </Header>
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-6" tabIndex={0} role="region" aria-label="Messages"
           onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
           <div className="mx-auto max-w-3xl">
             {loaded && !path.length && (
               <div className="arrive py-10">
-                <h2 className="text-xl font-bold">Ask your first question</h2>
-                <p className="mt-2 max-w-xl text-soft">{models?.length === 0 ? "Type a question below, then choose Handoff to ask any AI app." : "Type a question below and press Send. You can change models at any time. “What gets sent” shows exactly what the model will read."}</p>
+                <h2 className="text-xl font-bold">Ask anything</h2>
+                <p className="mt-2 max-w-xl text-soft">{models?.length === 0 ? "Type a question below, then choose Handoff to ask any AI app." : "Type a question below and press Send."}</p>
               </div>
             )}
             {path.map((m, i) => {
@@ -159,17 +156,22 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
           <Composer value={draft} onChange={(text) => run(ws.setDraft(id, text))} onSend={() => { follow.current = true; void act(splitting ? ws.sendSplit(id, draft, picks) : ws.send(id, draft)); }}
             modelId={chat.modelId} onModel={(modelId) => { setProblem(null); run(ws.setModel(id, modelId)); }} blockedProviders={project?.blockedProviders}
             running={running} onStop={() => ws.stop(id)} onFiles={(files) => void act(addFiles(scope, files).then((p) => p || null))}
-            tools={<><SkillPicker text={draft} value={chat.skill} onPick={(skill) => run(ws.setSkill(id, skill))} /><StyleToggle text={draft} value={chat.style} onPick={(style) => run(ws.setStyle(id, style))} /></>}
+            tools={<><SkillChip text={draft} value={chat.skill} onOff={() => run(ws.setSkill(id, "off"))} /><StyleChip text={draft} value={chat.style} onOff={() => run(ws.setStyle(id, "off"))} /></>}
+            extra={[
+              { label: "Choose a skill", icon: Lightbulb, onSelect: () => setAsking("skill") },
+              hasStyle ? { label: "Write like me", icon: PenLine, checked: wantsStyle(draft, chat.style), onSelect: () => run(ws.setStyle(id, wantsStyle(draft, chat.style) ? "off" : "on")) } : { label: "Teach it how I write", icon: PenLine, onSelect: () => go("/style") },
+            ]}
             onApps={() => setAsking("apps")}
             warning={warning} blocked={!!stuck} uses={parts && splitting ? parts : 1}
             above={plan && !running ? <SplitBar plan={plan} on={splitOn} picks={picks} blockedProviders={project?.blockedProviders} onPick={(part, modelId) => setPicks((now) => { const { [part]: _, ...rest } = now; return modelId ? { ...rest, [part]: modelId } : rest; })} /> : null}
-            note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Auto will use {planned.model.name}. {planned.autoReason}</> : <DemoNote />} />
+            note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Auto picked {planned.model.name}.</> : <DemoNote />} />
         </div>
       </main>
       <SidePanel side="right" label="What gets sent" open={panelOpen} onClose={closePanel}>
         <SendPanel chat={chat} scope={scope} planned={shown} parts={splitting?.parts.map((p) => p.title) ?? []} part={shownPart} onPart={setShownPart} soFar={path.length ? `This chat so far: ${about(tokens)} tokens, ${cost === null ? "cost unknown" : formatCost(cost)}` : null} noAi={models?.length === 0} onClose={togglePanel} />
       </SidePanel>
       {asking === "handoff" && <HandoffDialog chat={chat} onClose={() => setAsking(null)} />}
+      {asking === "skill" && <SkillDialog value={chat.skill} onPick={(skill) => run(ws.setSkill(id, skill))} onClose={() => setAsking(null)} />}
       {asking === "apps" && <AppPicker scope={scope} onClose={() => setAsking(null)} />}
       {asking === "paste" && <PasteDialog chatId={id} onClose={() => setAsking(null)} />}
       {asking === "rename" && <AskName title="Rename chat" label="Chat name" initial={chat.title} action="Rename" onClose={() => setAsking(null)} onSave={(name) => run(ws.renameChat(id, name))} />}

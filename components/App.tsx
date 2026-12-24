@@ -15,7 +15,6 @@ import { Shell } from "./Shell";
 import { Sidebar } from "./Sidebar";
 import { SidePanel } from "./SidePanel";
 import { UsagePage } from "./UsagePage";
-import { Welcome } from "./Welcome";
 
 let started = false;
 
@@ -128,5 +127,5 @@ function Start() {
     if (fresh.current && welcomed && latest) go(`/chat/${latest.id}`);
     fresh.current = false;
   }, [welcomed, latest]);
-  return welcomed ? <Home /> : <Welcome />;
+  return <Home firstTime={!welcomed} />;
 }

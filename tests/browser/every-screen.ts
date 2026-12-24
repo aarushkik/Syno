@@ -1,6 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { panel, send } from "./helpers";
-import { pickModel } from "./helpers";
+import { messageMenu, more, openPanel, panel, pickModel, send } from "./helpers";
 
 type Check = (name: string) => Promise<void>;
 
@@ -19,7 +18,7 @@ export async function everyScreen(page: Page, phone: boolean, check: Check) {
   await pickModel(page, "Demo Thinker");
   await send(page, `Look at https://example.com/${"long-address-".repeat(12)} please`);
   if (phone) await page.getByRole("button", { name: "Show side list" }).click();
-  await page.getByRole("button", { name: "Test errors" }).click();
+  await more(page, "Test errors");
   await check("error menu");
   await page.getByRole("button", { name: "model_down" }).click();
   await expect(page.getByRole("dialog", { name: "Test errors" })).toHaveCount(0);
@@ -27,7 +26,7 @@ export async function everyScreen(page: Page, phone: boolean, check: Check) {
   await send(page, "this one fails");
   await check("chat with an error");
   if (phone) {
-    await page.getByRole("button", { name: /^What gets sent/ }).click();
+    await openPanel(page);
     await expect(panel(page)).toBeInViewport();
     await page.waitForTimeout(300);
     await check("what gets sent");
@@ -41,7 +40,14 @@ export async function everyScreen(page: Page, phone: boolean, check: Check) {
   await page.waitForTimeout(200);
   await check("model picker");
   await page.keyboard.press("Escape");
-  await page.locator("article[data-role=assistant]").first().getByRole("button", { name: /^Details/ }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.waitForTimeout(200);
+  await check("add menu");
+  await page.getByRole("menuitem", { name: "Choose a skill" }).click();
+  await page.waitForTimeout(250);
+  await check("skills");
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await messageMenu(page.locator("article[data-role=assistant]").first(), /^Details/);
   await page.locator("article[data-role=user]").first().getByRole("button", { name: "Edit" }).click();
   await page.waitForTimeout(300);
   await check("editing, with details open");
@@ -50,7 +56,7 @@ export async function everyScreen(page: Page, phone: boolean, check: Check) {
   await page.waitForTimeout(200);
   await check("chat menu");
   await page.keyboard.press("Escape");
-  const dialogs = [["Handoff", /^Hand off/, "Close"], ["Handoff", /^Paste answer/, "Cancel"], [/^Chat options/, "Rename", "Cancel"], [/^Chat options/, "Delete", "Cancel"]] as const;
+  const dialogs = [[/^Chat options/, /^Hand off/, "Close"], [/^Chat options/, /^Paste answer/, "Cancel"], [/^Chat options/, "Rename", "Cancel"], [/^Chat options/, "Delete", "Cancel"]] as const;
   for (const [button, open, close] of dialogs) {
     await page.locator("main").getByRole("button", { name: button }).click();
     await page.getByRole("menuitem", { name: open }).click();

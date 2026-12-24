@@ -1,5 +1,5 @@
 "use client";
-import { Bookmark, ChevronLeft, ChevronRight, Columns2, FileText, GitBranch, Info, Lightbulb, Pencil, Pin as PinIcon, RefreshCw, Sparkles } from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Columns2, Ellipsis, FileText, GitBranch, Info, Pencil, Pin as PinIcon, RefreshCw, Volume2 } from "lucide-react";
 import { memo, useDeferredValue, useEffect, useRef, useState } from "react";
 import { errorHelp, otherModels } from "@/lib/app/errors";
 import type { ModelInfo } from "@/lib/contract";
@@ -10,7 +10,7 @@ import { about } from "./hooks";
 import { CopyButton, Markdown } from "./Markdown";
 import { CompareDialog } from "./CompareDialog";
 import { PromptDialog } from "./PromptSettings";
-import { ReadAloud } from "./ReadAloud";
+import { useReadAloud } from "./read-aloud";
 import { PartsView } from "./PartsView";
 import { usePinHighlight } from "./pin-highlight";
 import { IconButton, Menu } from "./ui";
@@ -31,7 +31,7 @@ const number = (n: number) => n.toLocaleString("en-US");
 
 export const MessageItem = memo(function MessageItem(p: Props) {
   const { message, versions = [], switched, pins, models, busy, last } = p;
-  const { content, error, role, status, usage } = message;
+  const { content, error, role, status } = message;
   const body = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState("");
   const [editing, setEditing] = useState(false);
@@ -54,6 +54,8 @@ export const MessageItem = memo(function MessageItem(p: Props) {
 
   const user = role === "user";
   const streaming = status === "streaming";
+  const reader = useReadAloud(content);
+  const pin = () => { p.onPin(selected || content, message.id); document.getSelection()?.removeAllRanges(); };
   const help = error && errorHelp(error);
   const others = last && error && help?.otherModel ? otherModels(models ?? [], message.modelId, error.code) : [];
   const at = versions.findIndex((v) => v.id === message.id);
@@ -98,8 +100,6 @@ export const MessageItem = memo(function MessageItem(p: Props) {
         {user ? <h2 className="sr-only">You</h2> : (
           <h2 className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold">
             {message.modelName}
-            {message.skill && <span className="badge font-normal"><Lightbulb size={12} aria-hidden />{message.skill}</span>}
-            {message.autoReason && <span className="badge font-normal" title={message.autoReason}><Sparkles size={12} aria-hidden />Auto</span>}
             {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
           </h2>
         )}
@@ -135,16 +135,15 @@ export const MessageItem = memo(function MessageItem(p: Props) {
                 ...(models ?? []).filter((m) => m.id !== message.modelId).slice(0, 12).map((m) => ({ label: `Answer with ${m.name}`, hint: m.provider, onSelect: () => p.onRegenerate(message.id, m.id) })),
               ]} />
             )}
+            {selected && <button type="button" className="icon-btn w-auto gap-1.5 px-2 text-xs" onMouseDown={(e) => e.preventDefault()} onClick={pin}><PinIcon size={16} aria-hidden />Pin selected text</button>}
             {content && (
-              <>
-                <button type="button" className={`icon-btn ${selected ? "w-auto gap-1.5 px-2 text-xs" : ""}`} aria-label={selected ? "Pin selected text" : "Pin"} title={selected ? "Pin selected text" : "Pin"} onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => { p.onPin(selected || content, message.id); document.getSelection()?.removeAllRanges(); }}><PinIcon size={16} aria-hidden />{selected && "Pin selected text"}</button>
-                {user ? <IconButton label="Save as prompt" icon={Bookmark} size={16} onClick={() => setSaving(true)} /> : <ReadAloud text={content} />}
-                <IconButton label="Branch from here" icon={GitBranch} size={16} onClick={() => p.onBranch(message.id)} />
-              </>
-            )}
-            {(content || usage) && (
-              <button type="button" className="icon-btn w-auto gap-1.5 px-2 text-xs" aria-expanded={details} aria-label={`Details: ${about(estimateTokens(content))} tokens`} onClick={() => setDetails(!details)}><Info size={16} aria-hidden />{number(estimateTokens(content))} tokens</button>
+              <Menu label="More actions" icon={Ellipsis} align={user ? "end" : "start"} items={[
+                { label: "Pin", icon: PinIcon, hint: "Every model will remember it", onSelect: pin },
+                ...(!user && reader.can ? [{ label: reader.reading ? "Stop reading" : "Read aloud", icon: Volume2, onSelect: reader.toggle }] : []),
+                ...(user ? [{ label: "Save as prompt", icon: Bookmark, onSelect: () => setSaving(true) }] : []),
+                { label: "Branch from here", icon: GitBranch, hint: "Copy the chat up to here", onSelect: () => p.onBranch(message.id) },
+                { label: details ? "Hide details" : "Details", icon: Info, hint: "Model, tokens, and cost", onSelect: () => setDetails(!details) },
+              ]} />
             )}
           </div>
         )}

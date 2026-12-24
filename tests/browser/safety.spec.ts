@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answers, menu, panel, questions, send, startEmptyChat, watchRequests } from "./helpers";
+import { answers, menu, messageMenu, panel, questions, send, startEmptyChat, watchRequests } from "./helpers";
 
 const EVIL = `<img src=x onerror="window.hacked=1"><script>window.hacked=1</script><svg onload="window.hacked=1">[x](javascript:window.hacked=1)`;
 const notHacked = async (page: Page) => {
@@ -49,6 +49,9 @@ test("full storage: says so, sends nothing, and keeps what you typed", async ({ 
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "storage is full" })).toHaveCount(1);
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("not saved yet");
+  // Let that try finish. Freeing space too early would make it succeed.
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("button", { name: "Stop" })).toHaveCount(0);
   expect(requests).toHaveLength(1);
   await expect(questions(page)).toHaveCount(1);
   await page.evaluate(() => (window as unknown as { makeRoom(): void }).makeRoom());
@@ -68,7 +71,7 @@ test("script code in messages, names, files, and pins never runs", async ({ page
   await notHacked(page);
   await page.getByRole("button", { name: "New chat in this project" }).click();
   await send(page, EVIL);
-  await questions(page).getByRole("button", { name: "Pin", exact: true }).click();
+  await messageMenu(questions(page), /^Pin/);
   await expect(panel(page).locator("[data-kind=pin]")).toHaveCount(1);
   await notHacked(page);
   await page.reload();
@@ -79,13 +82,14 @@ test("script code in messages, names, files, and pins never runs", async ({ page
 test("a project moves to another browser through a file", async ({ page, browser }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the sample project" }).click();
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue(/mitochondria/);
   await send(page, "move me");
   await page.getByRole("link", { name: "Sample: Biology test" }).first().click();
   const download = page.waitForEvent("download");
   await menu(page, "Project options", /^Export project/);
   const path = await (await download).path();
   const other = await (await browser.newContext()).newPage();
-  await other.goto(page.url().split("#")[0]!);
+  await other.goto(`${page.url().split("#")[0]!}#/settings`);
   await other.locator("input[type=file]").setInputFiles({ name: "wrong.json", mimeType: "application/json", buffer: Buffer.from("{}") });
   await expect(other.getByText("isn't a Syntavi export file")).toBeVisible();
   await other.locator("input[type=file]").setInputFiles(path);

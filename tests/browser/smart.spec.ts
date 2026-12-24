@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, panel, questions, send, startEmptyChat, watchRequests } from "./helpers";
-
-const skillButton = /^Skill: /;
+import { answers, menu, messageMenu, panel, questions, send, startEmptyChat, watchRequests } from "./helpers";
 
 test.describe("holiday look", () => {
   test("hat and snow in December, calm while typing, and off when turned off", async ({ page }) => {
@@ -41,12 +39,14 @@ test.describe("holiday look", () => {
 test("a skill is noticed while typing, shown in the panel, sent once, and can be turned off", async ({ page }) => {
   const requests = watchRequests(page);
   await startEmptyChat(page);
-  await expect(page.getByRole("button", { name: skillButton })).toHaveAccessibleName("Skill: Auto");
+  await expect(page.getByRole("button", { name: /^Turn off/ })).toHaveCount(0);
   await page.getByLabel("Message", { exact: true }).fill("Quiz me on the parts of a cell");
-  await expect(page.getByRole("button", { name: skillButton })).toHaveAccessibleName("Skill: Quiz me");
+  await expect(page.getByRole("button", { name: "Turn off Quiz me" })).toBeVisible();
   await expect(panel(page).locator("[data-kind=skill]")).toContainText("Ask one question at a time");
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(answers(page).getByRole("heading", { level: 2 })).toContainText("Quiz me");
+  await expect(answers(page).getByRole("button", { name: "Regenerate" })).toBeVisible();
+  await messageMenu(answers(page), /^Details/);
+  await expect(answers(page)).toContainText("Skill usedQuiz me");
   expect(requests).toHaveLength(1);
   expect(requests[0]!.messages.at(-2)!.content).toContain("Skill for this message (Quiz me)");
 
@@ -58,8 +58,8 @@ test("a skill is noticed while typing, shown in the panel, sent once, and can be
   await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
   expect(requests).toHaveLength(1);
 
-  await page.getByRole("button", { name: skillButton }).click();
-  await page.getByRole("menuitemcheckbox", { name: /^Off/ }).click();
+  await page.getByLabel("Message", { exact: true }).fill("Quiz me again");
+  await page.getByRole("button", { name: "Turn off Quiz me" }).click();
   await send(page, "Quiz me again");
   expect(JSON.stringify(requests[1])).not.toContain("Skill for this message");
 });
@@ -96,23 +96,26 @@ test("quick search finds chats, words inside chats, and actions with only the ke
   await page.keyboard.press("Enter");
   await expect(questions(page)).toContainText("krebs");
   await page.keyboard.press("ControlOrMeta+k");
-  await page.keyboard.type("greeting");
+  await page.keyboard.type("its answer to your question");
   await expect(page.getByRole("region", { name: "Inside chats" }).locator("[data-entry]")).toHaveCount(1);
 });
 
-test("the home page shows recent chats and to-dos that can be checked off", async ({ page }) => {
+test("a skill can be chosen by hand from the + menu", async ({ page }) => {
+  const requests = watchRequests(page);
+  await startEmptyChat(page);
+  await menu(page, /^Add$/, "Choose a skill");
+  await page.getByRole("radio", { name: /^Planner/ }).check();
+  await page.getByRole("button", { name: "Done" }).click();
+  await send(page, "hello");
+  expect(JSON.stringify(requests[0])).toContain("Skill for this message (Planner)");
+});
+
+test("the home page shows recent chats", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Try the sample project" }).click();
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue(/mitochondria/);
   await page.evaluate(() => { location.hash = "/"; });
-  await expect(page.getByRole("region", { name: "Pick up where you left off" }).getByRole("link")).toContainText("Sample chat");
-  const todo = page.getByRole("region", { name: "Still to do" });
-  await todo.getByRole("checkbox").click(); // it disappears once it is done
-  await expect(todo).toHaveCount(0);
-  await page.reload();
-  await page.evaluate(() => { location.hash = "/"; });
-  await expect(page.getByRole("region", { name: "Pick up where you left off" })).toBeVisible();
-  await expect(todo).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Recent chats" }).getByRole("link")).toContainText("Sample chat");
 });
 
 test("starting the sample never flashes the home page", async ({ page }) => {

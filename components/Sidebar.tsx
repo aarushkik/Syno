@@ -1,8 +1,9 @@
 "use client";
 import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, FolderPlus, MessageSquarePlus, PenLine, Pencil, Plug, Plus, Search, Settings, Star, StarOff, Trash2, Ellipsis } from "lucide-react";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import type { Chat, SearchHit } from "@/lib/storage/types";
 import { Logo } from "./Logo";
+import { MessagesLeft, Shell } from "./Shell";
 import { DevMenu } from "./DevMenu";
 import { go, run, useWs, ws } from "./hooks";
 import { AskName, Confirm } from "./Modal";
@@ -12,6 +13,7 @@ const newChat = (projectId: string | null) => run(ws.createChat(projectId).then(
 const row = "flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm";
 
 export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
+  const { find } = use(Shell);
   const projects = useWs((s) => s.projects);
   const chats = useWs((s) => s.chats);
   const running = useWs((s) => s.running);
@@ -68,7 +70,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
       <div className="flex min-h-14 items-center gap-2 px-4">
         <Logo />
         <span className="text-lg font-bold">Syntavi</span>
-        {demo && <span className="badge" title="Answers are invented. No real AI is connected.">Demo</span>}
+        {demo && <span className="badge" title="Answers are fake. No real AI is connected yet.">Practice mode</span>}
       </div>
       <div className="space-y-2 px-3 pb-2">
         <button className="btn-main w-full" onClick={() => newChat(null)}><MessageSquarePlus size={18} aria-hidden />New chat</button>
@@ -87,7 +89,6 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
           <>
             {starred.length > 0 && <section aria-label="Starred" className="mt-2"><h2 className="flex items-center gap-1.5 px-2.5 pb-1 text-xs font-bold text-soft"><Star size={12} aria-hidden />Starred</h2><ul>{starred.map((c) => chatRow(c))}</ul></section>}
             <div className="mt-2 flex items-center justify-between"><h2 className="px-2.5 text-xs font-bold text-soft">Projects</h2><IconButton label="New project" icon={FolderPlus} onClick={() => setDialog({ kind: "project" })} /></div>
-            {!open.length && <p className="px-2.5 py-1 text-xs text-soft">A project shares notes, pins, and files between its chats. Choose New project to make one.</p>}
             {open.map((project) => {
               const inside = sorted.filter((c) => c.projectId === project.id && !c.archived && !c.starred);
               const shut = closed.includes(project.id);
@@ -106,7 +107,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
               );
             })}
             <h2 className="mt-4 px-2.5 pb-1 text-xs font-bold text-soft">Chats</h2>
-            {loose.length ? <ul>{loose.map((c) => chatRow(c))}</ul> : <p className="px-2.5 py-1 text-xs text-soft">No chats here yet. Choose New chat.</p>}
+            {loose.length ? <ul>{loose.map((c) => chatRow(c))}</ul> : <p className="px-2.5 py-1 text-xs text-soft">Your chats show up here.</p>}
             {archivedProjects.length + archivedChats.length > 0 && (
               <details className="mt-4">
                 <summary className="px-2.5 py-1 text-xs font-bold text-soft">Archived ({archivedProjects.length + archivedChats.length})</summary>
@@ -119,12 +120,16 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
           </>
         )}
       </div>
-      <a className={`${row} mx-2 mb-1 flex-none hover:bg-hover aria-[current]:bg-hover`} aria-current={hash === "#/connectors" ? "page" : undefined} href="#/connectors"><Plug size={18} aria-hidden className="text-soft" />Connectors</a>
-      <a className={`${row} mx-2 mb-1 flex-none hover:bg-hover aria-[current]:bg-hover`} aria-current={hash === "#/style" ? "page" : undefined} href="#/style"><PenLine size={18} aria-hidden className="text-soft" />Write like me</a>
-      <div className="flex items-center gap-1 border-t border-line p-2">
-        <a className={`${row} hover:bg-hover aria-[current]:bg-hover`} aria-current={hash === "#/usage" ? "page" : undefined} href="#/usage"><ChartNoAxesColumn size={18} aria-hidden className="text-soft" />Usage</a>
-        <a className={`${row} hover:bg-hover aria-[current]:bg-hover`} aria-current={hash === "#/settings" ? "page" : undefined} href="#/settings"><Settings size={18} aria-hidden className="text-soft" />Settings</a>
-        {devMenu && <IconButton label="Test errors" icon={Bug} onClick={() => setDialog({ kind: "dev" })} />}
+      <div className="border-t border-line p-2">
+        <MessagesLeft />
+        <Menu label="More" align="start" className={`${row} mt-1 w-full hover:bg-hover`} items={[
+          { label: "Go to anything", icon: Search, hint: "Command+K or Ctrl+K", onSelect: find },
+          { label: "Connectors", icon: Plug, onSelect: () => go("/connectors") },
+          { label: "Write like me", icon: PenLine, onSelect: () => go("/style") },
+          { label: "Usage", icon: ChartNoAxesColumn, onSelect: () => go("/usage") },
+          { label: "Settings", icon: Settings, onSelect: () => go("/settings") },
+          ...(devMenu ? [null, { label: "Test errors", icon: Bug, onSelect: () => setDialog({ kind: "dev" }) }] : []),
+        ]}><Ellipsis size={18} aria-hidden className="text-soft" />More</Menu>
       </div>
       {dialog?.kind === "project" && <AskName title="New project" label="Project name" action="Create project" onClose={() => setDialog(null)} onSave={(name) => run(ws.createProject(name).then((p) => go(`/project/${p.id}`)))} />}
       {dialog?.kind === "dev" && <DevMenu onClose={() => setDialog(null)} />}

@@ -43,7 +43,7 @@ export type State = {
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultModelId: null, level: "balanced", answerLength: "normal", theme: "system", welcomed: false,
-  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true, split: true, connectors: {}, style: null, prompts: [],
+  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: false, festive: true, split: true, connectors: {}, style: null, prompts: [],
 };
 export const NEW_CHAT_TITLE = "New chat";
 
@@ -389,8 +389,11 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       set({
         chats: state.chats.map((c) => (c.id === chatId ? { ...c, ...change } : c)),
         messages: { ...state.messages, [chatId]: after },
-        ...(isDraft ? { drafts: { ...state.drafts, [chatId]: "" } } : {}),
+        // Only clears what was sent. Anything typed since then stays.
+        ...(isDraft && state.drafts[chatId] === text ? { drafts: { ...state.drafts, [chatId]: "" } } : {}),
       });
+      const typed = state.drafts[chatId];
+      if (isDraft && typed) await save({ drafts: [{ chatId, text: typed }] });
 
       const live = liveReply(chatId, reply.id);
       if (!split) {
@@ -478,7 +481,8 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const now = Date.now();
       const models = state.models ?? [];
       const wanted = state.settings.defaultModelId;
-      const modelId = wanted === AUTO ? AUTO : (models.find((m) => m.id === wanted) ?? models[0])?.id ?? "";
+      // Nobody should have to know the models to start, so Auto chooses unless a person picked one.
+      const modelId = models.find((m) => m.id === wanted)?.id ?? (models.length ? AUTO : "");
       const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto", starred: false };
       await save({ chats: [chat] });
       set({ chats: [...state.chats, chat], messages: { ...state.messages, [chat.id]: [] }, drafts: { ...state.drafts, [chat.id]: "" } });
@@ -749,10 +753,6 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       set({ settings: { ...state.settings, ...change } });
       await save({ patchSettings: change });
     },
-    async loadTodos() {
-      const shown = new Set(state.projects.filter((p) => !p.archived).map((p) => `project:${p.id}`));
-      return (await storage.loadTodos()).filter((n) => shown.has(n.scope));
-    },
     /** Adds a prompt, or changes one that has an id. */
     async savePrompt(prompt: Omit<SavedPrompt, "id"> & { id?: string }): Promise<SavedPrompt> {
       const saved = { id: prompt.id ?? newId(), name: prompt.name.trim().slice(0, 60) || "Untitled", text: prompt.text };
@@ -779,7 +779,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     async importChats(imported: ImportedChat[], projectId: string | null = null): Promise<string[]> {
       const models = state.models ?? [];
       const wanted = state.settings.defaultModelId;
-      const modelId = wanted === AUTO ? AUTO : (models.find((m) => m.id === wanted) ?? models[0])?.id ?? "";
+      const modelId = models.find((m) => m.id === wanted)?.id ?? (models.length ? AUTO : "");
       const messages: Message[] = [];
       const chats = imported.map((from): Chat => {
         const id = newId();

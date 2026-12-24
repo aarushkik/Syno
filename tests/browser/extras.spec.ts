@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, menu, questions, send, sideList, startEmptyChat } from "./helpers";
+import { answers, menu, messageMenu, questions, send, sideList, startEmptyChat } from "./helpers";
 
 test("slash prompts: pick with the keyboard, fill in the blank, and save your own", async ({ page }) => {
   await startEmptyChat(page);
@@ -11,7 +11,7 @@ test("slash prompts: pick with the keyboard, fill in the blank, and save your ow
   await page.keyboard.type("gravity");
   await expect(box).toHaveValue(/^Explain gravity to someone/);
   await send(page, "Check my lab report: [paste]");
-  await questions(page).getByRole("button", { name: "Save as prompt" }).click();
+  await messageMenu(questions(page), /^Save as prompt/);
   await page.getByLabel("Name", { exact: true }).fill("Lab check");
   await page.getByRole("button", { name: "Save prompt" }).click();
   await box.fill("/lab");
