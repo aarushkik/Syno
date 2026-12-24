@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChatScreen } from "./ChatScreen";
 import { Home } from "./Home";
 import { go, run, useHash, useWide, useWs, ws } from "./hooks";
+import { Palette } from "./Palette";
+import { Snow } from "./Snow";
 import { ProjectPage } from "./ProjectPage";
 import { SettingsPage } from "./SettingsPage";
 import { Shell } from "./Shell";
@@ -20,6 +22,7 @@ export function App({ devMenu }: { devMenu: boolean }) {
   // On phones the side columns cover the chat, so they start closed. On computers the choice is remembered.
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState(false);
+  const [finding, setFinding] = useState(false);
   const wide = useWide();
   const hash = useHash();
   const { theme, sidebarOpen, panelOpen } = settings;
@@ -44,10 +47,21 @@ export function App({ devMenu }: { devMenu: boolean }) {
     setPanel(false);
   }, [hash]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      if (!document.querySelector("dialog[open]")) setFinding(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const shell = useMemo(() => ({
     menuOpen: wide ? sidebarOpen : menu,
     toggleMenu: () => (wide ? run(ws.updateSettings({ sidebarOpen: !sidebarOpen })) : setMenu((open) => !open)),
     panelOpen: wide ? panelOpen : panel,
+    find: () => setFinding(true),
     togglePanel: () => (wide ? run(ws.updateSettings({ panelOpen: !panelOpen })) : setPanel((open) => !open)),
   }), [wide, sidebarOpen, menu, panelOpen, panel]);
 
@@ -62,6 +76,8 @@ export function App({ devMenu }: { devMenu: boolean }) {
             <SidePanel side="left" label="Projects and chats" open={shell.menuOpen} onClose={() => setMenu(false)}><Sidebar hash={hash} devMenu={devMenu} /></SidePanel>
             <Screen hash={hash} closePanel={() => setPanel(false)} />
           </div>
+          {finding && <Palette onClose={() => setFinding(false)} />}
+          <Snow />
         </Shell>
       )}
     </div>
@@ -81,7 +97,9 @@ function Screen({ hash, closePanel }: { hash: string; closePanel: () => void }) 
 
 function Start() {
   // Starting from the side list counts too, so the welcome doesn't come back.
-  const welcomed = useWs((s) => s.settings.welcomed || s.chats.length > 0 || s.projects.length > 0);
+  const known = useWs((s) => s.settings.welcomed || s.chats.length > 0 || s.projects.length > 0);
+  // Decided once, so the home page doesn't flash while the first chat is being made.
+  const [welcomed] = useState(known);
   const latest = useWs((s) => s.chats.reduce<(typeof s.chats)[number] | null>((a, b) => (b.archived || (a && a.updatedAt >= b.updatedAt) ? a : b), null));
   const fresh = useRef(!window.location.hash);
   // Opening the site goes back to where you were.

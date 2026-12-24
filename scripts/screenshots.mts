@@ -39,6 +39,12 @@ async function shoot(width: number, theme: "light" | "dark") {
   await pick("Demo Thinker");
   await send("Make a short plan for studying chapters 4 to 6.");
   await shot("chat");
+  await page.locator("article[data-role=assistant]").last().getByRole("button", { name: "Regenerate" }).click();
+  await page.getByRole("menuitem", { name: "Answer with Demo Quick" }).click();
+  await page.getByRole("button", { name: "Compare answers" }).waitFor();
+  await page.getByRole("button", { name: "Compare answers" }).click();
+  await shot("compare");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^Model: / }).click();
   await shot("models");
   await page.keyboard.press("Escape");
@@ -71,6 +77,9 @@ async function shoot(width: number, theme: "light" | "dark") {
   }
   await open("/");
   await shot("home");
+  await page.keyboard.press("ControlOrMeta+k");
+  await shot("search");
+  await page.keyboard.press("Escape");
   for (const path of ["privacy", "no-such-page"]) {
     await page.goto(`${url}/${path}`);
     await shot(path);

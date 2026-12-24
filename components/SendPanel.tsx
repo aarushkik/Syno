@@ -9,7 +9,7 @@ import { about, run, ws } from "./hooks";
 import { IconButton } from "./ui";
 
 const COLORS: Record<PackItemKind, string> = {
-  system: "var(--ink)", project: "var(--ink)", note: "var(--part-note)", pin: "var(--pin)", summary: "var(--part-summary)", message: "var(--part-message)", file: "var(--part-file)", new: "var(--accent)",
+  system: "var(--ink)", project: "var(--ink)", note: "var(--part-note)", pin: "var(--pin)", summary: "var(--part-summary)", message: "var(--part-message)", file: "var(--part-file)", skill: "var(--part-summary)", new: "var(--accent)",
 };
 const SHOW_AT_ONCE = 40;
 

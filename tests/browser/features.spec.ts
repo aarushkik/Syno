@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, chatMenu, menu, modelButton, panel, pickModel, questions, send, startEmptyChat, watchRequests } from "./helpers";
+import { answers, chatMenu, menu, modelButton, panel, pickModel, questions, send, startEmptyChat, watchRequests, sideList } from "./helpers";
 
 test("edit a question, flip between versions, and regenerate with another model", async ({ page }) => {
   const requests = watchRequests(page);
@@ -47,11 +47,11 @@ test("archive a chat and bring it back", async ({ page }) => {
   await send(page, "Old topic");
   await chatMenu(page, "Archive");
   await expect(page.getByRole("heading", { name: "What are you working on?" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Old topic" })).toBeHidden();
+  await expect(sideList(page).getByRole("link", { name: "Old topic" })).toBeHidden();
   await page.getByText("Archived (1)").click();
   await menu(page, "Options for Old topic", "Move out of archive");
   await expect(page.getByText(/^Archived/)).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Old topic" })).toBeVisible();
+  await expect(sideList(page).getByRole("link", { name: "Old topic" })).toBeVisible();
 });
 
 test("a spending limit stops a paid message before it is sent, and free models keep working", async ({ page }) => {

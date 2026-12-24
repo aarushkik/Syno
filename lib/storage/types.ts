@@ -19,6 +19,8 @@ export type Chat = {
   archived: boolean;
   /** Which version to show after a message, when there is more than one. */
   choices: Record<string, string>;
+  /** "auto", "off", or a skill's id. */
+  skill: string;
   createdAt: number;
   updatedAt: number;
   removed: string[];
@@ -41,6 +43,8 @@ export type Message = {
   superseded?: boolean;
   /** The message before this one. Null for the first. Missing in chats from before versions existed. */
   parentId?: string | null;
+  /** The skill used for this answer. */
+  skill?: string;
   /** Why Auto mode picked this model. */
   autoReason?: string;
   /** File parts that were sent with the question, so an answer can be checked. */
@@ -103,6 +107,8 @@ export type Settings = {
   monthlyLimit: number | null;
   sidebarOpen: boolean;
   panelOpen: boolean;
+  /** The holiday look, in season. */
+  festive: boolean;
 };
 
 export type Changes = Partial<{
@@ -134,6 +140,8 @@ export interface Storage {
   loadWorkspace(): Promise<{ projects: Project[]; chats: Chat[]; settings: Partial<Settings> | null }>;
   loadChat(chatId: string): Promise<{ messages: Message[]; draft: string }>;
   loadScope(scope: Scope): Promise<{ pins: Pin[]; files: StoredFile[]; notes: Note[] }>;
+  /** Every unfinished to-do, from all projects. */
+  loadTodos(): Promise<Note[]>;
   loadUsage(): Promise<UsageRecord[]>;
   /** Saves all the changes together, or none of them. Skips anything that belongs to a deleted chat or project. */
   save(changes: Changes): Promise<void>;

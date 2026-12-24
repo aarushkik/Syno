@@ -8,6 +8,7 @@ import { AUTO } from "@/lib/router";
 import { fileProblem } from "./file-rules";
 import { answerTokens, planRequest, scopeOf } from "./request";
 import { activePath, parentKey } from "./tree";
+import { pickSkill } from "@/lib/skills";
 import { costOf, monthStart, repeatedStart } from "@/lib/models/cost";
 import { detailsOf } from "@/lib/models/details";
 import { estimateTokens } from "@/lib/packer/tokens";
@@ -37,7 +38,7 @@ export type State = {
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultModelId: null, level: "balanced", answerLength: "normal", theme: "system", welcomed: false,
-  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true,
+  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true,
 };
 export const NEW_CHAT_TITLE = "New chat";
 
@@ -262,10 +263,11 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const order = (before.at(-1)?.order ?? 0) + 1;
       const userMessage: Message | null = typeof question === "string" ? null : { ...question, chatId, order, role: "user", createdAt: now, status: "complete" };
       const questionId = typeof question === "string" ? question : question.id;
+      const skill = pickSkill(text, chat.skill);
       const sources = sourcesOf(packed.report, state.files[scopeOf(chat)] ?? []);
       const reply: Message = {
         id: newId(), chatId, order: order + 1, role: "assistant", content: "", createdAt: now, status: "streaming", modelId: model.id, modelName: model.name, parentId: questionId,
-        ...(autoReason ? { autoReason } : {}), ...(sources.length ? { sources } : {}),
+        ...(autoReason ? { autoReason } : {}), ...(skill ? { skill: skill.name } : {}), ...(sources.length ? { sources } : {}),
       };
       const added = [...(userMessage ? [userMessage] : []), reply];
       const after = [...before.filter((m) => !drop.includes(m.id)), ...added];
@@ -404,13 +406,14 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const models = state.models ?? [];
       const wanted = state.settings.defaultModelId;
       const modelId = wanted === AUTO ? AUTO : (models.find((m) => m.id === wanted) ?? models[0])?.id ?? "";
-      const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {} };
+      const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto" };
       await save({ chats: [chat] });
       set({ chats: [...state.chats, chat], messages: { ...state.messages, [chat.id]: [] }, drafts: { ...state.drafts, [chat.id]: "" } });
       await openScope(scopeOf(chat));
       return chat;
     },
     renameChat: (id: string, title: string) => patchChat(id, { title: title.trim() || NEW_CHAT_TITLE }),
+    setSkill: (id: string, skill: string) => patchChat(id, { skill }),
     archiveChat: (id: string, archived: boolean) => patchChat(id, { archived }),
     /** Shows another version of a message, with everything that followed it. */
     showVersion(chatId: string, messageId: string) {
@@ -603,6 +606,10 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     async updateSettings(change: Partial<Settings>) {
       set({ settings: { ...state.settings, ...change } });
       await save({ patchSettings: change });
+    },
+    async loadTodos() {
+      const shown = new Set(state.projects.filter((p) => !p.archived).map((p) => `project:${p.id}`));
+      return (await storage.loadTodos()).filter((n) => shown.has(n.scope));
     },
     loadUsage: () => storage.loadUsage(),
     search: (text: string) => storage.searchMessages(text),

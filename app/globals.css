@@ -24,6 +24,7 @@
   --part-message: light-dark(#6d919e, #6f94a2);
   --part-file: light-dark(#a9bfc7, #46606b);
   --shadow: light-dark(0 1px 2px rgb(20 40 45 / 0.06), 0 0 0 transparent), light-dark(0 8px 28px rgb(20 40 45 / 0.12), 0 10px 32px rgb(0 0 0 / 0.5));
+  --snow: light-dark(#6fa3b3, #dcebf0);
   /* Highlighter yellow is only for pinned things. */
   --pin: #ffea3d;
   --on-pin: #1f1c00;
@@ -103,6 +104,8 @@ dialog[open] { opacity: 1; scale: 1; }
 .slide { transition: translate 0.22s var(--ease), margin 0.22s var(--ease), visibility 0.22s; }
 @keyframes arrive { from { opacity: 0; translate: 0 6px; } }
 .arrive { animation: arrive 0.22s var(--ease); }
+@keyframes hat { from { opacity: 0; translate: 0 -8px; rotate: -24deg; } }
+.hat { rotate: -14deg; animation: hat 0.5s var(--ease); }
 @keyframes breathe { 50% { opacity: 0.35; } }
 .waiting span { animation: breathe 1.2s infinite; }
 .waiting span:nth-child(2) { animation-delay: 0.15s; }

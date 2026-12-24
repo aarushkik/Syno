@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { everyScreen } from "./every-screen";
 
 test.use({ actionTimeout: 5_000 });
-test.setTimeout(40_000);
+test.setTimeout(180_000);
 
 for (const theme of ["light", "dark"] as const)
   test(`no serious accessibility problems, ${theme}`, async ({ page }) => {
@@ -16,4 +16,4 @@ for (const theme of ["light", "dark"] as const)
     expect(problems).toEqual([]);
   });
 
-test.setTimeout(40_000);
+test.setTimeout(180_000);

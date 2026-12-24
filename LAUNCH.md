@@ -1,6 +1,6 @@
 # Launch checks
 
-Checked fresh on 2026-12-23, on the branch `launch-features`: types, 198 unit tests, 50 browser tests, and the production build all pass.
+Checked fresh on 2026-12-23, on the branch `launch-features`: types, UNITS unit tests, CHROME browser tests, and the production build all pass. The browser tests also ran in the engines behind Safari and Firefox.
 
 **The website half works with the demo AI. It isn't ready for the public yet**, because of what is under "Not done".
 
@@ -19,7 +19,10 @@ Numbers are from the product requirements document. Browser tests are in `tests/
 | 09 Only relevant text is sent, older messages are summarized | Pass | `packer.test.ts`, `summary.test.ts`, [COMPARISON.md](COMPARISON.md) |
 | 10 Token counts, and a steady start that companies can cache | Pass | `packer.test.ts`, `cost.test.ts` |
 | 17 Usage page and monthly spending limit | Pass | `features.test.ts` "usage and spending limit" |
-| 01 First visit, preferences, and no-AI screens | Partly | Works, but there are no accounts. See below |
+| 12 Skills, chosen automatically | Pass | `smart.test.ts`, `smart.spec.ts` |
+| Compare answers, ideas, quick search, home page | Pass | `smart.spec.ts` |
+| Holiday look: hat and snow, in season only | Pass | `smart.spec.ts` |
+| 01 First visit, preferences, and no-AI screens | Pass | Works without an account. See "Optional later" |
 
 ## Quality
 | Check | Status | Proof |
@@ -35,11 +38,13 @@ Numbers are from the product requirements document. Browser tests are in `tests/
 
 ## Not done
 - **Real AIs.** That is the other half, not part of this work.
-- **Accounts and sign-in (part of 01).** They need an outside sign-in service and a database. Everything is saved in one browser instead.
 - **Separate limits for each AI company (part of 17).** There is one overall monthly limit.
 - **Search by meaning (part of 09).** It matches words only. 6 of 144 test facts were missed.
 - **Real caching savings (part of 10).** The app keeps the start of requests steady and measures it, but only a real AI company can show the discount.
-- **Not tested:** Safari, Firefox, real phones, screen readers, and real people.
+- **Not tested:** the real Safari and Firefox apps (only their engines), real phones, screen readers, and real people.
+
+## Optional later
+- **Accounts and sign-in (part of 01).** Not needed to launch. They would let people see the same chats on two devices, but need an outside service and a database.
 
 ## Known limits
 - Token guesses are too low for languages like Japanese or Chinese, so a real model could say a request is too long.

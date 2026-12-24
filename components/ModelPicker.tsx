@@ -55,7 +55,7 @@ export function ModelPicker({ value, onPick, blockedProviders = [] }: { value: s
         {open && (
           <>
             <div className="border-b border-line p-2"><input type="search" className="field" placeholder="Search models" aria-label="Search models" value={query} onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") pop.current?.querySelector<HTMLElement>("[data-option]:not(:disabled)")?.click(); }} /></div>
+              onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); close(); } if (e.key === "Enter") pop.current?.querySelector<HTMLElement>("[data-option]:not(:disabled)")?.click(); }} /></div>
             <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
               {!wanted && (
                 <button type="button" data-option aria-pressed={value === AUTO} className={`${option} w-full`} onClick={() => pick(AUTO)}>

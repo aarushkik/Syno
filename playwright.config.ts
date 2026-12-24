@@ -7,6 +7,7 @@ const groups = [
   { name: "handoff", port: 3117 },
   { name: "screens", port: 3113 },
   { name: "quality", port: 3119 },
+  { name: "smart", port: 3123 },
   { name: "layout", port: 3121 },
   { name: "speed", port: 3122 },
   { name: "long", port: 3114 },

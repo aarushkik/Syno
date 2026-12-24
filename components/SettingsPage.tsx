@@ -36,6 +36,7 @@ export function SettingsPage() {
       <section id="set-look" aria-label="Look" className="scroll-mt-14 border-b border-line py-6">
         <h2 className="section-title mb-3">Look</h2>
         <Segmented label="Theme" value={settings.theme} onChange={(theme) => change({ theme })} options={[["system", "Same as my device"], ["light", "Light"], ["dark", "Dark"]]} />
+        <div className="mt-3"><Toggle label="Holiday look" help="A Santa hat and light snow, from December 1 to January 1." checked={settings.festive} onChange={(festive) => change({ festive })} /></div>
       </section>
 
       <section id="set-models" aria-label="Models" className="scroll-mt-14 border-b border-line py-6">

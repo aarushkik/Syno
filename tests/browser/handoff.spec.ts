@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { answers, menu, pickModel, questions, send, startEmptyChat, watchRequests } from "./helpers";
 
-test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+// Only Chrome has these permissions. Safari and Firefox allow copying after a click.
+test.use({ permissions: async ({ browserName }, use) => use(browserName === "chromium" ? ["clipboard-read", "clipboard-write"] : []) });
 
-test("a new user can start a project, chat, switch models, hand off, and paste the answer back", async ({ page }) => {
+test("a new user can start a project, chat, switch models, hand off, and paste the answer back", async ({ page, browserName }) => {
   const requests = watchRequests(page);
   await page.goto("/");
   await page.getByRole("button", { name: "New project" }).click();
@@ -34,7 +35,8 @@ test("a new user can start a project, chat, switch models, hand off, and paste t
   await expect(preview).toHaveValue("my edited text");
   await page.getByRole("button", { name: "Copy", exact: true }).last().click();
   await expect(page.getByText("Copied. Paste it")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("my edited text");
+  // Other browsers ask the person before a page may read the clipboard, so only Chrome can check it here.
+  if (browserName === "chromium") expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("my edited text");
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
 
   await menu(page, "Handoff", /^Paste answer back/);

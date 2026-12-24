@@ -10,7 +10,7 @@ export type Preference = "economy" | "balanced" | "quality";
 export type Task = "simple" | "general" | Skill;
 
 const SIGNS: [Skill, RegExp][] = [
-  ["code", /```|\b(?:code|coding|function|bug|debug|refactor|compile|stack ?trace|exception|typescript|javascript|python|java|sql|html|css|regex|api|unit tests?)\b|\w+Error\b|=>|\bdef \w+\(/i],
+  ["code", /```|\b(?:code|coding|function|bug|debug|refactor|compile|stack ?trace|exception|typescript|javascript|python|java|sql|html|css|regex|api|unit tests?)\b|\b\w{1,40}Error\b|=>|\bdef \w{1,60}\(/i],
   ["math", /\b(?:prove|proof|solve|equation|integral|derivative|theorem|algebra|geometry|calculus|probability|fractions?|factor(?:ing)?|slope)\b|\$\$|\d\s*[+*/^=]\s*\d/i],
   ["writing", /\b(?:essay|story|poem|speech|article|blog|cover letter|paragraph|thesis|persuasive|proofread|narrative)\b/i],
 ];
@@ -18,8 +18,9 @@ const HARD = /\b(?:step by step|analy[sz]e|compare|design|architecture|refactor|
 
 /** Works out the kind of task, and how strong a model it needs from 1 to 3. */
 export function classify(text: string, historyTokens: number): { task: Task; level: 1 | 2 | 3 } {
-  const skill = SIGNS.find(([, sign]) => sign.test(text))?.[0];
-  const hardWords = new Set((text.match(HARD) ?? []).map((w) => w.toLowerCase())).size;
+  const start = text.slice(0, 4_000);
+  const skill = SIGNS.find(([, sign]) => sign.test(start))?.[0];
+  const hardWords = new Set((start.match(HARD) ?? []).map((w) => w.toLowerCase())).size;
   const words = text.trim().split(/\s+/).length;
   let points = hardWords + (skill ? 1 : 0) + (words > 150 ? 1 : 0) + (words > 600 ? 1 : 0) + (historyTokens > 8_000 ? 1 : 0);
   if (words <= 8 && !hardWords && points > 0) points--;

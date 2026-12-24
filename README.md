@@ -22,10 +22,15 @@ Open <http://localhost:3000>. Press Ctrl+C in the terminal to stop.
 - **Chat:** streaming, stop, retry, Markdown, code, tables, math, copy, export, archive, search.
 - **Versions:** edit a question or regenerate an answer, and flip between versions with the arrows. Nothing is overwritten.
 - **Models:** a list grouped by company, with search and favorites. **Auto** picks a model for each message with plain rules and says why.
+- **Skills:** the app notices the kind of work (finding a bug, math, studying, both sides of a debate) and sends short instructions that fit. Change or turn it off next to the model name.
+- **Compare:** put two answers to the same question side by side.
+- **Ideas:** three suggestions for the next message after each answer. They only fill the box.
+- **Go to anything:** press Command+K or Ctrl+K to search chats, projects, and actions.
 - **What gets sent:** a panel that shows every piece of the next request. Remove, include, or pin anything.
 - **Projects:** goals, decisions, to-dos, pins, and files shared by their chats. Block a whole company from a project.
 - **Files:** preview, folders, older versions, "always send", and "private" (never sent to any AI).
 - **Usage:** messages, tokens, estimated cost, and a monthly spending limit that stops a message before it is sent.
+- **Holiday look:** a Santa hat and light snow from December 1 to January 1. Turn it off in Settings.
 - **Handoff:** copy a chat as text for any other AI app, then paste its answer back.
 
 ## How it saves tokens
@@ -72,6 +77,7 @@ On the project page, open the **…** menu and choose **Export project**. In the
 | `npm run typecheck` | Types |
 | `npm test` | Token saving, Auto, costs, saving, sending, and the API |
 | `npm run test:browser` | The real site in a browser (first run `npx playwright install chromium`) |
+| `npm run test:other-browsers` | The same tests in the engines behind Safari and Firefox (first run `npx playwright install webkit firefox`) |
 | `npm run build` | The production build |
 | `npm run compare` | Token saving against sending everything. Rewrites COMPARISON.md |
 
@@ -81,6 +87,7 @@ On the project page, open the **…** menu and choose **Export project**. In the
 - `lib/providers/`: the AI connection (demo for now)
 - `lib/packer/`: decides what gets sent, and writes the summary
 - `lib/router/`: Auto mode
+- `lib/skills/`: the skills, and the words that trigger them
 - `lib/models/`: prices, strengths, and cost math
 - `lib/storage/`: saving. Swap the browser version by implementing `Storage` in `types.ts`
 - `lib/app/`: sending, versions, import and export
@@ -88,7 +95,7 @@ On the project page, open the **…** menu and choose **Export project**. In the
 
 ## Good to know
 
-- There are no accounts. Everything is saved in this browser only, and clearing its site data deletes it.
+- There are no accounts, and none are needed. Everything is saved in this browser only, and clearing its site data deletes it.
 - Token numbers are estimates (characters divided by 4). Japanese or Chinese text can be several times bigger than shown.
 - Costs are estimates. Also set a limit on the AI company's own website.
 - The demo's message count starts over when the server restarts.

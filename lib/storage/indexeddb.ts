@@ -5,7 +5,7 @@ import type { Chat, Message, Note, Pin, Project, Scope, Settings, Storage, Store
 
 // Items saved by older versions of the site don't have the newer fields. These fill them in.
 const fullProject = (p: Project): Project => ({ ...p, archived: p.archived ?? false, blockedProviders: p.blockedProviders ?? [] });
-const fullChat = (c: Chat): Chat => ({ ...c, archived: c.archived ?? false, choices: c.choices ?? {} });
+const fullChat = (c: Chat): Chat => ({ ...c, archived: c.archived ?? false, choices: c.choices ?? {}, skill: c.skill ?? "auto" });
 const fullFile = (f: StoredFile): StoredFile => ({ ...f, folder: f.folder ?? "", pinned: f.pinned ?? false, private: f.private ?? false, version: f.version ?? 1, history: f.history ?? [] });
 const fullUsage = (u: UsageRecord): UsageRecord => ({
   ...u, chatId: u.chatId ?? "", projectId: u.projectId ?? null, provider: u.provider ?? "Unknown", repeatedTokens: u.repeatedTokens ?? 0,
@@ -86,6 +86,9 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       const [pins, files, notes] = await Promise.all([db.getAllFromIndex("pins", "scope", scope), db.getAllFromIndex("files", "scope", scope), db.getAllFromIndex("notes", "scope", scope)]);
       const byAge = (a: { createdAt: number }, b: { createdAt: number }) => a.createdAt - b.createdAt;
       return { pins: pins.sort(byAge), files: files.map(fullFile).sort(byAge), notes: notes.sort(byAge) };
+    },
+    async loadTodos() {
+      return (await (await open()).getAll("notes")).filter((n) => n.kind === "todo" && !n.done && n.text.trim()).sort((a, b) => a.createdAt - b.createdAt);
     },
     async loadUsage() {
       return (await (await open()).getAll("usage")).map(fullUsage).sort((a, b) => a.at - b.at);

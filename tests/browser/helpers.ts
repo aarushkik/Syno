@@ -25,6 +25,7 @@ export const answers = (page: Page) => page.locator("article[data-role=assistant
 export const questions = (page: Page) => page.locator("article[data-role=user]");
 export const panel = (page: Page) => page.getByTestId("send-panel");
 
+export const sideList = (page: Page) => page.getByRole("navigation", { name: "Projects and chats" });
 /** Chooses an item from a menu button. */
 export async function menu(page: Page, button: string | RegExp, item: string | RegExp) {
   await page.getByRole("button", { name: button }).first().click();

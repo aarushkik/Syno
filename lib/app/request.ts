@@ -4,6 +4,7 @@ import { estimateTokens } from "@/lib/packer/tokens";
 import type { PackFile, PackMessage, PackResult } from "@/lib/packer/types";
 import { detailsOf } from "@/lib/models/details";
 import { AUTO, rankModels } from "@/lib/router";
+import { pickSkill } from "@/lib/skills";
 import type { AnswerLength, Chat, Message, Scope, StoredFile } from "@/lib/storage/types";
 import type { State } from "./workspace";
 
@@ -34,6 +35,7 @@ const packFiles = (files: StoredFile[], modelId: string): PackFile[] =>
 function buildPack(state: State, chat: Chat, model: ModelInfo, text: string, history: Message[]): PackResult {
   const scope = scopeOf(chat);
   const files = state.files[scope] ?? [];
+  const skill = pickSkill(text, chat.skill);
   return pack({
     systemInstructions: `${BASIC_INSTRUCTIONS} ${LENGTHS[state.settings.answerLength].rule}`,
     projectInstructions: state.projects.find((p) => p.id === chat.projectId)?.instructions ?? "",
@@ -42,6 +44,7 @@ function buildPack(state: State, chat: Chat, model: ModelInfo, text: string, his
     files: packFiles(files, model.id),
     messages: sendable(history),
     newMessage: text,
+    ...(skill ? { skill } : {}),
     model,
     maxOutputTokens: answerTokens(model, state.settings.answerLength),
     level: state.settings.level,

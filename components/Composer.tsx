@@ -46,11 +46,11 @@ type Props = {
   modelId: string; onModel: (id: string) => void; blockedProviders?: string[];
   running?: boolean; onStop?: () => void;
   onFiles?: (files: File[]) => void;
-  warning?: ReactNode; blocked?: boolean; note?: ReactNode; children?: ReactNode;
+  warning?: ReactNode; blocked?: boolean; note?: ReactNode; tools?: ReactNode;
 };
 
 /** The message box. */
-export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, warning, blocked, note, children }: Props) {
+export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, warning, blocked, note, tools }: Props) {
   const models = useWs((s) => s.models);
   const [over, setOver] = useState(false);
   const noAi = models?.length === 0;
@@ -74,9 +74,9 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
         <div className="flex items-center gap-1 p-2">
           {onFiles && <FileInput onFiles={onFiles}>{(open) => <IconButton label="Add file" icon={Paperclip} onClick={open} />}</FileInput>}
           {!noAi && <ModelPicker value={modelId} onPick={onModel} {...(blockedProviders ? { blockedProviders } : {})} />}
+          {!noAi && tools}
           <span className="flex-1" />
           {value && <span className="hidden shrink-0 px-1 text-xs text-soft sm:inline">{about(estimateTokens(value))} tokens</span>}
-          {children}
           {running
             ? <button type="button" aria-label="Stop" title="Stop" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-bad text-bad hover:bg-bad-soft" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden /></button>
             : <button aria-label="Send" title="Send" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:brightness-110 disabled:bg-hover disabled:text-soft" disabled={!canSend}><ArrowUp size={20} aria-hidden /></button>}

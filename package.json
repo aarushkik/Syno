@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:browser": "next build && playwright test",
     "test:provider": "TEST_PROVIDER=1 node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run tests/provider",
-    "compare": "tsx scripts/compare.ts"
+    "compare": "tsx scripts/compare.ts",
+    "test:other-browsers": "next build && ENGINE=safari playwright test -c playwright.other-browsers.config.ts && ENGINE=firefox playwright test -c playwright.other-browsers.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.1",

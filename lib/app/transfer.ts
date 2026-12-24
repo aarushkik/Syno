@@ -16,13 +16,13 @@ const fileSchema = z.object({
   projects: z.array(z.object({ id, name: z.string(), instructions: z.string(), createdAt: time, archived: z.boolean().default(false), blockedProviders: z.array(z.string()).default([]) })),
   chats: z.array(z.object({
     id, projectId: id.nullable(), title: z.string(), modelId: z.string(), createdAt: time, updatedAt: time,
-    removed: z.array(z.string()), forced: z.array(z.string()), archived: z.boolean().default(false), choices: z.record(z.string(), z.string()).default({}),
+    removed: z.array(z.string()), forced: z.array(z.string()), archived: z.boolean().default(false), choices: z.record(z.string(), z.string()).default({}), skill: z.string().default("auto"),
   })),
   messages: z.array(z.object({
     id, chatId: id, order: z.number(), role: z.enum(["user", "assistant"]), content: z.string(), createdAt: time,
     status: z.enum(["complete", "streaming", "incomplete"]), modelId: z.string().optional(), modelName: z.string().optional(),
     error: z.object({ code: z.enum(ERROR_CODES), message: z.string(), retryAfterSeconds: z.number().optional() }).optional(),
-    superseded: z.boolean().optional(), parentId: id.nullable().optional(), autoReason: z.string().optional(),
+    superseded: z.boolean().optional(), parentId: id.nullable().optional(), autoReason: z.string().optional(), skill: z.string().optional(),
     sources: z.array(z.object({ fileId: z.string(), name: z.string(), version: z.number(), lines: z.string() })).optional(),
     usage: z.object({
       sentTokens: z.number(), fullTokens: z.number(), repeatedTokens: z.number(), cost: z.number().nullable(),

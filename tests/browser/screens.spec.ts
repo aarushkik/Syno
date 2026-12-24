@@ -89,13 +89,14 @@ test("fits a 360px phone, with both side panels sliding in", async ({ page }) =>
   await noSidewaysScroll(page);
 });
 
-test("the whole journey works with only the keyboard", async ({ page }) => {
+test("the whole journey works with only the keyboard", async ({ page, browserName }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Try the sample project" })).toBeVisible();
   /** Presses Tab until the wanted control has focus. */
   const tabTo = async (name: RegExp, key = "Tab") => {
     for (let i = 0; i < 60; i++) {
-      await page.keyboard.press(key);
+      // Safari reaches buttons and links with Option+Tab, unless its settings are changed.
+      await page.keyboard.press(browserName === "webkit" ? `Alt+${key}` : key);
       const focused = await page.evaluate(() => {
         const el = document.activeElement as HTMLInputElement | null;
         return el?.getAttribute("aria-label") ?? el?.labels?.[0]?.textContent ?? el?.textContent ?? "";

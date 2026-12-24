@@ -9,6 +9,8 @@ import { estimateTokens } from "@/lib/packer/tokens";
 import { AUTO } from "@/lib/router";
 import type { Message, Pin } from "@/lib/storage/types";
 import { addFiles, Composer, DemoNote } from "./Composer";
+import { followUps } from "@/lib/app/follow-ups";
+import { SkillPicker } from "./SkillPicker";
 import { HandoffDialog, PasteDialog } from "./Handoff";
 import { about, go, run, useWs, ws } from "./hooks";
 import { MessageItem } from "./MessageItem";
@@ -65,12 +67,15 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const onBranch = useCallback((messageId: string) => run(ws.branch(id, messageId).then((b) => go(`/chat/${b.id}`))), [id]);
   const onVersion = useCallback((messageId: string) => run(ws.showVersion(id, messageId)), [id]);
 
+  const latest = path.at(-1);
+  const ideas = !running && !draft && latest?.role === "assistant" && latest.status === "complete" && models?.length ? followUps(latest.skill, latest.content) : [];
+
   // Stay at the bottom while an answer arrives, unless the reader scrolled up.
   const scroller = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (el && follow.current) el.scrollTop = el.scrollHeight;
-  }, [path, loaded]);
+  }, [path, loaded, ideas.length]);
 
   const lastAsk = path.findLastIndex((m) => m.role === "user");
   const tokens = useMemo(() => path.reduce((n, m) => n + estimateTokens(m.content), 0), [path]);
@@ -121,6 +126,11 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
               return <MessageItem key={m.id} message={m} versions={versions.get(parentKey(m))} switched={switched} pins={pins} models={models} busy={running}
                 last={i === path.length - 1 && i > lastAsk} onRetry={onRetry} onRegenerate={onRegenerate} onEdit={onEdit} onPin={onPin} onBranch={onBranch} onVersion={onVersion} />;
             })}
+            {ideas.length > 0 && (
+              <div className="arrive flex flex-wrap gap-2 pb-2" role="group" aria-label="Ideas for your next message">
+                {ideas.map((idea) => <button key={idea} type="button" className="rounded-full border border-line px-3 py-1.5 text-sm text-soft hover:border-edge hover:bg-hover hover:text-ink" onClick={() => { run(ws.setDraft(id, idea)); document.querySelector<HTMLElement>("[aria-label=Message]")?.focus(); }}>{idea}</button>)}
+              </div>
+            )}
           </div>
         </div>
         <p role="status" className="sr-only">{running ? "The AI is answering." : path.at(-1)?.role === "assistant" ? "The answer has ended." : ""}</p>
@@ -128,6 +138,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
           <Composer value={draft} onChange={(text) => run(ws.setDraft(id, text))} onSend={() => { follow.current = true; void act(ws.send(id, draft)); }}
             modelId={chat.modelId} onModel={(modelId) => { setProblem(null); run(ws.setModel(id, modelId)); }} blockedProviders={project?.blockedProviders}
             running={running} onStop={() => ws.stop(id)} onFiles={(files) => void act(addFiles(scope, files).then((p) => p || null))}
+            tools={<SkillPicker text={draft} value={chat.skill} onPick={(skill) => run(ws.setSkill(id, skill))} />}
             warning={warning} blocked={planned?.ok === false}
             note={chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Auto will use {planned.model.name}. {planned.autoReason}</> : <DemoNote />} />
         </div>

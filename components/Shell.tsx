@@ -1,17 +1,18 @@
 "use client";
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, Search } from "lucide-react";
 import { createContext, use, type ReactNode } from "react";
 import { useWs } from "./hooks";
 import { IconButton } from "./ui";
 
-export const Shell = createContext({ menuOpen: true, toggleMenu: () => {}, panelOpen: true, togglePanel: () => {} });
+export const Shell = createContext({ menuOpen: true, toggleMenu: () => {}, panelOpen: true, togglePanel: () => {}, find: () => {} });
 
 /** The bar at the top of every screen. */
 export function Header({ children }: { children?: ReactNode }) {
-  const { menuOpen, toggleMenu } = use(Shell);
+  const { menuOpen, toggleMenu, find } = use(Shell);
   return (
     <header className="flex min-h-14 items-center gap-1 border-b border-line px-2 sm:px-3">
       <IconButton label={menuOpen ? "Hide side list" : "Show side list"} icon={PanelLeft} onClick={toggleMenu} />
+      <IconButton label="Go to anything (Command or Control K)" icon={Search} className="max-sm:hidden" onClick={find} />
       {children}
     </header>
   );

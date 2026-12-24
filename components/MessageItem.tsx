@@ -1,5 +1,5 @@
 "use client";
-import { ChevronLeft, ChevronRight, FileText, GitBranch, Info, Pencil, Pin as PinIcon, RefreshCw, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, Columns2, FileText, GitBranch, Info, Lightbulb, Pencil, Pin as PinIcon, RefreshCw, Sparkles } from "lucide-react";
 import { memo, useDeferredValue, useEffect, useRef, useState } from "react";
 import { errorHelp, otherModels } from "@/lib/app/errors";
 import type { ModelInfo } from "@/lib/contract";
@@ -8,6 +8,7 @@ import { estimateTokens } from "@/lib/packer/tokens";
 import type { Message, Pin } from "@/lib/storage/types";
 import { about } from "./hooks";
 import { CopyButton, Markdown } from "./Markdown";
+import { CompareDialog } from "./CompareDialog";
 import { usePinHighlight } from "./pin-highlight";
 import { IconButton, Menu } from "./ui";
 
@@ -31,6 +32,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
   const [selected, setSelected] = useState("");
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const shown = useDeferredValue(content);
   const mine = pins.filter((pin) => pin.messageId === message.id).map((pin) => pin.text);
   usePinHighlight(body, shown, mine);
@@ -58,6 +60,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
       <IconButton label="Previous version" icon={ChevronLeft} size={16} className="w-7" disabled={at <= 0 || busy} onClick={() => p.onVersion(versions[at - 1]!.id)} />
       <span className="tabular-nums">{at + 1}/{versions.length}</span>
       <IconButton label="Next version" icon={ChevronRight} size={16} className="w-7" disabled={at >= versions.length - 1 || busy} onClick={() => p.onVersion(versions[at + 1]!.id)} />
+      {!user && versions.filter((v) => v.content).length > 1 && <IconButton label="Compare answers" icon={Columns2} size={16} disabled={busy} onClick={() => setComparing(true)} />}
     </span>
   );
 
@@ -90,6 +93,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
         {user ? <h2 className="sr-only">You</h2> : (
           <h2 className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold">
             {message.modelName}
+            {message.skill && <span className="badge font-normal"><Lightbulb size={12} aria-hidden />{message.skill}</span>}
             {message.autoReason && <span className="badge font-normal" title={message.autoReason}><Sparkles size={12} aria-hidden />Auto</span>}
             {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
           </h2>
@@ -138,6 +142,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
           </div>
         )}
         {details && <Details message={message} />}
+        {comparing && <CompareDialog versions={versions} onUse={p.onVersion} onClose={() => setComparing(false)} />}
       </article>
     </>
   );
@@ -160,6 +165,7 @@ function Details({ message }: { message: Message }) {
       ["Cost", formatCost(usage.cost)], ["Time", `${usage.seconds.toFixed(1)} seconds`],
     );
   }
+  if (message.skill) rows.push(["Skill used", message.skill]);
   if (message.autoReason) rows.push(["Why this model", message.autoReason]);
   return (
     <div ref={box} className="arrive mt-1 w-full scroll-mb-6 rounded-md border border-line bg-raised p-3 text-left text-sm">

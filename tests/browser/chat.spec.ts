@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, chatMenu, menu, panel, questions, send, startEmptyChat, textOf, watchRequests } from "./helpers";
+import { answers, chatMenu, menu, panel, questions, send, startEmptyChat, textOf, watchRequests, sideList } from "./helpers";
 
 test("the panel follows typing and matches what is really sent", async ({ page }) => {
   const requests = watchRequests(page);
@@ -65,8 +65,8 @@ test("branch, rename, search, export, and delete", async ({ page }) => {
   expect((await download).suggestedFilename()).toBe("Side road.md");
   await chatMenu(page, "Delete");
   await page.getByRole("button", { name: "Delete chat" }).click();
-  await expect(page.getByRole("link", { name: "Side road" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /First topic/ })).toHaveCount(1);
+  await expect(sideList(page).getByRole("link", { name: "Side road" })).toHaveCount(0);
+  await expect(sideList(page).getByRole("link", { name: /First topic/ })).toHaveCount(1);
 });
 
 test("pin selected text from an answer", async ({ page }) => {

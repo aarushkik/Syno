@@ -32,6 +32,8 @@ export type PackInput = {
   messages: PackMessage[];
   files: PackFile[];
   newMessage: string;
+  /** Extra instructions for this one message. Sent near the end, so the start stays the same. */
+  skill?: { name: string; instructions: string };
   /** What to search old messages and files for. Normally the new message. */
   query?: string;
   /** Replaces the limit from the saving level and model. Used for handoffs. */
@@ -45,7 +47,7 @@ export type PackInput = {
   previous: PackState | null;
 };
 
-export type PackItemKind = "system" | "project" | "note" | "pin" | "summary" | "message" | "file" | "new";
+export type PackItemKind = "system" | "project" | "note" | "pin" | "summary" | "message" | "file" | "skill" | "new";
 
 export type PackReportItem = {
   id: string;

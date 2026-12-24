@@ -2,6 +2,7 @@
 import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, FolderPlus, MessageSquarePlus, Pencil, Plus, Search, Settings, Trash2, Ellipsis } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Chat, SearchHit } from "@/lib/storage/types";
+import { Logo } from "./Logo";
 import { DevMenu } from "./DevMenu";
 import { go, run, useWs, ws } from "./hooks";
 import { AskName, Confirm } from "./Modal";
@@ -63,7 +64,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
   return (
     <nav aria-label="Projects and chats" className="flex min-h-0 flex-1 flex-col lg:w-[17rem]">
       <div className="flex min-h-14 items-center gap-2 px-4">
-        <svg viewBox="0 0 64 64" className="size-6" aria-hidden><rect width="64" height="64" rx="14" fill="#0c5e69" /><rect x="11" y="14" width="42" height="36" rx="5" fill="#fff" /><rect x="11" y="26" width="28" height="11" fill="#ffea3d" /></svg>
+        <Logo />
         <span className="text-lg font-bold">Syntavi</span>
         {demo && <span className="badge" title="Answers are invented. No real AI is connected.">Demo</span>}
       </div>
