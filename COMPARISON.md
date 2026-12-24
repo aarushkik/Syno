@@ -56,3 +56,19 @@ Token columns are averages per question. Sending everything always includes ever
 - **Cooking club (project file)**, max: “What did we earn from selling cakes?” needed “$312”.
 
 The search matches words, not meanings, so a question that shares no words with the fact can miss it. Pinning a fact avoids this.
+
+## Splitting one prompt with three tasks
+
+Each task goes to its own model. Compared with a normal message, which is already trimmed, to every model used and to just one.
+
+| Chat | Split | Normal message to all models | Normal message to one model |
+| --- | --- | --- | --- |
+| New, empty chat | about 436 | about 420 (3 models) | about 140 |
+| Biology study | about 5,823 | about 12,050 (2 models) | about 6,025 |
+| Coding a game | about 5,938 | about 12,302 (2 models) | about 6,151 |
+| Essay writing | about 5,872 | about 12,192 (2 models) | about 6,096 |
+| Trip planning | about 5,897 | about 12,260 (2 models) | about 6,130 |
+| Math help | about 5,902 | about 12,098 (2 models) | about 6,049 |
+| Code review (code) | about 6,239 | about 12,400 (2 models) | about 6,200 |
+
+Splitting uses one message per task. The parts share one message's worth of room, so in a long chat a split costs about as much as one normal message, and much less than asking every model.

@@ -91,8 +91,8 @@ export type SplitPlan = {
 const PART_RULE = "This is one part of a bigger request. Answer only this part, with no greeting.";
 
 /** What one part would send to one model. */
-export const planPart = (state: State, chat: Chat, part: Pick<PromptPart, "text" | "shared">, history: Message[], modelId: string): Planned =>
-  planRequest(state, chat, part.shared ? `${part.shared}\n\n${part.text}` : part.text, history, modelId, { rule: PART_RULE, topic: part.text });
+export const planPart = (state: State, chat: Chat, part: Pick<PromptPart, "text" | "shared">, history: Message[], modelId: string, of: number): Planned =>
+  planRequest(state, chat, part.shared ? `${part.shared}\n\n${part.text}` : part.text, history, modelId, { rule: PART_RULE, topic: part.text, of });
 
 /** Chooses a model for each part and works out exactly what would be sent. Null when there is nothing to split. */
 export function planSplit(state: State, chat: Chat, text: string, history: Message[], picks: Record<number, string> = {}): SplitPlan | null {
@@ -111,14 +111,15 @@ export function planSplit(state: State, chat: Chat, text: string, history: Messa
   }
   const parts = cut.map((part, i) => {
     const model = picks[i] ?? chosen.get(i);
-    const planned: Planned = model ? planPart(state, chat, part, history, model)
+    const planned: Planned = model ? planPart(state, chat, part, history, model, cut.length)
       : { ok: false, problem: "Auto has no model to choose for one of the parts. Pick one, or send the prompt whole." };
     return { ...part, planned };
   });
   const models = new Set(parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : [])));
   const [first] = models;
   const whole = first ? planRequest(state, chat, text, history, first).packed : undefined;
-  const oneModelTokens = whole?.fullTokens ?? 0;
+  // The fair comparison is a normal message, which is already trimmed. Not the whole chat.
+  const oneModelTokens = whole?.sentTokens ?? 0;
   const failed = parts.find((p) => !p.planned.ok)?.planned;
   return {
     parts, problem: failed && !failed.ok ? failed.problem : null,

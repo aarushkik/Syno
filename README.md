@@ -22,6 +22,12 @@ Open <http://localhost:3000>. Press Ctrl+C in the terminal to stop.
 - **Chat:** streaming, stop, retry, Markdown, code, tables, math, copy, export, archive, search.
 - **Versions:** edit a question or regenerate an answer, and flip between versions with the arrows. Nothing is overwritten.
 - **Models:** a list grouped by company, with search and favorites. **Auto** picks a model for each message with plain rules and says why.
+- **Split prompts:** a prompt with several tasks is divided, each task goes to the model that suits it, and the answers are joined. You see the plan, the models, and the number of messages before sending.
+- **Bring in from Claude:** paste a prompt or a copied chat, open a Claude or ChatGPT export file, or use the [browser button](extension/README.md).
+- **Connectors:** add items from other apps to a chat. GitHub works for public projects. The others show labeled sample data until real sign-ins are added.
+- **Write like me:** learns your writing habits from a sample, on your device, and uses them for drafts.
+- **Prompts:** type / to use a saved prompt.
+- **Preview:** run a web page a model wrote, safely cut off from the internet and your chats.
 - **Skills:** the app notices the kind of work (finding a bug, math, studying, both sides of a debate) and sends short instructions that fit. Change or turn it off next to the model name.
 - **Compare:** put two answers to the same question side by side.
 - **Ideas:** three suggestions for the next message after each answer. They only fill the box.
@@ -42,7 +48,7 @@ Short chats are sent whole. When a chat passes the limit (the saving level in Se
 3. Older messages and file parts that share words with your question.
 4. A short summary of the rest, made on your device from your own sentences.
 
-No AI is used to choose or summarize, so one message is always one AI request. The start of each request stays the same from message to message, because many companies charge less for a repeated start. The saved chat is never changed.
+No AI is used to choose, split, join, or summarize. One message is one AI request, unless a prompt is split: then it is one per task, and the app says so first. The start of each request stays the same from message to message, because many companies charge less for a repeated start. The saved chat is never changed.
 
 It matches words, not meanings, so it can miss things. [COMPARISON.md](COMPARISON.md) has the measured savings and every miss. Pin anything that must not be missed.
 
@@ -87,6 +93,11 @@ On the project page, open the **…** menu and choose **Export project**. In the
 - `lib/providers/`: the AI connection (demo for now)
 - `lib/packer/`: decides what gets sent, and writes the summary
 - `lib/router/`: Auto mode
+- `lib/split/`: divides prompts and joins answers
+- `lib/import/`: reads chats from Claude and ChatGPT
+- `lib/connectors/`: one file per app. To add a real one, implement `Connector` in `types.ts`. Keep keys and tokens on a server, never in this code
+- `lib/style/`: learns a writing style
+- `extension/`: the browser button
 - `lib/skills/`: the skills, and the words that trigger them
 - `lib/models/`: prices, strengths, and cost math
 - `lib/storage/`: saving. Swap the browser version by implementing `Storage` in `types.ts`

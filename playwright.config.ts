@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Each group gets its own server, because the demo AI counts messages and test errors per server.
-const groups = [
+const all = [
   { name: "chat", port: 3111 },
   { name: "errors", port: 3112 },
   { name: "handoff", port: 3117 },
@@ -21,6 +21,10 @@ const groups = [
   { name: "safety", port: 3116 },
 ];
 
+// GROUPS=chat,split runs only those, and starts only their servers.
+const wanted = process.env.GROUPS?.split(",");
+const groups = all.filter((g) => !wanted || wanted.includes(g.name));
+
 export default defineConfig({
   testDir: "tests/browser",
   // More at once makes the timing-sensitive tests unreliable.
@@ -29,7 +33,7 @@ export default defineConfig({
   expect: { timeout: 7_000 },
   reporter: "list",
   use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, trace: "retain-on-failure" },
-  projects: groups.map(({ name, port }) => ({ name, testMatch: new RegExp(`(${name})\\.spec\\.ts`), use: { baseURL: `http://localhost:${port}` }, ...(name === "speed" ? { dependencies: ["long"] } : {}) })),
+  projects: groups.map(({ name, port }) => ({ name, testMatch: new RegExp(`(${name})\\.spec\\.ts`), use: { baseURL: `http://localhost:${port}` }, ...(name === "speed" && groups.some((g) => g.name === "long") ? { dependencies: ["long"] } : {}) })),
   webServer: groups.map(({ name, port }) => ({
     command: `npx next start -p ${port}`,
     port,

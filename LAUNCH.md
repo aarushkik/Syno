@@ -20,6 +20,11 @@ Numbers are from the product requirements document. Browser tests are in `tests/
 | 10 Token counts, and a steady start that companies can cache | Pass | `packer.test.ts`, `cost.test.ts` |
 | 17 Usage page and monthly spending limit | Pass | `features.test.ts` "usage and spending limit" |
 | 12 Skills, chosen automatically | Pass | `smart.test.ts`, `smart.spec.ts` |
+| Split one prompt across models, and join the answers | Pass | `split.test.ts`, `split.spec.ts`, [COMPARISON.md](COMPARISON.md) |
+| Bring in from Claude and ChatGPT, and the browser button | Pass | `import.test.ts`, `bring-in.spec.ts` (runs the real extension). Not tried on the real claude.ai |
+| Connectors | Partly | `connectors.test.ts`, `connectors.spec.ts`. GitHub is real, for public projects. The other six are labeled samples |
+| Write like me | Pass | `style.test.ts`, `style.spec.ts` |
+| Saved prompts, page preview, starred chats | Pass | `prompts.test.ts`, `extras.spec.ts` |
 | Compare answers, ideas, quick search, home page | Pass | `smart.spec.ts` |
 | Holiday look: hat and snow, in season only | Pass | `smart.spec.ts` |
 | 01 First visit, preferences, and no-AI screens | Pass | Works without an account. See "Optional later" |
@@ -37,6 +42,7 @@ Numbers are from the product requirements document. Browser tests are in `tests/
 | Chats saved by the older version still open | Pass | `notes.test.ts`, `tree.test.ts` |
 
 ## Not done
+- **Real sign-ins for Google, Notion, Slack, and Linear.** Each needs an app registered with that company, and a server to keep its tokens.
 - **Real AIs.** That is the other half, not part of this work.
 - **Separate limits for each AI company (part of 17).** There is one overall monthly limit.
 - **Search by meaning (part of 09).** It matches words only. 6 of 144 test facts were missed.

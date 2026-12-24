@@ -1,7 +1,7 @@
 import type { ModelInfo } from "@/lib/contract";
 import { pack } from "@/lib/packer";
 import { estimateTokens } from "@/lib/packer/tokens";
-import type { PackExtra, PackFile, PackMessage, PackResult } from "@/lib/packer/types";
+import type { PackExtra, PackFile, PackInput, PackMessage, PackResult } from "@/lib/packer/types";
 import { detailsOf } from "@/lib/models/details";
 import { AUTO, rankModels } from "@/lib/router";
 import { pickSkill } from "@/lib/skills";
@@ -45,12 +45,14 @@ function extrasFor(state: State, chat: Chat, topic: string, rule?: string): Pack
 }
 
 /** For one part of a split prompt: its extra rule, and its own words for choosing a skill and searching. */
-export type PartOptions = { rule: string; topic: string };
+export type PartOptions = { rule: string; topic: string; /** How many parts share the usual limit. */ of: number };
+/** Every part gets at least this much, so a small share never starves it. */
+const PART_MINIMUM = 1_500;
 
 function buildPack(state: State, chat: Chat, model: ModelInfo, text: string, history: Message[], part?: PartOptions): PackResult {
   const scope = scopeOf(chat);
   const files = state.files[scope] ?? [];
-  return pack({
+  const input = {
     systemInstructions: `${BASIC_INSTRUCTIONS} ${LENGTHS[state.settings.answerLength].rule}`,
     projectInstructions: state.projects.find((p) => p.id === chat.projectId)?.instructions ?? "",
     pins: state.pins[scope] ?? [],
@@ -64,8 +66,14 @@ function buildPack(state: State, chat: Chat, model: ModelInfo, text: string, his
     level: state.settings.level,
     removed: chat.removed,
     forced: [...chat.forced, ...files.filter((f) => f.pinned).map((f) => f.id)],
-    previous: chat.packState,
-  });
+    // A part has its own small choice of messages, so it can't reuse the chat's.
+    previous: part ? null : chat.packState,
+  } satisfies PackInput;
+  const whole = pack(input);
+  if (!part || !whole.ok) return whole;
+  // Parts share one message's worth of room, so splitting doesn't cost more than not splitting.
+  const share = pack({ ...input, limit: Math.min(whole.limit, Math.max(PART_MINIMUM, Math.floor(whole.limit / part.of))) });
+  return share.ok ? share : whole;
 }
 
 export type Planned =

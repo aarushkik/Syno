@@ -72,6 +72,16 @@ describe("sending a split prompt", () => {
     expect(split!.models).toBe(new Set(requests.map((r) => r.modelId)).size);
     expect(split!.everyModelTokens).toBe(split!.oneModelTokens * split!.models);
   });
+  it("in a long chat, all parts together cost about as much as one normal message", async () => {
+    const { ws, net, chat, reply } = await ready();
+    net.script = answer("filler words about nothing special ".repeat(250));
+    for (let i = 0; i < 8; i++) await ws.send(chat.id, `hello number ${i}`);
+    await ws.sendSplit(chat.id, PROMPT);
+    const { split } = reply();
+    expect(split!.oneModelTokens).toBeGreaterThan(5_000);
+    expect(split!.sentTokens).toBeLessThan(split!.oneModelTokens * 1.35);
+    expect(split!.sentTokens).toBeLessThan(split!.everyModelTokens);
+  });
   it("one part failing keeps the others, and only that part is asked again", async () => {
     const { ws, net, requests, chat, reply } = await ready();
     const bad: Script = failing("model_down");

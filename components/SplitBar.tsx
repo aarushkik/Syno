@@ -9,11 +9,11 @@ const n = (x: number) => x.toLocaleString("en-US");
 
 /** How a split prompt compares with other ways to send it. Says so when it isn't cheaper. */
 export function splitSavings({ sentTokens, oneModelTokens, everyModelTokens, models }: Pick<SplitPlan, "sentTokens" | "oneModelTokens" | "everyModelTokens" | "models">): string {
-  if (models < 2) return `About ${n(sentTokens)} tokens. One message with everything would be about ${n(oneModelTokens)}.`;
+  if (models < 2) return `About ${n(sentTokens)} tokens. As one normal message it would be about ${n(oneModelTokens)}.`;
   const saved = everyModelTokens - sentTokens;
   return saved > 0
-    ? `About ${n(sentTokens)} tokens: ${n(saved)} fewer (${Math.round((saved / everyModelTokens) * 100)}%) than sending everything to all ${models} models. One model alone would be about ${n(oneModelTokens)}.`
-    : `About ${n(sentTokens)} tokens. That isn't fewer than sending everything to all ${models} models (about ${n(everyModelTokens)}), because your prompt is short.`;
+    ? `About ${n(sentTokens)} tokens: ${n(saved)} fewer (${Math.round((saved / everyModelTokens) * 100)}%) than asking all ${models} models the whole thing. One model alone would be about ${n(oneModelTokens)}.`
+    : `About ${n(sentTokens)} tokens. That isn't fewer than asking all ${models} models the whole thing (about ${n(everyModelTokens)}), because this chat is short.`;
 }
 
 type Props = { plan: SplitPlan; on: boolean; onPick: (part: number, modelId: string | null) => void; picks: Record<number, string>; blockedProviders?: string[] | undefined };

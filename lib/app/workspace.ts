@@ -568,7 +568,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
           if (!chat || !message || !part) return DELETED;
           const path = pathOf(chatId);
           const question = path.findIndex((m) => m.id === message.parentId);
-          const planned = planPart(state, chat, part, path.slice(0, Math.max(0, question)), modelId ?? part.modelId);
+          const planned = planPart(state, chat, part, path.slice(0, Math.max(0, question)), modelId ?? part.modelId, message.parts!.length);
           if (!planned.ok) return planned.problem;
           const job = await prepare(chat, planned, 0);
           if (typeof job === "string") return job;
