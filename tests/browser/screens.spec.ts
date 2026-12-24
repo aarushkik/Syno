@@ -25,7 +25,7 @@ test("settings are used and remembered", async ({ page }) => {
   await page.goto("/#/settings");
   await page.getByRole("radio", { name: "Short" }).check();
   await page.getByRole("radio", { name: "Dark" }).check();
-  await pickModel(page, "Demo Thinker");
+  await pickModel(page, "Claude");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   // Wait until the browser has written the last choice.
   await expect.poll(() => page.evaluate(() => new Promise<unknown>((done) => {
@@ -38,7 +38,7 @@ test("settings are used and remembered", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await page.getByRole("button", { name: "New chat", exact: true }).click();
-  await expect(modelButton(page)).toHaveText("Demo Thinker");
+  await expect(modelButton(page)).toHaveAccessibleName("All models, using Claude");
   await send(page, "hi");
   expect(requests[0]!.messages[0]!.content).toContain("Keep answers short");
   await page.screenshot({ path: "test-results/dark.png" });
@@ -130,12 +130,12 @@ test("the whole journey works with only the keyboard", async ({ page, browserNam
   await page.keyboard.type("hello");
   await page.keyboard.press("Enter");
   await expect(answers(page).getByRole("button", { name: "Regenerate" })).toBeVisible();
-  await tabTo(/^Model: /);
+  await tabTo(/^All models/);
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Search models")).toBeFocused();
-  await page.keyboard.type("thinker");
+  await page.keyboard.type("claude");
   await page.keyboard.press("Enter");
-  await expect(modelButton(page)).toHaveText("Demo Thinker");
+  await expect(modelButton(page)).toHaveAccessibleName("All models, using Claude");
   await tabTo(/^Message$/, "Shift+Tab");
   await page.keyboard.type("again");
   await page.keyboard.press("Enter");
@@ -170,7 +170,7 @@ test("the whole journey works with only the keyboard", async ({ page, browserNam
 
 test("every empty screen says what to do next", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("Type a question. Syntavi picks the best AI for it.")).toBeVisible();
+  await expect(page.getByText("ChatGPT, Claude, and Gemini in one place.")).toBeVisible();
   await expect(page.getByText("Your chats show up here.")).toBeVisible();
   await page.evaluate(() => { location.hash = "/usage"; });
   await expect(page.getByText("Send a message and it will be counted here")).toBeVisible();
@@ -195,13 +195,13 @@ test("a new person gets an answer in two steps, and isn't shown too much", async
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ask anything");
   // Keep this low. Anything new belongs in a menu.
-  expect(await page.locator("main").locator("button:visible, a:visible, select:visible").count()).toBeLessThanOrEqual(9);
+  expect(await page.locator("main").locator("button:visible, a:visible, select:visible").count()).toBeLessThanOrEqual(13);
   await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
   await page.keyboard.type("What is the moon made of?");
   await page.keyboard.press("Enter");
   await expect(answers(page)).toContainText("demo answer");
   await expect(answers(page)).toContainText("not a real one");
-  await expect(page.getByText("Practice mode: these answers are fake")).toBeVisible();
+  await expect(page.getByText("Preview: these are sample answers")).toBeVisible();
   // Under an answer: copy, ask again, and one menu.
   await expect(answers(page).getByRole("button")).toHaveCount(3);
 });

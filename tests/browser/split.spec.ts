@@ -17,10 +17,10 @@ test("a prompt with several tasks is split across models, joined, and labeled", 
   await panel(page).getByLabel(/Your prompt is split/).selectOption("2");
   await expect(panel(page).locator("[data-kind=new]")).toContainText("haiku");
   await plan.getByRole("button", { name: /^Model for part 2/ }).click();
-  await page.getByRole("dialog", { name: "Choose a model" }).getByRole("button", { name: /^Demo Tiny / }).click();
+  await page.getByRole("dialog", { name: "Choose a model" }).getByRole("button", { name: /^Gemini / }).click();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(answers(page).getByRole("region", { name: /^Part \d/ })).toHaveCount(3);
-  await expect(answers(page).getByRole("region", { name: /^Part 2/ })).toContainText("Demo Tiny");
+  await expect(answers(page).getByRole("region", { name: /^Part 2/ })).toContainText("Gemini");
   await expect(answers(page)).toContainText("joined on this device");
   expect(requests).toHaveLength(3);
   expect(requests[1]!.modelId).toBe("demo/tiny");

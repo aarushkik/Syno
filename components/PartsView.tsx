@@ -2,6 +2,7 @@
 import { errorHelp } from "@/lib/app/errors";
 import type { ModelInfo } from "@/lib/contract";
 import type { Message } from "@/lib/storage/types";
+import { AiDot } from "./AiSwitcher";
 import { Markdown } from "./Markdown";
 import { splitSavings } from "./SplitBar";
 
@@ -17,7 +18,7 @@ export function PartsView({ message, models, busy, last, onRetry }: { message: M
           <section key={i} aria-label={`Part ${i + 1}: ${part.title}`} className="border-l-2 border-line pl-4">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className="text-lg font-bold">{part.title}</h3>
-              <span className="badge" title={provider}>{part.modelName}</span>
+              <span className="badge"><AiDot provider={provider} />{part.modelName}</span>
               {part.status === "incomplete" && <span className="badge border-bad text-bad">Incomplete</span>}
             </div>
             {part.content ? <div className="prose mt-1.5"><Markdown text={part.content} /></div>

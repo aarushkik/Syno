@@ -40,14 +40,14 @@ test("a half-finished answer is kept, and continuing with another model doesn't 
   await send(page, "my question");
   await expect(answers(page)).toContainText("Incomplete");
   await expect(answers(page)).toContainText("demo answer");
-  await answers(page).getByRole("button", { name: /Continue with Demo Thinker/ }).click();
+  await answers(page).getByRole("button", { name: /Continue with Claude/ }).click();
   await expect(answers(page)).toHaveCount(1);
   await expect(answers(page)).toContainText("2/2");
-  await expect(answers(page).last()).toContainText("The steps above", { timeout: 15_000 });
+  await expect(answers(page).last()).toContainText("demo answer", { timeout: 15_000 });
   await expect(questions(page)).toHaveCount(1);
   expect(requests).toHaveLength(2);
   expect(textOf(requests[1]).split("my question")).toHaveLength(2);
-  await expect(modelButton(page)).toHaveText("Demo Thinker");
+  await expect(modelButton(page)).toHaveAccessibleName("All models, using Claude");
   // The half-finished answer is still there to read.
   await answers(page).getByRole("button", { name: "Previous version" }).click();
   await expect(answers(page)).toContainText("Incomplete");
@@ -55,13 +55,13 @@ test("a half-finished answer is kept, and continuing with another model doesn't 
 
 test("stop keeps the partial answer", async ({ page }) => {
   await startEmptyChat(page);
-  await send(page, "hello", false);
-  await expect(answers(page)).toContainText("demo");
+  await send(page, "Explain black holes simply", false);
+  await expect(answers(page)).toContainText("black hole");
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(answers(page)).toContainText("Incomplete");
   await page.reload();
   await expect(answers(page)).toContainText("Incomplete");
-  await expect(answers(page)).toContainText("demo");
+  await expect(answers(page)).toContainText("black hole");
 });
 
 test("losing the server shows a network error, and an unknown count", async ({ page }) => {

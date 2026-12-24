@@ -44,9 +44,9 @@ export function Home({ firstTime }: { firstTime: boolean }) {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
         <div className="arrive m-auto w-full max-w-2xl py-8">
           <h1 className="text-center text-2xl font-bold">{firstTime ? "Ask anything" : "What are you working on?"}</h1>
-          {firstTime && <p className="mt-2 text-center text-lg text-soft">Type a question. Syntavi picks the best AI for it.</p>}
+          {firstTime && <p className="mt-2 text-center text-lg text-soft">ChatGPT, Claude, and Gemini in one place.</p>}
           <div className="mt-6">
-            <Composer value={text} onChange={setText} modelId={modelId} onModel={setPicked} onSend={() => run(start(true))} note={noAi ? null : <DemoNote />} uses={splitOn && parts ? parts : 1}
+            <Composer value={text} onChange={setText} modelId={modelId} onModel={setPicked} onSend={() => run(start(true))} note={noAi ? null : <DemoNote />} uses={splitOn && parts ? parts : 1} splitBetween={splitOn ? plan?.parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : [])) : undefined}
               above={plan && <SplitBar plan={plan} on={splitOn} picks={picks} onPick={(part, id) => setPicks((now) => { const { [part]: _, ...rest } = now; return id ? { ...rest, [part]: id } : rest; })} />} />
           </div>
           {noAi && <div className="flex justify-center"><button className="btn" disabled={!text.trim()} onClick={() => run(start(false))}>Start a chat to hand off</button></div>}

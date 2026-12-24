@@ -69,14 +69,14 @@ test("compare two answers side by side and continue with either", async ({ page 
   await startEmptyChat(page);
   await send(page, "hello");
   await answers(page).getByRole("button", { name: "Regenerate" }).click();
-  await page.getByRole("menuitem", { name: "Answer with Demo Thinker" }).click();
+  await page.getByRole("menuitem", { name: /^Answer with Claude/ }).click();
   await expect(answers(page).getByRole("button", { name: "Compare answers" })).toBeEnabled();
   await answers(page).getByRole("button", { name: "Compare answers" }).click();
   const dialog = page.getByRole("dialog", { name: "Compare answers" });
-  await expect(dialog.getByRole("region", { name: "Answer from Demo Quick" })).toBeVisible();
-  await expect(dialog.getByRole("region", { name: "Answer from Demo Thinker" })).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Answer from ChatGPT" })).toBeVisible();
+  await expect(dialog.getByRole("region", { name: "Answer from Claude" })).toBeVisible();
   await dialog.getByRole("button", { name: "Continue with this one" }).first().click();
-  await expect(answers(page).getByRole("heading", { level: 2 })).toContainText("Demo Quick");
+  await expect(answers(page).getByRole("heading", { level: 2 })).toContainText("ChatGPT");
   expect(requests).toHaveLength(2);
 });
 
@@ -96,7 +96,7 @@ test("quick search finds chats, words inside chats, and actions with only the ke
   await page.keyboard.press("Enter");
   await expect(questions(page)).toContainText("krebs");
   await page.keyboard.press("ControlOrMeta+k");
-  await page.keyboard.type("its answer to your question");
+  await page.keyboard.type("its reply to your question");
   await expect(page.getByRole("region", { name: "Inside chats" }).locator("[data-entry]")).toHaveCount(1);
 });
 

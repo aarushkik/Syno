@@ -1,17 +1,19 @@
 import type { ChatErrorCode, ChatEvent, ChatRequest, ModelInfo } from "@/lib/contract";
 import { estimateTokens } from "@/lib/packer/tokens";
+import { sampleAnswer } from "./samples";
 import type { Provider } from "./types";
 
 const DAILY_LIMIT = 50;
 
-// Invented models from invented companies. Their prices are in lib/models/details.ts.
+// A preview of how the site looks with these AIs connected. Nothing here contacts OpenAI, Anthropic, or Google.
+// Every id starts with "demo/", which is how the site knows to label the answers as samples.
 const MODELS: ModelInfo[] = [
-  { id: "demo/quick", name: "Demo Quick", provider: "Demo Company A", contextTokens: 32_000, free: true },
-  { id: "demo/writer", name: "Demo Writer", provider: "Demo Company A", contextTokens: 200_000, free: false },
-  { id: "demo/thinker", name: "Demo Thinker", provider: "Demo Company B", contextTokens: 128_000, free: true },
-  { id: "demo/coder", name: "Demo Coder", provider: "Demo Company B", contextTokens: 200_000, free: false },
-  { id: "demo/tiny", name: "Demo Tiny", provider: "Demo Company C", contextTokens: 8_000, free: true },
-  { id: "demo/max", name: "Demo Max", provider: "Demo Company C", contextTokens: 400_000, free: false },
+  { id: "demo/quick", name: "ChatGPT", provider: "OpenAI", contextTokens: 32_000, free: true },
+  { id: "demo/writer", name: "Stronger ChatGPT", provider: "OpenAI", contextTokens: 200_000, free: false },
+  { id: "demo/thinker", name: "Claude", provider: "Anthropic", contextTokens: 128_000, free: true },
+  { id: "demo/coder", name: "Stronger Claude", provider: "Anthropic", contextTokens: 200_000, free: false },
+  { id: "demo/tiny", name: "Gemini", provider: "Google", contextTokens: 64_000, free: true },
+  { id: "demo/max", name: "Stronger Gemini", provider: "Google", contextTokens: 400_000, free: false },
 ];
 
 const MESSAGES: Record<ChatErrorCode, string> = {
@@ -43,13 +45,6 @@ const sleep = (ms: number, signal: AbortSignal) =>
     const timer = setTimeout(finish, ms);
     signal.addEventListener("abort", finish);
   });
-
-function reply(model: ModelInfo): string {
-  const intro = "This is a **demo answer**, not a real one. No real AI is connected yet. When one is, its answer to your question will show up here.";
-  if (model.id !== "demo/thinker" && model.id !== "demo/coder") return intro;
-  if (model.id === "demo/coder") return `${intro}\n\nCode will look like this:\n\n\`\`\`js\nconst greeting = "Hello from the demo";\nconsole.log(greeting);\n\`\`\``;
-  return `${intro}\n\n### What a longer answer looks like\n\n1. First, a real model would read your question.\n2. Then it would work through it.\n3. Last, it would write an answer here.\n\n| Part | Example |\n| --- | --- |\n| Table | Like this one |\n| List | The steps above |`;
-}
 
 export interface FakeProvider extends Provider {
   /** Developer menu only: makes the next message fail once. */
@@ -96,7 +91,7 @@ export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeP
       const inputTokens = request.messages.reduce((sum, m) => sum + estimateTokens(m.content), 0);
       if (inputTokens + request.maxOutputTokens > model.contextTokens) return yield fail("too_long");
 
-      const words = reply(model).match(/\s*\S+/g) ?? [];
+      const words = sampleAnswer(model.name, request.messages.findLast((m) => m.role === "user")?.content ?? "").match(/\s*\S+/g) ?? [];
       for (const [i, word] of words.entries()) {
         if (failure && i === 8) return yield fail(failure.code);
         await sleep(delayMs, signal);

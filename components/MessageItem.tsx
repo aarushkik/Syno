@@ -11,6 +11,7 @@ import { CopyButton, Markdown } from "./Markdown";
 import { CompareDialog } from "./CompareDialog";
 import { PromptDialog } from "./PromptSettings";
 import { useReadAloud } from "./read-aloud";
+import { AiDot } from "./AiSwitcher";
 import { PartsView } from "./PartsView";
 import { usePinHighlight } from "./pin-highlight";
 import { IconButton, Menu } from "./ui";
@@ -99,7 +100,9 @@ export const MessageItem = memo(function MessageItem(p: Props) {
       <article aria-label={user ? "You" : message.modelName} data-role={role} className={`mb-6 ${fresh ? "arrive" : ""} ${user ? "ml-auto flex w-fit max-w-[88%] flex-col items-end" : ""}`}>
         {user ? <h2 className="sr-only">You</h2> : (
           <h2 className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold">
+            {!message.parts && <AiDot provider={models?.find((m) => m.id === message.modelId)?.provider} />}
             {message.modelName}
+            {message.modelId?.startsWith("demo/") && <span className="badge font-normal">Sample</span>}
             {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
           </h2>
         )}

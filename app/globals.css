@@ -24,6 +24,9 @@
   --part-message: light-dark(#6d919e, #6f94a2);
   --part-file: light-dark(#a9bfc7, #46606b);
   --shadow: light-dark(0 1px 2px rgb(20 40 45 / 0.06), 0 0 0 transparent), light-dark(0 8px 28px rgb(20 40 45 / 0.12), 0 10px 32px rgb(0 0 0 / 0.5));
+  --ai-green: light-dark(#17805f, #4cc49b);
+  --ai-orange: light-dark(#c05a32, #ec8d64);
+  --ai-blue: light-dark(#2f6fd6, #7fb0ff);
   --snow: light-dark(#6fa3b3, #dcebf0);
   /* Highlighter yellow is only for pinned things. */
   --pin: #ffea3d;

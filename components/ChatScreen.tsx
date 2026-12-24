@@ -162,7 +162,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
               hasStyle ? { label: "Write like me", icon: PenLine, checked: wantsStyle(draft, chat.style), onSelect: () => run(ws.setStyle(id, wantsStyle(draft, chat.style) ? "off" : "on")) } : { label: "Teach it how I write", icon: PenLine, onSelect: () => go("/style") },
             ]}
             onApps={() => setAsking("apps")}
-            warning={warning} blocked={!!stuck} uses={parts && splitting ? parts : 1}
+            warning={warning} blocked={!!stuck} uses={parts && splitting ? parts : 1} splitBetween={splitting?.parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : []))}
             above={plan && !running ? <SplitBar plan={plan} on={splitOn} picks={picks} blockedProviders={project?.blockedProviders} onPick={(part, modelId) => setPicks((now) => { const { [part]: _, ...rest } = now; return modelId ? { ...rest, [part]: modelId } : rest; })} /> : null}
             note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Auto picked {planned.model.name}.</> : <DemoNote />} />
         </div>

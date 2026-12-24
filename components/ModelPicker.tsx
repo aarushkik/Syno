@@ -2,8 +2,9 @@
 import { Check, ChevronDown, Sparkles, Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { ModelInfo } from "@/lib/contract";
-import { detailsOf } from "@/lib/models/details";
+import { detailsOf, isDemo } from "@/lib/models/details";
 import { AUTO } from "@/lib/router";
+import { AiDot } from "./AiSwitcher";
 import { run, useWs, ws } from "./hooks";
 import { arrowKeys, IconButton, usePopover } from "./ui";
 
@@ -12,6 +13,8 @@ const STRENGTH = ["", "Light and quick", "Good all-around", "Strongest"];
 const SKILLS = { code: "code", math: "math", writing: "writing" };
 
 function describe(model: ModelInfo): string {
+  // The preview's numbers are invented, so they aren't shown next to a real company's name.
+  if (isDemo(model)) return model.free ? "Quick, for most questions" : "Stronger, and would cost money";
   const d = detailsOf(model);
   const price = model.free ? "Free" : d ? `$${d.inputPrice} in, $${d.outputPrice} out per 1M tokens` : "Price unknown";
   return [price, `${room(model.contextTokens)} tokens of room`, d && STRENGTH[d.strength], d?.goodAt.length ? `good at ${d.goodAt.map((g) => SKILLS[g]).join(", ")}` : null].filter(Boolean).join(" · ");
@@ -19,7 +22,7 @@ function describe(model: ModelInfo): string {
 const PREFERENCE = { economy: "saves money", balanced: "balances cost and quality", quality: "picks the strongest" };
 
 /** Lists every model by company, with search, favorites, and Auto. */
-export function ModelPicker({ value, onPick, blockedProviders = [], label = "Model" }: { label?: string; value: string; onPick: (id: string) => void; blockedProviders?: string[] }) {
+export function ModelPicker({ value, onPick, blockedProviders = [], label = "Model", text }: { label?: string; /** Shown on the button instead of the model's name. */ text?: string; value: string; onPick: (id: string) => void; blockedProviders?: string[] }) {
   const models = useWs((s) => s.models);
   const { favorites, autoPreference, autoPaid } = useWs((s) => s.settings);
   const { id, trigger, pop, open, close } = usePopover();
@@ -47,9 +50,9 @@ export function ModelPicker({ value, onPick, blockedProviders = [], label = "Mod
 
   return (
     <>
-      <button ref={trigger} type="button" popoverTarget={id} aria-haspopup="dialog" aria-expanded={open} aria-label={`${label}: ${name}`} disabled={!models}
+      <button ref={trigger} type="button" popoverTarget={id} aria-haspopup="dialog" aria-expanded={open} aria-label={text ? `${text}, using ${name}` : `${label}: ${name}`} disabled={!models}
         className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-1.5 rounded-sm px-2 text-sm font-medium hover:bg-hover">
-        {value === AUTO && <Sparkles size={16} aria-hidden className="shrink-0 text-accent" />}<span className="truncate">{name}</span><ChevronDown size={16} aria-hidden className="shrink-0 text-soft" />
+        {!text && value === AUTO && <Sparkles size={16} aria-hidden className="shrink-0 text-accent" />}<span className="truncate">{text ?? name}</span><ChevronDown size={16} aria-hidden className="shrink-0 text-soft" />
       </button>
       <div ref={pop} id={id} popover="auto" role="dialog" aria-label="Choose a model" className="pop w-[min(25rem,calc(100vw-16px))] flex-col overflow-hidden [&:popover-open]:flex" onKeyDown={arrowKeys(pop, "input, [data-option]:not(:disabled)")}>
         {open && (
@@ -73,7 +76,7 @@ export function ModelPicker({ value, onPick, blockedProviders = [], label = "Mod
                     return (
                       <div key={m.id} className="flex items-center">
                         <button type="button" data-option aria-pressed={value === m.id} disabled={blocked} className={option} onClick={() => pick(m.id)}>
-                          <span className="min-w-0 flex-1"><span className="font-medium">{m.name}</span>{" "}<span className="block text-xs text-soft">{blocked ? "Blocked by this project" : describe(m)}</span></span>
+                          <AiDot provider={m.provider} /><span className="min-w-0 flex-1"><span className="font-medium">{m.name}</span>{" "}<span className="block text-xs text-soft">{blocked ? "Blocked by this project" : describe(m)}</span></span>
                           {value === m.id && <Check size={18} aria-hidden className="shrink-0 text-accent" />}
                         </button>
                         <IconButton label={starred ? `Remove ${m.name} from favorites` : `Add ${m.name} to favorites`} icon={Star} aria-pressed={starred} onClick={() => star(m.id)} />

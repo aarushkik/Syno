@@ -16,10 +16,10 @@ const run = async (p: ReturnType<typeof createFakeProvider>, r = request()) => {
 };
 
 describe("demo AI", () => {
-  it("has models from 3 companies, all labeled Demo", async () => {
+  it("has models from 3 companies, all marked as a demo", async () => {
     const models = await createFakeProvider().listModels();
     expect(new Set(models.map((m) => m.provider)).size).toBe(3);
-    for (const m of models) expect(m.provider).toMatch(/demo/i);
+    for (const m of models) expect(m.id).toMatch(/^demo\//);
   });
 
   it("counts down from 50, one per message", async () => {
@@ -67,5 +67,21 @@ describe("demo AI", () => {
   it("returns too_long when the request exceeds the model's size", async () => {
     const big = request({ messages: [{ role: "user", content: "x".repeat(4 * 40_000) }] });
     expect(await run(createFakeProvider(), big)).toMatchObject([{ type: "error", code: "too_long" }]);
+  });
+});
+
+describe("sample answers", () => {
+  const questions = ["Explain black holes simply", "Help me plan my week", "Quiz me on World War 2", "Explain photosynthesis", "Solve 3x + 5 = 20", "Write a haiku about snow", "hi", "anything else"];
+  it("every one says it is a demo and that the named AI didn't write it", async () => {
+    for (const { id, name } of await createFakeProvider().listModels()) for (const content of questions) {
+      const events = await run(createFakeProvider({ delayMs: 0 }), request({ modelId: id, messages: [{ role: "user", content }] }));
+      const text = events.map((e) => (e.type === "text" ? e.text : "")).join("");
+      expect(text).toMatch(/demo answer/);
+      expect(text).toMatch(new RegExp(`${name} didn't write it|not a real one`));
+    }
+  });
+  it("different AIs answer the examples differently", async () => {
+    const answers = await Promise.all(["demo/quick", "demo/thinker", "demo/tiny"].map(async (modelId) => JSON.stringify(await run(createFakeProvider({ delayMs: 0 }), request({ modelId, messages: [{ role: "user", content: questions[0]! }] })))));
+    expect(new Set(answers).size).toBe(3);
   });
 });

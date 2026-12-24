@@ -18,7 +18,7 @@ export async function startEmptyChat(page: Page) {
   if (!wide(page)) await page.getByRole("button", { name: "Show side list" }).click();
   await page.getByRole("button", { name: "New chat", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ask anything", level: 2 }).or(page.getByRole("button", { name: /^Chat options/ })).first()).toBeVisible();
-  if (await modelButton(page).count()) await pickModel(page, "Demo Quick");
+  if (await modelButton(page).count()) await pickModel(page, "ChatGPT");
   if (wide(page)) await openPanel(page);
 }
 export async function openPanel(page: Page) {
@@ -52,7 +52,7 @@ export async function menu(page: Page, button: string | RegExp, item: string | R
 }
 export const chatMenu = (page: Page, item: string) => menu(page, /^Chat options for/, item);
 export async function pickModel(page: Page, name: string) {
-  await page.getByRole("button", { name: /^Model: / }).click();
+  await page.getByRole("button", { name: /^(?:All models, using|Model:) / }).click();
   await page.getByRole("dialog", { name: "Choose a model" }).getByRole("button", { name: new RegExp(`^${name} `) }).first().click();
 }
-export const modelButton = (page: Page) => page.getByRole("button", { name: /^Model: / });
+export const modelButton = (page: Page) => page.getByRole("button", { name: /^(?:All models, using|Model:) / });

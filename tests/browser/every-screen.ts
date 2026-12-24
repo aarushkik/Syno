@@ -15,7 +15,7 @@ export async function everyScreen(page: Page, phone: boolean, check: Check) {
   await page.getByRole("button", { name: "Try the sample project" }).click();
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue(/mitochondria/);
   await check("empty chat");
-  await pickModel(page, "Demo Thinker");
+  await pickModel(page, "Claude");
   await send(page, `Look at https://example.com/${"long-address-".repeat(12)} please`);
   if (phone) await page.getByRole("button", { name: "Show side list" }).click();
   await more(page, "Test errors");
@@ -36,7 +36,7 @@ export async function everyScreen(page: Page, phone: boolean, check: Check) {
     await check("menu");
     await page.keyboard.press("Escape");
   }
-  await page.getByRole("button", { name: /^Model: / }).click();
+  await page.getByRole("button", { name: /^(?:All models, using|Model:) / }).click();
   await page.waitForTimeout(200);
   await check("model picker");
   await page.keyboard.press("Escape");

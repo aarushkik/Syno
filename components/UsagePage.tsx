@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { dayStart, formatCost, monthStart, summarizeUsage } from "@/lib/models/cost";
+import { isDemo } from "@/lib/models/details";
 import type { UsageRecord } from "@/lib/storage/types";
 import { about, useWs, ws } from "./hooks";
 import { Page } from "./Shell";
@@ -14,6 +15,7 @@ export function UsagePage() {
   const [failed, setFailed] = useState(false);
   const [by, setBy] = useState<By>("model");
   const running = useWs((s) => s.running);
+  const preview = useWs((s) => s.models?.some(isDemo) ?? false);
   const chats = useWs((s) => s.chats);
   const projects = useWs((s) => s.projects);
   // Read again whenever an answer starts or ends.
@@ -75,7 +77,7 @@ export function UsagePage() {
           </table>
         </div>
       </section>
-      <p className="mt-6 text-sm text-soft">Message counts are exact and include retries. Token numbers are estimates: the number of characters divided by 4. Costs are estimates from listed prices, and a company&apos;s real bill can differ or arrive later. Counts are for this browser only.</p>
+      <p className="mt-6 text-sm text-soft">{preview && "Costs in this preview are invented. "}Message counts are exact and include retries. Token numbers are estimates: the number of characters divided by 4. Costs are estimates from listed prices, and a company&apos;s real bill can differ or arrive later. Counts are for this browser only.</p>
     </Page>
   );
 }

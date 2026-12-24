@@ -14,34 +14,34 @@ test("edit a question, flip between versions, and regenerate with another model"
   await questions(page).getByRole("button", { name: "Previous version" }).click();
   await expect(questions(page)).toContainText("first wording");
   await answers(page).getByRole("button", { name: "Regenerate" }).click();
-  await page.getByRole("menuitem", { name: "Answer with Demo Thinker" }).click();
-  await expect(answers(page).getByRole("heading", { level: 2 })).toContainText("Demo Thinker");
+  await page.getByRole("menuitem", { name: /^Answer with Claude/ }).click();
+  await expect(answers(page).getByRole("heading", { level: 2 })).toContainText("Claude");
   await expect(answers(page)).toContainText("2/2");
   expect(requests).toHaveLength(3);
   await expect(answers(page).getByRole("button", { name: "Regenerate" })).toBeVisible();
   await page.reload();
   await expect(questions(page)).toContainText("first wording");
-  await expect(answers(page)).toContainText("Demo Thinker");
+  await expect(answers(page)).toContainText("Claude");
 });
 
 test("Auto mode says which model it will use and why, and favorites move to the top", async ({ page }) => {
   await startEmptyChat(page);
   await modelButton(page).click();
   const picker = page.getByRole("dialog", { name: "Choose a model" });
-  await expect(picker.getByRole("heading")).toHaveText(["Demo Company A", "Demo Company B", "Demo Company C"]);
-  await picker.getByRole("button", { name: "Add Demo Tiny to favorites" }).click();
+  await expect(picker.getByRole("heading")).toHaveText(["OpenAI", "Anthropic", "Google"]);
+  await picker.getByRole("button", { name: "Add Gemini to favorites" }).click();
   await expect(picker.getByRole("heading").first()).toHaveText("Favorites");
-  await picker.getByLabel("Search models").fill("coder");
+  await picker.getByLabel("Search models").fill("stronger claude");
   await expect(picker.locator("[data-option]")).toHaveCount(1);
   await picker.getByLabel("Search models").fill("");
   await picker.getByRole("button", { name: /^Auto / }).click();
   await page.getByLabel("Message", { exact: true }).fill("fix this typo");
-  await expect(page.getByText(/Auto picked Demo \w+\./)).toBeVisible();
+  await expect(page.getByText(/Auto picked (?:ChatGPT|Claude|Gemini)\./)).toBeVisible();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(answers(page).getByRole("button", { name: "Regenerate" })).toBeVisible();
   await messageMenu(answers(page), /^Details/);
   await expect(answers(page)).toContainText("This looks like a simple message");
-  await expect(modelButton(page)).toHaveText("Auto");
+  await expect(modelButton(page)).toHaveAccessibleName("All models, using Auto");
 });
 
 test("archive a chat and bring it back", async ({ page }) => {
@@ -64,13 +64,13 @@ test("a spending limit stops a paid message before it is sent, and free models k
   await page.getByRole("switch", { name: /Monthly spending limit/ }).check();
   await page.getByLabel("US dollars per month").fill("0.01");
   await page.goto(chat);
-  await pickModel(page, "Demo Max");
+  await pickModel(page, "Stronger Gemini");
   await page.getByLabel("Message", { exact: true }).fill("expensive question");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "monthly spending limit" })).toBeVisible();
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("expensive question");
   expect(requests).toHaveLength(0);
-  await pickModel(page, "Demo Quick");
+  await pickModel(page, "ChatGPT");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(answers(page)).toHaveCount(1);
   expect(requests).toHaveLength(1);
@@ -123,4 +123,23 @@ test("the side list and the panel can be hidden on a computer, and stay hidden",
   await expect(panel(page)).toBeHidden();
   await page.getByRole("button", { name: "Show side list" }).click();
   await expect(page.getByRole("button", { name: "New chat", exact: true })).toBeVisible();
+});
+
+test("the AIs are always in view, and one click switches between them", async ({ page }) => {
+  const requests = watchRequests(page);
+  await page.goto("/");
+  const ais = page.getByRole("group", { name: "Choose an AI" });
+  await expect(ais.getByRole("button", { name: "Auto", exact: true })).toHaveAttribute("aria-pressed", "true");
+  for (const [name, id] of [["ChatGPT", "demo/quick"], ["Claude", "demo/thinker"], ["Gemini", "demo/tiny"]] as const) {
+    await ais.getByRole("button", { name, exact: true }).click();
+    await expect(ais.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await send(page, "Explain black holes simply");
+    await expect(answers(page).last().getByRole("heading", { level: 2 })).toContainText(name);
+    await expect(answers(page).last()).toContainText(`${name} didn't write it`);
+    await expect(answers(page).last()).toContainText("Sample");
+    expect(requests.at(-1)!.modelId).toBe(id);
+  }
+  // A split prompt lights up the AIs it will use.
+  await page.getByLabel("Message", { exact: true }).fill("Explain photosynthesis. Solve 3x + 5 = 20. Write a haiku about snow.");
+  await expect(page.getByRole("group", { name: /^Your prompt is split/ }).locator("[aria-pressed=true]")).toHaveCount(3);
 });

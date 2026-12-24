@@ -26,7 +26,7 @@ async function shoot(width: number, theme: "light" | "dark") {
     await page.waitForTimeout(150);
   };
   const pick = async (name: string) => {
-    await page.getByRole("button", { name: /^Model: / }).click();
+    await page.getByRole("button", { name: /^(?:All models, using|Model:) / }).click();
     await page.locator("[data-option]").filter({ hasText: name }).first().click();
   };
   await page.goto(url);
@@ -36,16 +36,16 @@ async function shoot(width: number, theme: "light" | "dark") {
   await page.getByLabel("Message", { exact: true }).waitFor();
   await shot("empty-chat");
   await send("What happens in the mitochondria?");
-  await pick("Demo Thinker");
+  await pick("Claude");
   await send("Make a short plan for studying chapters 4 to 6.");
   await shot("chat");
   await page.locator("article[data-role=assistant]").last().getByRole("button", { name: "Regenerate" }).click();
-  await page.getByRole("menuitem", { name: "Answer with Demo Quick" }).click();
+  await page.getByRole("menuitem", { name: /^Answer with ChatGPT/ }).click();
   await page.getByRole("button", { name: "Compare answers" }).waitFor();
   await page.getByRole("button", { name: "Compare answers" }).click();
   await shot("compare");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /^Model: / }).click();
+  await page.getByRole("button", { name: /^(?:All models, using|Model:) / }).click();
   await shot("models");
   await page.keyboard.press("Escape");
   await page.locator("article[data-role=assistant]").last().getByRole("button", { name: "More actions" }).click();

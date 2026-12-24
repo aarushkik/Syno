@@ -15,9 +15,9 @@ test("a new user can start a project, chat, switch models, hand off, and paste t
   await expect(page.getByLabel("Goals, number 1")).toHaveValue("Finish the essay");
   await page.getByRole("button", { name: "New chat in this project" }).click();
   await send(page, "first question");
-  await pickModel(page, "Demo Thinker");
+  await pickModel(page, "Claude");
   await send(page, "second question");
-  await expect(page.getByRole("separator", { name: "Switched to Demo Thinker" })).toBeVisible();
+  await expect(page.getByRole("separator", { name: "Switched to Claude" })).toBeVisible();
 
   await page.getByLabel("Message", { exact: true }).fill("third question");
   await menu(page, /^Chat options for/, /^Hand off to another AI/);
@@ -42,11 +42,11 @@ test("a new user can start a project, chat, switch models, hand off, and paste t
   await menu(page, /^Chat options for/, /^Paste answer back/);
   await page.getByRole("button", { name: "Save answer" }).click();
   await expect(page.getByRole("dialog").getByRole("alert")).toContainText("Paste the answer first");
-  await page.getByLabel("Which AI").fill("ChatGPT");
+  await page.getByLabel("Which AI").fill("Grok");
   await page.getByLabel("Its answer").fill("**Bold** answer <img src=x onerror=window.hacked=1>");
   await page.getByRole("button", { name: "Save answer" }).click();
-  await expect(page.getByRole("article", { name: "ChatGPT" })).toContainText("Bold answer");
-  await expect(page.getByRole("separator", { name: "Switched to ChatGPT" })).toBeVisible();
+  await expect(page.getByRole("article", { name: "Grok" })).toContainText("Bold answer");
+  await expect(page.getByRole("separator", { name: "Switched to Grok" })).toBeVisible();
   await expect(questions(page)).toHaveCount(3);
   await expect(page.getByLabel("Message", { exact: true })).toHaveValue("");
   expect(await page.evaluate(() => (window as { hacked?: number }).hacked)).toBeUndefined();

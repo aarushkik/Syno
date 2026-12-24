@@ -2,7 +2,7 @@
 
 One chat app with many AI models connected. Switch models in the middle of a chat without losing your work, and see exactly what each model gets to read.
 
-Right now it uses **practice mode with fake answers**. No real AI is connected yet, it costs nothing, and it runs only on your computer.
+Right now it uses **a preview with ChatGPT, Claude, and Gemini, using sample answers**. No real AI is connected yet, none of the answers come from those companies, it costs nothing, and it runs only on your computer.
 
 ## Run it
 

@@ -36,7 +36,7 @@ test("projects share files and pins inside, and nothing outside", async ({ page 
   for (const secret of ["INSTRUCTION-X", "PIN-X", "FILE-X"]) expect(textOf(requests[0])).toContain(secret);
 
   await menu(page, "Options for club.md", "Block from some models");
-  await page.getByLabel("Block Demo Quick").check();
+  await page.getByLabel("Block ChatGPT").check();
   await page.getByRole("button", { name: "Done" }).click();
   await send(page, "now blocked");
   expect(textOf(requests[1])).not.toContain("FILE-X");
@@ -72,7 +72,7 @@ test("branch, rename, search, export, and delete", async ({ page }) => {
 
 test("pin selected text from an answer", async ({ page }) => {
   await startEmptyChat(page);
-  await send(page, "hi");
+  await send(page, "tell me something");
   await answers(page).locator("strong").first().dblclick();
   await answers(page).getByRole("button", { name: "Pin selected text" }).click();
   await expect(panel(page).locator("[data-kind=pin]")).toContainText(/demo|answer/);

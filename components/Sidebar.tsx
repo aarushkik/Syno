@@ -5,6 +5,7 @@ import type { Chat, SearchHit } from "@/lib/storage/types";
 import { Logo } from "./Logo";
 import { MessagesLeft, Shell } from "./Shell";
 import { DevMenu } from "./DevMenu";
+import { isDemo } from "@/lib/models/details";
 import { go, run, useWs, ws } from "./hooks";
 import { AskName, Confirm } from "./Modal";
 import { IconButton, Menu } from "./ui";
@@ -17,7 +18,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
   const projects = useWs((s) => s.projects);
   const chats = useWs((s) => s.chats);
   const running = useWs((s) => s.running);
-  const demo = useWs((s) => s.models?.some((m) => m.provider.startsWith("Demo")) ?? false);
+  const demo = useWs((s) => s.models?.some(isDemo) ?? false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [dialog, setDialog] = useState<{ kind: "project" | "dev" } | { kind: "rename" | "delete"; chat: Chat } | null>(null);
@@ -70,7 +71,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
       <div className="flex min-h-14 items-center gap-2 px-4">
         <Logo />
         <span className="text-lg font-bold">Syntavi</span>
-        {demo && <span className="badge" title="Answers are fake. No real AI is connected yet.">Practice mode</span>}
+        {demo && <span className="badge" title="Answers are samples. No real AI is connected yet.">Preview</span>}
       </div>
       <div className="space-y-2 px-3 pb-2">
         <button className="btn-main w-full" onClick={() => newChat(null)}><MessageSquarePlus size={18} aria-hidden />New chat</button>

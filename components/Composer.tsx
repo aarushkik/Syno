@@ -3,11 +3,12 @@ import { ArrowDownToLine, ArrowUp, Bookmark, Paperclip, Plug, Plus, Square } fro
 import { use, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FILE_TYPES, MAX_FILE_BYTES } from "@/lib/app/file-rules";
 import type { Scope } from "@/lib/storage/types";
+import { isDemo } from "@/lib/models/details";
 import { useWs, ws } from "./hooks";
 import { Shell } from "./Shell";
 import { fillPrompt, matchPrompts, STARTERS, type SavedPrompt } from "@/lib/app/prompts";
 import { PromptMenu } from "./PromptMenu";
-import { ModelPicker } from "./ModelPicker";
+import { AiSwitcher } from "./AiSwitcher";
 import { Menu, type MenuItem } from "./ui";
 
 /** Reads one picked file as text. Throws a message to show if it is too big. */
@@ -49,11 +50,11 @@ type Props = {
   running?: boolean; onStop?: () => void;
   onFiles?: (files: File[]) => void;
   onApps?: () => void;
-  warning?: ReactNode; blocked?: boolean; note?: ReactNode; tools?: ReactNode; /** More choices for the + menu. */ extra?: MenuItem[]; /** Shown at the top of the box. */ above?: ReactNode; /** How many messages sending uses. */ uses?: number;
+  warning?: ReactNode; blocked?: boolean; note?: ReactNode; tools?: ReactNode; /** More choices for the + menu. */ extra?: MenuItem[]; /** Shown at the top of the box. */ above?: ReactNode; /** How many messages sending uses. */ uses?: number; splitBetween?: string[] | undefined;
 };
 
 /** The message box. */
-export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, onApps, warning, blocked, note, tools, extra = [], above, uses = 1 }: Props) {
+export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, onApps, warning, blocked, note, tools, extra = [], above, uses = 1, splitBetween }: Props) {
   const models = useWs((s) => s.models);
   const [over, setOver] = useState(false);
   const noAi = models?.length === 0;
@@ -85,6 +86,7 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
     <form className="mx-auto w-full max-w-3xl" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <div role="alert" className="text-sm text-bad">{warning && <div className="px-1 pb-2">{warning}</div>}</div>
       {noAi && <p className="px-1 pb-2 text-sm">No AI is connected here. Type your question, then open the chat's menu to hand it off to another AI and paste the answer back.</p>}
+      {!noAi && <AiSwitcher value={modelId} onPick={onModel} blockedProviders={blockedProviders} splitBetween={splitBetween} />}
       <div className={`rounded-lg border bg-raised shadow-float focus-within:border-accent ${over ? "border-accent bg-accent-soft" : "border-line"}`}
         onDragOver={(e) => { if (onFiles && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { if (!onFiles) return; setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); onFiles([...e.dataTransfer.files]); } }}>
@@ -114,7 +116,6 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
               ...(extra.length ? [null, ...extra] : []),
             ]} />
           )}</FileInput>
-          {!noAi && uses < 2 && <ModelPicker value={modelId} onPick={onModel} {...(blockedProviders ? { blockedProviders } : {})} />}
           {!noAi && uses < 2 && tools}
           <span className="flex-1" />
           {running
@@ -129,6 +130,6 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
 
 /** Says when answers are invented, so nobody mistakes the demo for a real AI. */
 export function DemoNote() {
-  const demo = useWs((s) => s.models?.some((m) => m.provider.startsWith("Demo")) ?? false);
-  return demo ? <strong className="font-semibold text-ink">Practice mode: these answers are fake. No real AI is connected yet.</strong> : <>AI can make mistakes. Check anything important.</>;
+  const demo = useWs((s) => s.models?.some(isDemo) ?? false);
+  return demo ? <strong className="font-semibold text-ink">Preview: these are sample answers, not really from ChatGPT, Claude, or Gemini.</strong> : <>AI can make mistakes. Check anything important.</>;
 }

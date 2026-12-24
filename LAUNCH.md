@@ -1,6 +1,6 @@
 # Launch checks
 
-Checked fresh on 2026-12-23, on the branch `launch-features`: types, 290 unit tests, 73 browser tests, and the production build all pass. The browser tests also ran in the engines behind Safari and Firefox.
+Checked fresh on 2026-12-23, on the branch `launch-features`: types, 292 unit tests, 74 browser tests, and the production build all pass. The browser tests also ran in the engines behind Safari and Firefox.
 
 **The website half works with the demo AI. It isn't ready for the public yet**, because of what is under "Not done".
 

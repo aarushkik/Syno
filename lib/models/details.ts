@@ -16,7 +16,7 @@ export type ModelDetails = {
  * its price is shown as unknown, and it can't be used while a spending limit is on (unless it is free).
  */
 const DETAILS: Record<string, ModelDetails> = {
-  // Invented prices for the invented demo models. Nothing is ever charged.
+  // Invented numbers for the preview. They say nothing about the real AIs, and nothing is ever charged.
   "demo/quick": { strength: 1, inputPrice: 0, outputPrice: 0, goodAt: [] },
   "demo/writer": { strength: 3, inputPrice: 3, outputPrice: 15, goodAt: ["writing"] },
   "demo/thinker": { strength: 2, inputPrice: 0, outputPrice: 0, goodAt: ["math"] },
@@ -26,4 +26,5 @@ const DETAILS: Record<string, ModelDetails> = {
 };
 
 export const detailsOf = (model: ModelInfo): ModelDetails | null => DETAILS[model.id] ?? null;
-export const isDemo = (model: ModelInfo) => model.provider.startsWith("Demo");
+/** Preview models, whose answers are samples. */
+export const isDemo = (model: Pick<ModelInfo, "id">) => model.id.startsWith("demo/");

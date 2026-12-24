@@ -9,7 +9,7 @@ test("20 messages across 3 models: one request each, pinned rule in every one, a
   await send(page, rule);
   await messageMenu(questions(page).first(), /^Pin/);
   await expect(panel(page).locator("[data-kind=pin]")).toHaveCount(1);
-  const models = ["Demo Thinker", "Demo Tiny", "Demo Quick"];
+  const models = ["Claude", "Gemini", "ChatGPT"];
   for (let i = 1; i < 20; i++) {
     await pickModel(page, models[i % 3]!);
     await send(page, `Question number ${i}`);
