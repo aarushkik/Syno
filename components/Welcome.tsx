@@ -1,15 +1,16 @@
 "use client";
-import { useState } from "react";
+import { use, useState } from "react";
 import { createSampleProject } from "@/lib/app/sample";
 import { AUTO } from "@/lib/router";
 import type { AnswerLength } from "@/lib/storage/types";
 import { go, run, useWs, ws } from "./hooks";
 import { ImportButton } from "./ImportButton";
-import { Header, MessagesLeft } from "./Shell";
+import { Header, MessagesLeft, Shell } from "./Shell";
 import { Segmented } from "./ui";
 
 /** The first visit: what this is, two choices, and a start. No account or payment is needed. */
 export function Welcome() {
+  const { bringIn } = use(Shell);
   const noAi = useWs((s) => s.models?.length === 0);
   const [mode, setMode] = useState<"manual" | "auto">("manual");
   const [length, setLength] = useState<AnswerLength>("normal");
@@ -51,7 +52,7 @@ export function Welcome() {
             <li>With real models, switching models sends your chat to a different company.</li>
             <li>Paying for an AI app, like ChatGPT Plus, usually doesn&apos;t cover using that AI here. Companies charge separately for that.</li>
           </ul>
-          <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft">Coming from another browser? <ImportButton /></div>
+          <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-soft"><button className="btn" onClick={bringIn}>Bring in from Claude</button> <ImportButton /></div>
         </div>
       </div>
     </main>

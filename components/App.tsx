@@ -3,9 +3,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChatScreen } from "./ChatScreen";
 import { Home } from "./Home";
 import { go, run, useHash, useWide, useWs, ws } from "./hooks";
+import { BringIn } from "./BringIn";
 import { Palette } from "./Palette";
 import { Snow } from "./Snow";
 import { ProjectPage } from "./ProjectPage";
+import { readSharedText } from "@/lib/import";
 import { SettingsPage } from "./SettingsPage";
 import { Shell } from "./Shell";
 import { Sidebar } from "./Sidebar";
@@ -23,6 +25,7 @@ export function App({ devMenu }: { devMenu: boolean }) {
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState(false);
   const [finding, setFinding] = useState(false);
+  const [bringing, setBringing] = useState(false);
   const wide = useWide();
   const hash = useHash();
   const { theme, sidebarOpen, panelOpen } = settings;
@@ -57,11 +60,24 @@ export function App({ devMenu }: { devMenu: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Text from the browser button waits in a new chat. It is never sent by itself.
+  useEffect(() => {
+    const text = ready ? readSharedText(hash) : null;
+    if (!text) return;
+    history.replaceState(null, "", "#/");
+    run((async () => {
+      const chat = await ws.createChat(null);
+      await ws.setDraft(chat.id, text);
+      go(`/chat/${chat.id}`);
+    })());
+  }, [ready, hash]);
+
   const shell = useMemo(() => ({
     menuOpen: wide ? sidebarOpen : menu,
     toggleMenu: () => (wide ? run(ws.updateSettings({ sidebarOpen: !sidebarOpen })) : setMenu((open) => !open)),
     panelOpen: wide ? panelOpen : panel,
     find: () => setFinding(true),
+    bringIn: () => setBringing(true),
     togglePanel: () => (wide ? run(ws.updateSettings({ panelOpen: !panelOpen })) : setPanel((open) => !open)),
   }), [wide, sidebarOpen, menu, panelOpen, panel]);
 
@@ -76,7 +92,8 @@ export function App({ devMenu }: { devMenu: boolean }) {
             <SidePanel side="left" label="Projects and chats" open={shell.menuOpen} onClose={() => setMenu(false)}><Sidebar hash={hash} devMenu={devMenu} /></SidePanel>
             <Screen hash={hash} closePanel={() => setPanel(false)} />
           </div>
-          {finding && <Palette onClose={() => setFinding(false)} />}
+          {bringing && <BringIn onClose={() => setBringing(false)} />}
+          {finding && <Palette onClose={() => setFinding(false)} onBringIn={() => setBringing(true)} />}
           <Snow />
         </Shell>
       )}
@@ -85,7 +102,7 @@ export function App({ devMenu }: { devMenu: boolean }) {
 }
 
 function Screen({ hash, closePanel }: { hash: string; closePanel: () => void }) {
-  const [, page, id] = hash.split("/");
+  const [, page, id] = hash.split("?")[0]!.split("/");
   const chatExists = useWs((s) => page === "chat" && s.chats.some((c) => c.id === id));
   const projectExists = useWs((s) => page === "project" && s.projects.some((p) => p.id === id));
   if (page === "usage") return <UsagePage />;

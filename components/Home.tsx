@@ -1,6 +1,6 @@
 "use client";
-import { ArrowRightLeft, FlaskConical, FolderPlus } from "lucide-react";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { ArrowDownToLine, ArrowRightLeft, FlaskConical, FolderPlus } from "lucide-react";
+import { use, useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { Note } from "@/lib/storage/types";
 import { createSampleProject } from "@/lib/app/sample";
 import { AUTO } from "@/lib/router";
@@ -10,12 +10,13 @@ import { SplitBar } from "./SplitBar";
 import { Composer, DemoNote } from "./Composer";
 import { go, run, useWs, ws } from "./hooks";
 import { AskName } from "./Modal";
-import { Header, MessagesLeft } from "./Shell";
+import { Header, MessagesLeft, Shell } from "./Shell";
 
 /** Stands in for the chat that is made when you send, to preview a split. */
 const BLANK: Chat = { id: "new", projectId: null, title: "", modelId: AUTO, createdAt: 0, updatedAt: 0, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto" };
 
 export function Home() {
+  const { bringIn } = use(Shell);
   const models = useWs((s) => s.models);
   const preferred = useWs((s) => s.settings.defaultModelId);
   const [text, setText] = useState("");
@@ -56,6 +57,7 @@ export function Home() {
             above={plan && <SplitBar plan={plan} on={splitOn} picks={picks} onPick={(part, id) => setPicks((now) => { const { [part]: _, ...rest } = now; return id ? { ...rest, [part]: id } : rest; })} />} />
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {noAi && <button className="btn" disabled={!text.trim()} onClick={() => run(start(false))}><ArrowRightLeft size={16} aria-hidden />Start a chat to hand off</button>}
+            <button className="btn" onClick={bringIn}><ArrowDownToLine size={16} aria-hidden />Bring in from Claude</button>
             <button className="btn" onClick={() => setNaming(true)}><FolderPlus size={16} aria-hidden />Start a project</button>
             <button className="btn" onClick={() => run(createSampleProject(ws).then((id) => go(`/chat/${id}`)))}><FlaskConical size={16} aria-hidden />Open the sample project</button>
           </div>

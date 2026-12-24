@@ -4,6 +4,7 @@ import type { Api } from "@/lib/client/api";
 import type { AnswerPart, Chat, Message, Note, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "@/lib/storage/types";
 import type { Locks } from "./locks";
 import { projectExport, readImport } from "./transfer";
+import type { ImportedChat } from "@/lib/import";
 import { AUTO } from "@/lib/router";
 import { fileProblem } from "./file-rules";
 import { mergeParts, planPart, planSplit } from "@/lib/split";
@@ -738,6 +739,26 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       await save(changes);
       set({ projects: [...state.projects, ...projects], chats: [...state.chats, ...chats] });
       return { projects: projects.length, chats: chats.length, ...(projects[0] ? { projectId: projects[0].id } : {}) };
+    },
+    /** Saves chats brought in from other AI apps. Returns their new ids. */
+    async importChats(imported: ImportedChat[], projectId: string | null = null): Promise<string[]> {
+      const models = state.models ?? [];
+      const wanted = state.settings.defaultModelId;
+      const modelId = wanted === AUTO ? AUTO : (models.find((m) => m.id === wanted) ?? models[0])?.id ?? "";
+      const messages: Message[] = [];
+      const chats = imported.map((from): Chat => {
+        const id = newId();
+        let parentId: string | null = null;
+        from.messages.forEach((m, order) => {
+          const message: Message = { id: newId(), chatId: id, order, role: m.role, content: m.content, createdAt: from.at, status: "complete", parentId, ...(m.role === "assistant" ? { modelName: m.ai ?? from.from } : {}) };
+          messages.push(message);
+          parentId = message.id;
+        });
+        return { id, projectId, title: titleFrom(from.title), modelId, createdAt: from.at, updatedAt: Date.now(), removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto" };
+      });
+      await save({ chats, messages });
+      set({ chats: [...state.chats, ...chats] });
+      return chats.map((c) => c.id);
     },
     async deleteAll() {
       for (const controller of runs.values()) controller.abort();

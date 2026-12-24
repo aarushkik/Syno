@@ -122,6 +122,16 @@ describe("sending a split prompt", () => {
     await ws.send(chat.id, "thanks");
     expect(textOf(requests.at(-1))).toContain("## Explain photosynthesis");
   });
+  it("gives each task to a model that is good at it, using different companies when they are as good", async () => {
+    const { ws, net } = await setup();
+    const model = (id: string, provider: string) => ({ id, name: id, provider, contextTokens: 100_000, free: true });
+    net.models = [model("demo/quick", "A"), model("demo/thinker", "B"), model("demo/tiny", "C")];
+    await ws.loadModels();
+    const chat = await ws.createChat(null);
+    const plan = planSplit(ws.get(), chat, PROMPT, [])!;
+    expect(plan.parts[1]!.planned.model!.id).toBe("demo/thinker");
+    expect(plan.models).toBe(3);
+  });
   it("the preview says exactly what will be sent", async () => {
     const { ws, chat, requests } = await ready();
     const plan = planSplit(ws.get(), chat, PROMPT, [])!;

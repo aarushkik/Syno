@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Send to Syntavi",
+  "version": "1.0",
+  "description": "Sends your prompt or selected text to Syntavi. It only reads the page when you click it.",
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage"],
+  "action": { "default_title": "Send to Syntavi" },
+  "background": { "service_worker": "background.js" },
+  "options_ui": { "page": "options.html", "open_in_tab": false },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" } } }
+}

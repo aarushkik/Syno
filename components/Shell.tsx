@@ -4,7 +4,7 @@ import { createContext, use, type ReactNode } from "react";
 import { useWs } from "./hooks";
 import { IconButton } from "./ui";
 
-export const Shell = createContext({ menuOpen: true, toggleMenu: () => {}, panelOpen: true, togglePanel: () => {}, find: () => {} });
+export const Shell = createContext({ menuOpen: true, toggleMenu: () => {}, panelOpen: true, togglePanel: () => {}, find: () => {}, bringIn: () => {} });
 
 /** The bar at the top of every screen. */
 export function Header({ children }: { children?: ReactNode }) {

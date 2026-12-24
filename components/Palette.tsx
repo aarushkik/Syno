@@ -1,5 +1,5 @@
 "use client";
-import { ChartNoAxesColumn, FileSearch, Folder, MessageSquare, MessageSquarePlus, Moon, Settings, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, ChartNoAxesColumn, FileSearch, Folder, MessageSquare, MessageSquarePlus, Moon, Settings, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SearchHit } from "@/lib/storage/types";
 import { go, run, useWs, ws } from "./hooks";
@@ -9,7 +9,7 @@ import { arrowKeys } from "./ui";
 type Entry = { key: string; group: string; label: string; hint?: string | undefined; icon: LucideIcon; act: () => void };
 
 /** Quick search for everything, opened with Command+K or Ctrl+K. */
-export function Palette({ onClose }: { onClose: () => void }) {
+export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn: () => void }) {
   const chats = useWs((s) => s.chats);
   const projects = useWs((s) => s.projects);
   const [query, setQuery] = useState("");
@@ -30,6 +30,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const dark = () => document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
   const actions: Entry[] = [
     { key: "new", group: "Do", label: "New chat", icon: MessageSquarePlus, act: () => run(ws.createChat(null).then((c) => go(`/chat/${c.id}`))) },
+    { key: "bring", group: "Do", label: "Bring in from Claude or another AI", icon: ArrowDownToLine, act: onBringIn },
     { key: "theme", group: "Do", label: "Switch light and dark", icon: Moon, act: () => run(ws.updateSettings({ theme: dark() ? "light" : "dark" })) },
     { key: "usage", group: "Do", label: "Open usage", icon: ChartNoAxesColumn, act: () => go("/usage") },
     { key: "settings", group: "Do", label: "Open settings", icon: Settings, act: () => go("/settings") },

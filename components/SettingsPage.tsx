@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { download } from "@/lib/app/export";
 import { AUTO } from "@/lib/router";
 import { fileSize } from "./FileList";
@@ -7,7 +7,7 @@ import { go, run, useWs, ws } from "./hooks";
 import { ImportButton } from "./ImportButton";
 import { Confirm } from "./Modal";
 import { ModelPicker } from "./ModelPicker";
-import { Page } from "./Shell";
+import { Page, Shell } from "./Shell";
 import { Segmented, Toggle } from "./ui";
 
 const SECTIONS = [["look", "Look"], ["models", "Models"], ["tokens", "Token saving"], ["spending", "Spending"], ["data", "Your data"]] as const;
@@ -15,6 +15,7 @@ const LEVEL_HELP = { light: "Up to about 24,000 tokens per message. Remembers th
 const PREFERENCE_HELP = { economy: "Uses the lightest model that can do the job.", balanced: "Stronger models for harder tasks, lighter ones for easy tasks.", quality: "Leans toward the strongest allowed model." };
 
 export function SettingsPage() {
+  const { bringIn } = use(Shell);
   const settings = useWs((s) => s.settings);
   const models = useWs((s) => s.models) ?? [];
   const status = useWs((s) => s.status);
@@ -83,6 +84,7 @@ export function SettingsPage() {
         <div className="mt-3 flex flex-wrap gap-2">
           <button className="btn" onClick={() => ws.exportAll().then((data) => { download("syntavi-export.json", JSON.stringify(data, null, 2), "application/json"); setNote("Exported."); }, () => setNote("The export didn't work. Reload the page and try again."))}>Export all data</button>
           <ImportButton />
+          <button className="btn" onClick={bringIn}>Bring in from Claude or ChatGPT</button>
           <button className="btn-bad" onClick={() => setDeleting(true)}>Delete all data</button>
         </div>
         <p role="status" className="mt-2 text-sm">{note}</p>

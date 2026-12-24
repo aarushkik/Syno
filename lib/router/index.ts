@@ -59,7 +59,7 @@ export function rankModels(o: Options): { model: ModelInfo; reason: string; scor
       const skilled = task !== "simple" && task !== "general" && !!details?.goodAt.includes(task);
       const score = -Math.max(0, wanted - strength) * 10 - Math.max(0, strength - wanted) * 3
         - Math.min(price, 60) * (o.preference === "quality" ? 0.04 : o.preference === "economy" ? 0.2 : 0.1)
-        + (skilled ? 2 : 0) + (model.id === o.lastModelId ? 1.5 : 0);
+        + (skilled ? 4 : 0) + (model.id === o.lastModelId ? 1.5 : 0);
       const why = [
         `This looks like ${TASKS[task]}${level === 3 ? " that needs strong thinking" : ""}`,
         skilled ? `${model.name} is good at that` : strength >= wanted ? `${model.name} is strong enough` : `${model.name} is the strongest one allowed`,

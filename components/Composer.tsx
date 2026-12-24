@@ -74,8 +74,8 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
           }} />
         <div className="flex items-center gap-1 p-2">
           {onFiles && <FileInput onFiles={onFiles}>{(open) => <IconButton label="Add file" icon={Paperclip} onClick={open} />}</FileInput>}
-          {!noAi && <ModelPicker value={modelId} onPick={onModel} {...(blockedProviders ? { blockedProviders } : {})} />}
-          {!noAi && tools}
+          {!noAi && uses < 2 && <ModelPicker value={modelId} onPick={onModel} {...(blockedProviders ? { blockedProviders } : {})} />}
+          {!noAi && uses < 2 && tools}
           <span className="flex-1" />
           {value && <span className="hidden shrink-0 px-1 text-xs text-soft sm:inline">{about(estimateTokens(value))} tokens</span>}
           {running

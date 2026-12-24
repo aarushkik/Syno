@@ -88,7 +88,7 @@ export type SplitPlan = {
   models: number;
 };
 
-const PART_RULE = "This is one part of a bigger request. The other parts are answered separately and joined to yours. Answer only this part, without a greeting, and don't mention the other parts.";
+const PART_RULE = "This is one part of a bigger request. Answer only this part, with no greeting.";
 
 /** What one part would send to one model. */
 export const planPart = (state: State, chat: Chat, part: Pick<PromptPart, "text" | "shared">, history: Message[], modelId: string): Planned =>
@@ -98,12 +98,21 @@ export const planPart = (state: State, chat: Chat, part: Pick<PromptPart, "text"
 export function planSplit(state: State, chat: Chat, text: string, history: Message[], picks: Record<number, string> = {}): SplitPlan | null {
   const cut = splitPrompt(text);
   if (!cut || !state.models?.length) return null;
+  // The task with the clearest best model chooses first, so math goes to the math model before the rest are spread out.
   const used = new Set<string>();
+  const chosen = new Map<number, string>();
+  const ranked = cut.map((part, i) => ({ i, list: rankFor(state, chat, part.text, history) }));
+  const lead = ({ list }: (typeof ranked)[number]) => (list[0]?.score ?? 0) - (list[1]?.score ?? 0);
+  for (const { i, list } of ranked.sort((a, b) => lead(b) - lead(a) || a.i - b.i)) {
+    const model = state.models.find((m) => m.id === picks[i]) ?? bestFor(list, used);
+    if (!model) continue;
+    chosen.set(i, model.id);
+    used.add(model.provider);
+  }
   const parts = cut.map((part, i) => {
-    const model = picks[i] ?? bestFor(rankFor(state, chat, part.text, history), used)?.id;
+    const model = picks[i] ?? chosen.get(i);
     const planned: Planned = model ? planPart(state, chat, part, history, model)
       : { ok: false, problem: "Auto has no model to choose for one of the parts. Pick one, or send the prompt whole." };
-    if (planned.model) used.add(planned.model.provider);
     return { ...part, planned };
   });
   const models = new Set(parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : [])));
