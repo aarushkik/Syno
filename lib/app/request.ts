@@ -1,7 +1,7 @@
 import type { ModelInfo } from "@/lib/contract";
 import { pack } from "@/lib/packer";
 import { estimateTokens } from "@/lib/packer/tokens";
-import type { PackFile, PackMessage, PackResult } from "@/lib/packer/types";
+import type { PackExtra, PackFile, PackMessage, PackResult } from "@/lib/packer/types";
 import { detailsOf } from "@/lib/models/details";
 import { AUTO, rankModels } from "@/lib/router";
 import { pickSkill } from "@/lib/skills";
@@ -32,10 +32,21 @@ export const sendable = (messages: Message[]): PackMessage[] =>
 const packFiles = (files: StoredFile[], modelId: string): PackFile[] =>
   files.map((f) => ({ id: f.id, name: f.name, text: f.text, blockedModels: f.private ? [modelId] : f.blockedModels }));
 
-function buildPack(state: State, chat: Chat, model: ModelInfo, text: string, history: Message[]): PackResult {
+/** Short instructions that fit this one message. */
+function extrasFor(chat: Chat, topic: string, rule?: string): PackExtra[] {
+  const skill = pickSkill(topic, chat.skill);
+  return [
+    ...(skill ? [{ id: "skill", label: `Skill: ${skill.name}`, text: `Skill for this message (${skill.name}): ${skill.instructions}`, reason: "Fits this message. Change it next to the model name." }] : []),
+    ...(rule ? [{ id: "part", label: "Part of a split prompt", text: rule, reason: "Tells the model to answer only its own part." }] : []),
+  ];
+}
+
+/** For one part of a split prompt: its extra rule, and its own words for choosing a skill and searching. */
+export type PartOptions = { rule: string; topic: string };
+
+function buildPack(state: State, chat: Chat, model: ModelInfo, text: string, history: Message[], part?: PartOptions): PackResult {
   const scope = scopeOf(chat);
   const files = state.files[scope] ?? [];
-  const skill = pickSkill(text, chat.skill);
   return pack({
     systemInstructions: `${BASIC_INSTRUCTIONS} ${LENGTHS[state.settings.answerLength].rule}`,
     projectInstructions: state.projects.find((p) => p.id === chat.projectId)?.instructions ?? "",
@@ -44,7 +55,7 @@ function buildPack(state: State, chat: Chat, model: ModelInfo, text: string, his
     files: packFiles(files, model.id),
     messages: sendable(history),
     newMessage: text,
-    ...(skill ? { skill } : {}),
+    extras: extrasFor(chat, part?.topic ?? text, part?.rule),
     model,
     maxOutputTokens: answerTokens(model, state.settings.answerLength),
     level: state.settings.level,
@@ -58,34 +69,40 @@ export type Planned =
   | { ok: true; model: ModelInfo; packed: PackResult; autoReason?: string }
   | { ok: false; problem: string; model?: ModelInfo; packed?: PackResult };
 
+/** The models Auto may use for a message, best first. */
+export function rankFor(state: State, chat: Chat, text: string, history: Message[]) {
+  const now = Date.now();
+  const models = state.models ?? [];
+  return rankModels({
+    text, models, detailsOf, preference: state.settings.autoPreference, allowPaid: state.settings.autoPaid,
+    blockedProviders: state.projects.find((p) => p.id === chat.projectId)?.blockedProviders ?? [],
+    // With a spending limit on, a model whose price isn't known can't be used.
+    resting: models.filter((m) => (state.resting[m.id] ?? 0) > now || (state.settings.monthlyLimit !== null && !m.free && !detailsOf(m))).map((m) => m.id),
+    historyTokens: history.reduce((n, m) => n + estimateTokens(m.content), 0),
+    lastModelId: history.findLast((m) => m.modelId)?.modelId ?? null,
+  });
+}
+
 /**
  * Chooses the model and works out exactly what would be sent. The "What gets sent" panel and the
  * send button both use this, so the panel always matches the real request.
  */
-export function planRequest(state: State, chat: Chat, text: string, history: Message[], modelId = chat.modelId): Planned {
+export function planRequest(state: State, chat: Chat, text: string, history: Message[], modelId = chat.modelId, part?: PartOptions): Planned {
   const blockedProviders = state.projects.find((p) => p.id === chat.projectId)?.blockedProviders ?? [];
   const models = state.models ?? [];
   if (modelId !== AUTO) {
     const model = models.find((m) => m.id === modelId);
     if (!model) return { ok: false, problem: "This model isn't available. Pick another model." };
     if (blockedProviders.includes(model.provider)) return { ok: false, problem: `This project blocked ${model.provider}. Pick another model, or change it on the project page.` };
-    const packed = buildPack(state, chat, model, text, history);
+    const packed = buildPack(state, chat, model, text, history, part);
     return packed.ok ? { ok: true, model, packed } : { ok: false, problem: packed.problem ?? "", model, packed };
   }
-  const now = Date.now();
-  const allowPaid = state.settings.autoPaid;
-  const ranked = rankModels({
-    text, models, detailsOf, preference: state.settings.autoPreference, allowPaid, blockedProviders,
-    // With a spending limit on, a model whose price isn't known can't be used.
-    resting: models.filter((m) => (state.resting[m.id] ?? 0) > now || (state.settings.monthlyLimit !== null && !m.free && !detailsOf(m))).map((m) => m.id),
-    historyTokens: history.reduce((n, m) => n + estimateTokens(m.content), 0),
-    lastModelId: history.findLast((m) => m.modelId)?.modelId ?? null,
-  });
+  const ranked = rankFor(state, chat, text, history);
   let failed: Planned | null = null;
   for (const { model, reason } of ranked) {
     const packed = buildPack(state, chat, model, text, history);
     if (packed.ok) return { ok: true, model, packed, autoReason: reason };
     failed ??= { ok: false, problem: packed.problem ?? "", model, packed };
   }
-  return failed ?? { ok: false, problem: `Auto has no model to choose right now. ${allowPaid ? "Pick a model yourself, or try again in a few minutes." : "Pick a model yourself, or let Auto use paid models in Settings."}` };
+  return failed ?? { ok: false, problem: `Auto has no model to choose right now. ${state.settings.autoPaid ? "Pick a model yourself, or try again in a few minutes." : "Pick a model yourself, or let Auto use paid models in Settings."}` };
 }

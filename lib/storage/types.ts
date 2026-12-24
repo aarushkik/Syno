@@ -28,6 +28,20 @@ export type Chat = {
   packState: PackState | null;
 };
 
+/** One part of a split prompt, answered by its own model. */
+export type AnswerPart = {
+  title: string;
+  /** What this part asked for, and the background it shared with the others. */
+  text: string;
+  shared: string;
+  modelId: string;
+  modelName: string;
+  content: string;
+  status: Message["status"];
+  error?: Message["error"];
+  usage?: Message["usage"];
+};
+
 export type Message = {
   id: string;
   chatId: string;
@@ -43,6 +57,10 @@ export type Message = {
   superseded?: boolean;
   /** The message before this one. Null for the first. Missing in chats from before versions existed. */
   parentId?: string | null;
+  /** Set when the prompt was split. `content` is then the parts joined together. */
+  parts?: AnswerPart[];
+  /** Estimates for a split prompt, next to sending the whole prompt to one model, or to every model used. */
+  split?: { sentTokens: number; oneModelTokens: number; everyModelTokens: number; models: number };
   /** The skill used for this answer. */
   skill?: string;
   /** Why Auto mode picked this model. */
@@ -109,6 +127,8 @@ export type Settings = {
   panelOpen: boolean;
   /** The holiday look, in season. */
   festive: boolean;
+  /** Whether prompts with several tasks are split across models. */
+  split: boolean;
 };
 
 export type Changes = Partial<{

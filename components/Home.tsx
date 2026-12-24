@@ -1,13 +1,19 @@
 "use client";
 import { ArrowRightLeft, FlaskConical, FolderPlus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { Note } from "@/lib/storage/types";
 import { createSampleProject } from "@/lib/app/sample";
 import { AUTO } from "@/lib/router";
+import { planSplit } from "@/lib/split";
+import type { Chat } from "@/lib/storage/types";
+import { SplitBar } from "./SplitBar";
 import { Composer, DemoNote } from "./Composer";
 import { go, run, useWs, ws } from "./hooks";
 import { AskName } from "./Modal";
 import { Header, MessagesLeft } from "./Shell";
+
+/** Stands in for the chat that is made when you send, to preview a split. */
+const BLANK: Chat = { id: "new", projectId: null, title: "", modelId: AUTO, createdAt: 0, updatedAt: 0, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto" };
 
 export function Home() {
   const models = useWs((s) => s.models);
@@ -25,13 +31,19 @@ export function Home() {
   const projectName = (id: string | null) => projects.find((p) => p.id === id)?.name;
   const hour = new Date().getHours();
   const greeting = hour < 5 ? "Up late?" : hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening.";
+  const [picks, setPicks] = useState<Record<number, string>>({});
+  const splitOn = useWs((s) => s.settings.split);
+  const later = useDeferredValue(text);
+  const plan = useMemo(() => planSplit(ws.get(), BLANK, later, [], picks), [later, picks]);
+  const parts = plan?.parts.length ?? 0;
+  useEffect(() => setPicks({}), [parts]);
   /** Makes the chat first, so the text is saved even if sending fails. */
   const start = async (send: boolean) => {
     const chat = await ws.createChat(null);
     await ws.setModel(chat.id, modelId);
     await ws.setDraft(chat.id, text);
     go(`/chat/${chat.id}`);
-    if (send) await ws.send(chat.id, text);
+    if (send) await (splitOn && plan ? ws.sendSplit(chat.id, text, picks) : ws.send(chat.id, text));
   };
   return (
     <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
@@ -40,7 +52,8 @@ export function Home() {
         <div className="arrive m-auto w-full max-w-3xl py-8">
           <p className="text-lg text-soft">{greeting}</p>
           <h1 className="mb-5 text-2xl font-bold">What are you working on?</h1>
-          <Composer value={text} onChange={setText} modelId={modelId} onModel={setPicked} onSend={() => run(start(true))} note={<DemoNote />} />
+          <Composer value={text} onChange={setText} modelId={modelId} onModel={setPicked} onSend={() => run(start(true))} note={<DemoNote />} uses={splitOn && parts ? parts : 1}
+            above={plan && <SplitBar plan={plan} on={splitOn} picks={picks} onPick={(part, id) => setPicks((now) => { const { [part]: _, ...rest } = now; return id ? { ...rest, [part]: id } : rest; })} />} />
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {noAi && <button className="btn" disabled={!text.trim()} onClick={() => run(start(false))}><ArrowRightLeft size={16} aria-hidden />Start a chat to hand off</button>}
             <button className="btn" onClick={() => setNaming(true)}><FolderPlus size={16} aria-hidden />Start a project</button>

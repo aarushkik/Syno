@@ -22,7 +22,11 @@ const fileSchema = z.object({
     id, chatId: id, order: z.number(), role: z.enum(["user", "assistant"]), content: z.string(), createdAt: time,
     status: z.enum(["complete", "streaming", "incomplete"]), modelId: z.string().optional(), modelName: z.string().optional(),
     error: z.object({ code: z.enum(ERROR_CODES), message: z.string(), retryAfterSeconds: z.number().optional() }).optional(),
-    superseded: z.boolean().optional(), parentId: id.nullable().optional(), autoReason: z.string().optional(), skill: z.string().optional(),
+    superseded: z.boolean().optional(), parentId: id.nullable().optional(), parts: z.array(z.object({
+      title: z.string(), text: z.string(), shared: z.string(), modelId: z.string(), modelName: z.string(), content: z.string(), status: z.enum(["complete", "streaming", "incomplete"]),
+    })).optional(),
+    split: z.object({ sentTokens: z.number(), oneModelTokens: z.number(), everyModelTokens: z.number(), models: z.number() }).optional(),
+    autoReason: z.string().optional(), skill: z.string().optional(),
     sources: z.array(z.object({ fileId: z.string(), name: z.string(), version: z.number(), lines: z.string() })).optional(),
     usage: z.object({
       sentTokens: z.number(), fullTokens: z.number(), repeatedTokens: z.number(), cost: z.number().nullable(),

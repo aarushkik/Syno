@@ -94,7 +94,7 @@ export function pack(input: PackInput): PackResult {
   const reasons = new Map<string, string>();
   const system = systemText(input);
 
-  const skill = input.skill ? `Skill for this message (${input.skill.name}): ${input.skill.instructions}` : "";
+  const extras = input.extras ?? [];
   let summary = "";
   const build = (kept: Set<string>, recalled: Entry[], chosen: FileSection[]): Out => {
     const out: Out = system ? [{ role: "system", content: system, origin: "system" }] : [];
@@ -114,7 +114,7 @@ export function pack(input: PackInput): PackResult {
     }
     closeGap();
     if (recalled.length || chosen.length) out.push({ role: "user", content: background(recalled, chosen), origin: "background" });
-    if (skill) out.push({ role: "system", content: skill, origin: "skill" });
+    for (const extra of extras) out.push({ role: "system", content: extra.text, origin: extra.id });
     if (newMessage) out.push({ role: "user", content: newMessage, origin: "new" });
     return out;
   };
@@ -171,13 +171,13 @@ export function pack(input: PackInput): PackResult {
           : reasons.get(s.id) ?? (sent ? "Everything fits, so nothing is left out." : "Doesn't match your message."),
       });
     }
-    if (input.skill) report.push(fixed("skill", "skill", `Skill: ${input.skill.name}`, input.skill.instructions, "Fits this message. Change it next to the model name."));
+    for (const extra of extras) report.push(fixed(extra.id, "skill", extra.label, extra.text, extra.reason));
     if (newMessage) report.push(fixed("new", "new", "Your new message", newMessage, "Always sent, word for word."));
     const sentTokens = size(out);
     return { ...rest, messages: out.map(({ role, content }) => ({ role, content })), origins: out.map((m) => m.origin), report, sentTokens, fullTokens: sentTokens + hidden, limit };
   };
 
-  const must = (system ? estimateTokens(system) : 0) + estimateTokens(newMessage) + estimateTokens(skill) + (entries.length ? NOTE_COST : 0);
+  const must = (system ? estimateTokens(system) : 0) + estimateTokens(newMessage) + extras.reduce((n, x) => n + estimateTokens(x.text), 0) + (entries.length ? NOTE_COST : 0);
   if (must > limit) return finish(new Set(), [], [], { ok: false, problem: explainProblem(input, limit), trimmed: true, state: previous });
 
   // Short chats: send it all.

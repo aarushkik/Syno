@@ -23,6 +23,8 @@ export type PackState = {
   summary?: SummaryLine[];
 };
 
+export type PackExtra = { id: string; label: string; text: string; reason: string };
+
 export type PackInput = {
   systemInstructions: string;
   projectInstructions: string;
@@ -32,8 +34,8 @@ export type PackInput = {
   messages: PackMessage[];
   files: PackFile[];
   newMessage: string;
-  /** Extra instructions for this one message. Sent near the end, so the start stays the same. */
-  skill?: { name: string; instructions: string };
+  /** Extra instructions for this one message, like a skill. Sent near the end, so the start stays the same. */
+  extras?: PackExtra[];
   /** What to search old messages and files for. Normally the new message. */
   query?: string;
   /** Replaces the limit from the saving level and model. Used for handoffs. */

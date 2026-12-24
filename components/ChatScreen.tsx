@@ -10,6 +10,8 @@ import { AUTO } from "@/lib/router";
 import type { Message, Pin } from "@/lib/storage/types";
 import { addFiles, Composer, DemoNote } from "./Composer";
 import { followUps } from "@/lib/app/follow-ups";
+import { planSplit } from "@/lib/split";
+import { SplitBar } from "./SplitBar";
 import { SkillPicker } from "./SkillPicker";
 import { HandoffDialog, PasteDialog } from "./Handoff";
 import { about, go, run, useWs, ws } from "./hooks";
@@ -55,6 +57,22 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only the parts of state that matter
   }, inputs);
 
+  const [picks, setPicks] = useState<Record<number, string>>({});
+  const [shownPart, setShownPart] = useState(0);
+  const splitOn = useWs((s) => s.settings.split);
+  const plan = useMemo(() => {
+    const messages = state.messages[id];
+    if (!later || !messages || !state.pins[scope]) return null;
+    return planSplit(state, later, state.drafts[id] ?? "", activePath(messages, later.choices), picks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only the parts of state that matter
+  }, [...inputs, picks]);
+  const splitting = splitOn && plan ? plan : null;
+  // Choices for parts belong to one prompt.
+  const parts = plan?.parts.length ?? 0;
+  useEffect(() => { setPicks({}); setShownPart(0); }, [parts]);
+  const shown = splitting?.parts[shownPart]?.planned ?? planned;
+  const stuck = splitting ? splitting.problem : planned && !planned.ok ? planned.problem : null;
+
   const act = useCallback(async (action: Promise<string | null>) => {
     setProblem(null);
     setProblem(await action);
@@ -65,6 +83,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const onEdit = useCallback((messageId: string, text: string) => { follow.current = true; void act(ws.edit(id, messageId, text)); }, [act, id]);
   const onPin = useCallback((text: string, messageId: string) => run(ws.addPin(id, text, messageId)), [id]);
   const onBranch = useCallback((messageId: string) => run(ws.branch(id, messageId).then((b) => go(`/chat/${b.id}`))), [id]);
+  const onRetryPart = useCallback((messageId: string, part: number, modelId?: string) => void act(ws.retryPart(id, messageId, part, modelId)), [act, id]);
   const onVersion = useCallback((messageId: string) => run(ws.showVersion(id, messageId)), [id]);
 
   const latest = path.at(-1);
@@ -81,10 +100,10 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const tokens = useMemo(() => path.reduce((n, m) => n + estimateTokens(m.content), 0), [path]);
   const costs = all.flatMap((m) => (m.usage ? [m.usage.cost] : []));
   const cost = costs.some((c) => c === null) ? null : costs.reduce<number>((n, c) => n + (c ?? 0), 0);
-  const packed = planned?.packed;
+  const packed = shown?.packed;
   const share = packed?.limit ? Math.min(100, (packed.sentTokens / packed.limit) * 100) : 0;
   let modelBefore: string | undefined;
-  const warning = problem || (planned && !planned.ok ? planned.problem : null) || (modelsFailed && (
+  const warning = problem || stuck || (modelsFailed && (
     <>The list of models couldn&apos;t be loaded. <button type="button" className="link" onClick={() => void ws.loadModels()}>Load again</button></>
   ));
 
@@ -124,7 +143,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
               const switched = m.role === "assistant" && !!modelBefore && modelBefore !== m.modelName;
               if (m.role === "assistant") modelBefore = m.modelName;
               return <MessageItem key={m.id} message={m} versions={versions.get(parentKey(m))} switched={switched} pins={pins} models={models} busy={running}
-                last={i === path.length - 1 && i > lastAsk} onRetry={onRetry} onRegenerate={onRegenerate} onEdit={onEdit} onPin={onPin} onBranch={onBranch} onVersion={onVersion} />;
+                last={i === path.length - 1 && i > lastAsk} onRetry={onRetry} onRegenerate={onRegenerate} onEdit={onEdit} onPin={onPin} onBranch={onBranch} onVersion={onVersion} onRetryPart={onRetryPart} />;
             })}
             {ideas.length > 0 && (
               <div className="arrive flex flex-wrap gap-2 pb-2" role="group" aria-label="Ideas for your next message">
@@ -135,16 +154,17 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
         </div>
         <p role="status" className="sr-only">{running ? "The AI is answering." : path.at(-1)?.role === "assistant" ? "The answer has ended." : ""}</p>
         <div className="px-3 sm:px-4">
-          <Composer value={draft} onChange={(text) => run(ws.setDraft(id, text))} onSend={() => { follow.current = true; void act(ws.send(id, draft)); }}
+          <Composer value={draft} onChange={(text) => run(ws.setDraft(id, text))} onSend={() => { follow.current = true; void act(splitting ? ws.sendSplit(id, draft, picks) : ws.send(id, draft)); }}
             modelId={chat.modelId} onModel={(modelId) => { setProblem(null); run(ws.setModel(id, modelId)); }} blockedProviders={project?.blockedProviders}
             running={running} onStop={() => ws.stop(id)} onFiles={(files) => void act(addFiles(scope, files).then((p) => p || null))}
             tools={<SkillPicker text={draft} value={chat.skill} onPick={(skill) => run(ws.setSkill(id, skill))} />}
-            warning={warning} blocked={planned?.ok === false}
-            note={chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Auto will use {planned.model.name}. {planned.autoReason}</> : <DemoNote />} />
+            warning={warning} blocked={!!stuck} uses={parts && splitting ? parts : 1}
+            above={plan && !running ? <SplitBar plan={plan} on={splitOn} picks={picks} blockedProviders={project?.blockedProviders} onPick={(part, modelId) => setPicks((now) => { const { [part]: _, ...rest } = now; return modelId ? { ...rest, [part]: modelId } : rest; })} /> : null}
+            note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Auto will use {planned.model.name}. {planned.autoReason}</> : <DemoNote />} />
         </div>
       </main>
       <SidePanel side="right" label="What gets sent" open={panelOpen} onClose={closePanel}>
-        <SendPanel chat={chat} scope={scope} planned={planned} soFar={path.length ? `This chat so far: ${about(tokens)} tokens, ${cost === null ? "cost unknown" : formatCost(cost)}` : null} noAi={models?.length === 0} onClose={togglePanel} />
+        <SendPanel chat={chat} scope={scope} planned={shown} parts={splitting?.parts.map((p) => p.title) ?? []} part={shownPart} onPart={setShownPart} soFar={path.length ? `This chat so far: ${about(tokens)} tokens, ${cost === null ? "cost unknown" : formatCost(cost)}` : null} noAi={models?.length === 0} onClose={togglePanel} />
       </SidePanel>
       {asking === "handoff" && <HandoffDialog chat={chat} onClose={() => setAsking(null)} />}
       {asking === "paste" && <PasteDialog chatId={id} onClose={() => setAsking(null)} />}

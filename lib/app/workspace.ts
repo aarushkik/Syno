@@ -1,12 +1,13 @@
 import type { ChatRequest, ModelInfo, Status } from "@/lib/contract";
 import type { NoteKind } from "@/lib/packer/types";
 import type { Api } from "@/lib/client/api";
-import type { Chat, Message, Note, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "@/lib/storage/types";
+import type { AnswerPart, Chat, Message, Note, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "@/lib/storage/types";
 import type { Locks } from "./locks";
 import { projectExport, readImport } from "./transfer";
 import { AUTO } from "@/lib/router";
 import { fileProblem } from "./file-rules";
-import { answerTokens, planRequest, scopeOf } from "./request";
+import { mergeParts, planPart, planSplit } from "@/lib/split";
+import { answerTokens, planRequest, scopeOf, type Planned } from "./request";
 import { activePath, parentKey } from "./tree";
 import { pickSkill } from "@/lib/skills";
 import { costOf, monthStart, repeatedStart } from "@/lib/models/cost";
@@ -38,7 +39,7 @@ export type State = {
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultModelId: null, level: "balanced", answerLength: "normal", theme: "system", welcomed: false,
-  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true,
+  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true, split: true,
 };
 export const NEW_CHAT_TITLE = "New chat";
 
@@ -51,6 +52,12 @@ const newId = () => crypto.randomUUID();
 const titleFrom = (text: string) => text.trim().split("\n")[0]!.slice(0, 60);
 const DELETED = "This chat was deleted in another tab.";
 const without = <T>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
+
+/** Marks an answer that nobody is working on any more as cut off, including each unfinished part. */
+const settle = (m: Message): Message => m.status !== "streaming" ? m
+  : { ...m, status: "incomplete", ...(m.parts ? { parts: m.parts.map((p) => (p.status === "streaming" ? { ...p, status: "incomplete" as const } : p)) } : {}) };
+/** The whole message, made from its parts. */
+const joined = (parts: AnswerPart[]): Partial<Message> => ({ parts, content: mergeParts(parts), status: parts.every((p) => p.status === "complete") ? "complete" : "incomplete" });
 
 const KEEP_VERSIONS = 10;
 const REST_MS = 5 * 60_000;
@@ -169,7 +176,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       return { messages, draft };
     }
     // Nobody is working on it, so a refresh or a closed tab cut it off.
-    return { messages: messages.map((m) => (m.status === "streaming" ? { ...m, status: "incomplete" as const } : m)), draft };
+    return { messages: messages.map(settle), draft };
   };
 
   /** Brings in what another tab saved. Never touches drafts or an answer arriving in this tab. */
@@ -202,13 +209,13 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     const { pins, files, notes } = await storage.loadScope(scope);
     set({
       projects: projects.sort((a, b) => a.createdAt - b.createdAt), chats, settings: { ...DEFAULT_SETTINGS, ...settings },
-      messages: { ...state.messages, [chatId]: messages.map((m) => (m.status === "streaming" ? { ...m, status: "incomplete" as const } : m)) },
+      messages: { ...state.messages, [chatId]: messages.map(settle) },
       pins: { ...state.pins, [scope]: pins }, files: { ...state.files, [scope]: files }, notes: { ...state.notes, [scope]: notes },
     });
   };
 
   /** Makes one AI request and saves the answer as it arrives. Returns a problem to show, or null. */
-  const ask = async (chatId: string, ...rest: [text: string, plan: Plan, modelId?: string]): Promise<string | null> => {
+  const ask = async (chatId: string, ...rest: [text: string, plan: Plan, modelId?: string, picks?: Record<number, string>]): Promise<string | null> => {
     if (state.running[chatId]) return null;
     // Locked before anything slow, so a double click can't send twice.
     set({ running: { ...state.running, [chatId]: true } });
@@ -223,8 +230,94 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     }
   };
 
+  type Ready = Extract<Planned, { ok: true }>;
+  type Ending = Pick<Message, "status" | "error" | "usage">;
+  /** One AI request that has its money set aside and is ready to go. */
+  type Job = { cancel: () => Promise<void>; run: (signal: AbortSignal, onText: (content: string) => void) => Promise<{ content: string; ending: Ending }> };
+
+  /** Sets aside the most a request could cost. Returns a problem to show if it can't be sent. */
+  const prepare = async (chat: Chat, { model, packed }: Ready, repeatedTokens: number): Promise<Job | string> => {
+    const now = Date.now();
+    const requestId = newId();
+    const maxOutputTokens = answerTokens(model, state.settings.answerLength);
+    const details = detailsOf(model);
+    const most = costOf(model, details, packed.sentTokens, maxOutputTokens);
+    const limit = state.settings.monthlyLimit;
+    if (limit !== null && most === null) return `The price of ${model.name} isn't known, so your spending limit can't cover it. Pick another model, or turn the limit off in Settings.`;
+    let usage: UsageRecord = {
+      id: requestId, at: now, chatId: chat.id, projectId: chat.projectId, modelId: model.id, modelName: model.name, provider: model.provider,
+      sentTokens: packed.sentTokens, fullTokens: packed.fullTokens, repeatedTokens, outputTokens: null,
+      cost: most, ...(most !== null ? { reserved: most } : {}), outcome: "running",
+    };
+    // Free models never touch the limit, so they keep working when it is used up.
+    if (!(await reserve(usage, model.free ? null : limit)))
+      return "This message could go over your monthly spending limit. Pick a free model, or raise the limit in Settings.";
+    const finishUsage = async (change: Partial<UsageRecord>) => {
+      const { reserved: _, ...rest } = usage;
+      usage = { ...rest, ...change };
+      await save({ usage: [usage] });
+    };
+    return {
+      cancel: () => finishUsage({ cost: 0, outcome: "failed" }).catch(() => {}),
+      async run(signal, onText) {
+        let content = "";
+        let ending: Ending = { status: "incomplete" };
+        let reported: Pick<UsageRecord, "reportedInput" | "reportedOutput"> = {};
+        if (!signal.aborted) {
+          for await (const event of api.chat({ chatId: chat.id, requestId, modelId: model.id, messages: packed.messages, maxOutputTokens }, signal)) {
+            if (signal.aborted) break;
+            if (event.type === "text") {
+              content += event.text;
+              onText(content);
+            } else if (event.type === "error") {
+              const { type: _, ...error } = event;
+              ending = { status: "incomplete", error };
+              if (error.code === "model_down" || error.code === "rate_limit")
+                set({ resting: { ...state.resting, [model.id]: Date.now() + Math.max(REST_MS, (error.retryAfterSeconds ?? 0) * 1000) } });
+            } else {
+              ending = { status: "complete" };
+              // Missing numbers stay missing. They are never shown as zero.
+              if (event.inputTokens !== undefined) reported = { reportedInput: event.inputTokens, ...(event.outputTokens !== undefined ? { reportedOutput: event.outputTokens } : {}) };
+            }
+          }
+        }
+        const outputTokens = estimateTokens(content);
+        // An error before any text is counted as free here. The company may still see it differently.
+        const cost = ending.error && !content ? (most === null ? null : 0) : costOf(model, details, reported.reportedInput ?? packed.sentTokens, reported.reportedOutput ?? outputTokens);
+        ending.usage = { sentTokens: packed.sentTokens, fullTokens: packed.fullTokens, repeatedTokens, cost, ...reported, seconds: (Date.now() - now) / 1000 };
+        await finishUsage({ cost, outputTokens, ...reported, outcome: ending.error ? "failed" : ending.status === "complete" ? "complete" : "stopped" }).catch(() => {});
+        return { content, ending };
+      },
+    };
+  };
+
+  /** Shows an answer as it grows and saves it now and then, starting with the first words. */
+  const liveReply = (chatId: string, id: string) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let started = false;
+    const saveNow = async (ending: Partial<Message> = {}) => {
+      const current = state.messages[chatId]?.find((m) => m.id === id);
+      if (current && findChat(chatId)) await save({ messages: [{ ...current, ...ending }] });
+    };
+    return {
+      update(change: Partial<Message>) {
+        patchMessage(chatId, id, change);
+        timer ??= setTimeout(() => {
+          timer = undefined;
+          saveNow().catch(() => {}); // already shown as a storage problem
+        }, started ? SAVE_EVERY_MS : 0);
+        started = true;
+      },
+      /** Saved before it is shown as finished, so a quick refresh can't lose it. */
+      async finish(ending: Partial<Message>) {
+        clearTimeout(timer);
+        await saveNow(ending).finally(() => patchMessage(chatId, id, ending));
+      },
+    };
+  };
+
   const answerInto = async (
-    controller: AbortController, chatId: string, text: string, plan: Plan, modelId?: string,
+    controller: AbortController, chatId: string, text: string, plan: Plan, modelId?: string, picks?: Record<number, string>,
   ): Promise<string | null> => {
     try {
       await openChat(chatId);
@@ -233,32 +326,25 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const chat = mustFindChat(chatId);
       const before = state.messages[chatId] ?? [];
       const { history, question, drop = [] } = plan(pathOf(chatId), before);
-      const planned = planRequest(state, chat, text, history, modelId);
-      if (!planned.ok) return planned.problem;
-      const { model, packed, autoReason } = planned;
-
-      const now = Date.now();
-      const requestId = newId();
-      const maxOutputTokens = answerTokens(model, state.settings.answerLength);
-      const details = detailsOf(model);
-      const most = costOf(model, details, packed.sentTokens, maxOutputTokens);
-      const limit = state.settings.monthlyLimit;
-      if (limit !== null && most === null) return `The price of ${model.name} isn't known, so your spending limit can't cover it. Pick another model, or turn the limit off in Settings.`;
+      const split = picks ? planSplit(state, chat, text, history, picks) : null;
+      if (split?.problem) return split.problem;
+      const plans = split ? split.parts.map((p) => p.planned) : [planRequest(state, chat, text, history, modelId)];
+      const jobs: Job[] = [];
+      const giveUp = () => Promise.all(jobs.map((job) => job.cancel()));
       const last = lastSent.get(chatId);
-      const repeatedTokens = repeatedStart(last?.modelId === model.id ? last.messages : null, packed.messages);
-      let usage: UsageRecord = {
-        id: requestId, at: now, chatId, projectId: chat.projectId, modelId: model.id, modelName: model.name, provider: model.provider,
-        sentTokens: packed.sentTokens, fullTokens: packed.fullTokens, repeatedTokens, outputTokens: null,
-        cost: most, ...(most !== null ? { reserved: most } : {}), outcome: "running",
-      };
-      // Free models never touch the limit, so they keep working when it is used up.
-      if (!(await reserve(usage, model.free ? null : limit)))
-        return "This message could go over your monthly spending limit. Pick a free model, or raise the limit in Settings.";
-      const finishUsage = async (change: Partial<UsageRecord>) => {
-        const { reserved: _, ...rest } = usage;
-        usage = { ...rest, ...change };
-        await save({ usage: [usage] });
-      };
+      for (const planned of plans) {
+        if (!planned.ok) return planned.problem;
+        const job = await prepare(chat, planned, repeatedStart(!split && last?.modelId === planned.model.id ? last.messages : null, planned.packed.messages));
+        // Every part has to fit before any of them is sent.
+        if (typeof job === "string") {
+          await giveUp();
+          return job;
+        }
+        jobs.push(job);
+      }
+      const [first] = plans as Ready[];
+      const { model, packed, autoReason } = first!;
+      const now = Date.now();
 
       const order = (before.at(-1)?.order ?? 0) + 1;
       const userMessage: Message | null = typeof question === "string" ? null : { ...question, chatId, order, role: "user", createdAt: now, status: "complete" };
@@ -267,7 +353,13 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const sources = sourcesOf(packed.report, state.files[scopeOf(chat)] ?? []);
       const reply: Message = {
         id: newId(), chatId, order: order + 1, role: "assistant", content: "", createdAt: now, status: "streaming", modelId: model.id, modelName: model.name, parentId: questionId,
-        ...(autoReason ? { autoReason } : {}), ...(skill ? { skill: skill.name } : {}), ...(sources.length ? { sources } : {}),
+        ...(split
+          ? {
+              modelName: "Several models",
+              parts: split.parts.map(({ title, text, shared, planned }) => ({ title, text, shared, modelId: planned.model!.id, modelName: planned.model!.name, content: "", status: "streaming" as const })),
+              split: { sentTokens: split.sentTokens, oneModelTokens: split.oneModelTokens, everyModelTokens: split.everyModelTokens, models: split.models },
+            }
+          : { ...(autoReason ? { autoReason } : {}), ...(skill ? { skill: skill.name } : {}), ...(sources.length ? { sources } : {}) }),
       };
       const added = [...(userMessage ? [userMessage] : []), reply];
       const after = [...before.filter((m) => !drop.includes(m.id)), ...added];
@@ -275,7 +367,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const choices = { ...chat.choices };
       for (const m of added) delete choices[parentKey(m)];
       const change: Partial<Chat> = {
-        updatedAt: now, packState: packed.state, choices,
+        updatedAt: now, choices, ...(split ? {} : { packState: packed.state }),
         ...(chat.title === NEW_CHAT_TITLE && userMessage ? { title: titleFrom(text) } : {}),
       };
       const isDraft = userMessage && state.drafts[chatId] === text;
@@ -285,10 +377,10 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
           ...(isDraft ? { drafts: [{ chatId, text: "" }] } : {}),
         });
       } catch (error) {
-        await finishUsage({ cost: 0, outcome: "failed" }).catch(() => {});
+        await giveUp();
         throw error;
       }
-      lastSent.set(chatId, { modelId: model.id, messages: packed.messages });
+      if (!split) lastSent.set(chatId, { modelId: model.id, messages: packed.messages });
       if (!findChat(chatId)) return null;
       set({
         chats: state.chats.map((c) => (c.id === chatId ? { ...c, ...change } : c)),
@@ -296,51 +388,28 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
         ...(isDraft ? { drafts: { ...state.drafts, [chatId]: "" } } : {}),
       });
 
-      const saveReply = async (ending: Partial<Message> = {}) => {
-        const current = state.messages[chatId]?.find((m) => m.id === reply.id);
-        if (current && findChat(chatId)) await save({ messages: [{ ...current, ...ending }] });
-      };
-      let content = "";
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let ending: Partial<Message> = { status: "incomplete" };
-      let reported: Pick<UsageRecord, "reportedInput" | "reportedOutput"> = {};
-      if (!controller.signal.aborted) {
-        const events = api.chat({ chatId, requestId, modelId: model.id, messages: packed.messages, maxOutputTokens }, controller.signal);
-        for await (const event of events) {
-          if (controller.signal.aborted) break;
-          if (event.type === "text") {
-            content += event.text;
-            patchMessage(chatId, reply.id, { content });
-            timer ??= setTimeout(() => {
-              timer = undefined;
-              saveReply().catch(() => {}); // already shown as a storage problem
-            }, content === event.text ? 0 : SAVE_EVERY_MS); // the first words are saved right away
-          } else if (event.type === "error") {
-            const { type: _, ...error } = event;
-            ending = { status: "incomplete", error };
-            if (error.code === "model_down" || error.code === "rate_limit")
-              set({ resting: { ...state.resting, [model.id]: Date.now() + Math.max(REST_MS, (error.retryAfterSeconds ?? 0) * 1000) } });
-          } else {
-            ending = { status: "complete" };
-            // Missing numbers stay missing. They are never shown as zero.
-            if (event.inputTokens !== undefined) reported = { reportedInput: event.inputTokens, reportedOutput: event.outputTokens };
-            if (reported.reportedOutput === undefined) delete reported.reportedOutput;
-          }
-        }
+      const live = liveReply(chatId, reply.id);
+      if (!split) {
+        const { content, ending } = await jobs[0]!.run(controller.signal, (text) => live.update({ content: text }));
+        await live.finish({ content, ...ending });
+        return null;
       }
-      clearTimeout(timer);
-      const outputTokens = estimateTokens(content);
-      // An error before any text is counted as free here. The company may still see it differently.
-      const cost = ending.error && !content ? (most === null ? null : 0) : costOf(model, details, reported.reportedInput ?? packed.sentTokens, reported.reportedOutput ?? outputTokens);
-      ending.usage = { sentTokens: packed.sentTokens, fullTokens: packed.fullTokens, repeatedTokens, cost, ...reported, seconds: (Date.now() - now) / 1000 };
-      await finishUsage({ cost, outputTokens, ...reported, outcome: ending.error ? "failed" : ending.status === "complete" ? "complete" : "stopped" }).catch(() => {});
-      // Saved before it is shown as finished, so a quick refresh can't lose it.
-      await saveReply(ending).finally(() => patchMessage(chatId, reply.id, ending));
+      let parts = reply.parts!;
+      const patchPart = (at: number, change: Partial<AnswerPart>) => { parts = parts.map((p, i) => (i === at ? { ...p, ...change } : p)); };
+      await Promise.all(jobs.map(async (job, i) => {
+        const { content, ending } = await job.run(controller.signal, (text) => {
+          patchPart(i, { content: text });
+          live.update({ parts, content: mergeParts(parts) });
+        });
+        patchPart(i, { content, ...ending });
+        live.update({ parts, content: mergeParts(parts) });
+      }));
+      await live.finish(joined(parts));
       return null;
     } catch (error) {
       // Only storage problems reach here. The api turns its own failures into events.
       const stuck = state.messages[chatId]?.find((m) => m.status === "streaming");
-      if (stuck) patchMessage(chatId, stuck.id, { status: "incomplete" });
+      if (stuck) patchMessage(chatId, stuck.id, settle(stuck));
       // The storage message is already at the top of the page, so don't repeat it here.
       return state.storageProblem ? null : "Something went wrong. Reload the page and try again.";
     }
@@ -471,6 +540,53 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     async send(chatId: string, text: string) {
       if (!text.trim()) return null;
       return ask(chatId, text, (path) => ({ history: path, question: { id: newId(), content: text, parentId: path.at(-1)?.id ?? null } }));
+    },
+    /** Sends the prompt as separate parts, one AI request each, and joins the answers. Falls back to one message if there is nothing to split. */
+    async sendSplit(chatId: string, text: string, picks: Record<number, string> = {}) {
+      if (!text.trim()) return null;
+      return ask(chatId, text, (path) => ({ history: path, question: { id: newId(), content: text, parentId: path.at(-1)?.id ?? null } }), undefined, picks);
+    },
+    /** Asks for one part of a split answer again. The other parts stay as they are. */
+    async retryPart(chatId: string, messageId: string, at: number, modelId?: string): Promise<string | null> {
+      if (state.running[chatId]) return null;
+      set({ running: { ...state.running, [chatId]: true } });
+      const controller = new AbortController();
+      runs.set(chatId, controller);
+      try {
+        return await withLock(chatId, async () => {
+          await openChat(chatId);
+          await readLatest(chatId);
+          const chat = findChat(chatId);
+          const message = state.messages[chatId]?.find((m) => m.id === messageId);
+          const part = message?.parts?.[at];
+          if (!chat || !message || !part) return DELETED;
+          const path = pathOf(chatId);
+          const question = path.findIndex((m) => m.id === message.parentId);
+          const planned = planPart(state, chat, part, path.slice(0, Math.max(0, question)), modelId ?? part.modelId);
+          if (!planned.ok) return planned.problem;
+          const job = await prepare(chat, planned, 0);
+          if (typeof job === "string") return job;
+          let parts = message.parts!;
+          const patch = (change: Partial<AnswerPart>) => { parts = parts.map((p, i) => (i === at ? { ...p, ...change } : p)); };
+          const { error: _, usage: __, ...clean } = part;
+          parts = parts.map((p, i) => (i === at ? { ...clean, content: "", status: "streaming", modelId: planned.model.id, modelName: planned.model.name } : p));
+          const live = liveReply(chatId, messageId);
+          live.update({ parts, status: "streaming" });
+          const { content, ending } = await job.run(controller.signal, (text) => {
+            patch({ content: text });
+            live.update({ parts, content: mergeParts(parts) });
+          });
+          patch({ content, ...ending });
+          await live.finish(joined(parts));
+          return null;
+        });
+      } catch {
+        return state.storageProblem ? null : "Something went wrong. Reload the page and try again.";
+      } finally {
+        runs.delete(chatId);
+        set({ running: without(state.running, chatId) as State["running"] });
+        void refreshStatus();
+      }
     },
     /** Sends a changed question as a new version. The old one, and what followed it, stays in the chat. */
     async edit(chatId: string, messageId: string, text: string) {

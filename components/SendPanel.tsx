@@ -13,9 +13,9 @@ const COLORS: Record<PackItemKind, string> = {
 };
 const SHOW_AT_ONCE = 40;
 
-type Props = { chat: Chat; scope: Scope; planned: Planned | null; noAi: boolean; soFar: string | null; onClose: () => void };
+type Props = { chat: Chat; scope: Scope; planned: Planned | null; noAi: boolean; soFar: string | null; /** Titles of the parts when the prompt is split. */ parts: string[]; part: number; onPart: (part: number) => void; onClose: () => void };
 
-export function SendPanel({ chat, scope, planned, noAi, soFar, onClose }: Props) {
+export function SendPanel({ chat, scope, planned, noAi, soFar, parts, part, onPart, onClose }: Props) {
   const [active, setActive] = useState<string | null>(null);
   const packed = planned?.packed;
   const model = planned?.model;
@@ -44,6 +44,11 @@ export function SendPanel({ chat, scope, planned, noAi, soFar, onClose }: Props)
       {heading}
       <p className="text-sm text-soft">To {model.name} ({model.provider}) with your next message</p>
       {soFar && <p className="mt-1 text-sm">{soFar}</p>}
+      {parts.length > 0 && (
+        <label className="mt-3 block text-sm font-medium">Your prompt is split. Showing
+          <select className="field mt-1 py-1.5 text-sm" value={part} onChange={(e) => onPart(Number(e.target.value))}>{parts.map((title, i) => <option key={i} value={i}>Part {i + 1}: {title}</option>)}</select>
+        </label>
+      )}
 
       <div className="mt-4 flex h-14 overflow-hidden rounded-md border-2 border-ink bg-page" role="img"
         aria-label={packed.ok ? `The request is ${about(share)}% full.` : "The request doesn't fit."}

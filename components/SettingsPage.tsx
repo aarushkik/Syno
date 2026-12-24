@@ -48,6 +48,7 @@ export function SettingsPage() {
             <div className="mt-1.5"><Segmented label="What Auto aims for" value={settings.autoPreference} onChange={(autoPreference) => change({ autoPreference })} options={[["economy", "Economy"], ["balanced", "Balanced"], ["quality", "Quality"]]} /></div>
             <p className="mt-1.5 text-sm text-soft">{PREFERENCE_HELP[settings.autoPreference]}</p>
             <div className="mt-3"><Toggle label="Let Auto use paid models" help="Off: Auto only picks free models." checked={settings.autoPaid} onChange={(autoPaid) => change({ autoPaid })} /></div>
+            <Toggle label="Split prompts with several tasks" help="Each task goes to the model that suits it, and uses its own message. You see the plan before sending." checked={settings.split} onChange={(split) => change({ split })} />
             <p className="mt-3 font-medium">Connected now</p>
             <ul className="mt-1 text-sm">{providers.map((name) => <li key={name} className="flex justify-between border-b border-line py-2"><span>{name}</span><span className="text-soft">{models.filter((m) => m.provider === name).length} models</span></li>)}</ul>
             <p className="mt-2 text-sm text-soft">{status?.connected === false ? "The AI connection says it isn't ready." : "Paying for an AI app usually doesn't cover using that AI here. Companies charge separately for that."}</p>

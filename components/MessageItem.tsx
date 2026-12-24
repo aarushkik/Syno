@@ -9,6 +9,7 @@ import type { Message, Pin } from "@/lib/storage/types";
 import { about } from "./hooks";
 import { CopyButton, Markdown } from "./Markdown";
 import { CompareDialog } from "./CompareDialog";
+import { PartsView } from "./PartsView";
 import { usePinHighlight } from "./pin-highlight";
 import { IconButton, Menu } from "./ui";
 
@@ -21,6 +22,7 @@ type Props = {
   last: boolean;
   onRetry: (modelId?: string) => void; onRegenerate: (answerId: string, modelId?: string) => void; onEdit: (messageId: string, text: string) => void;
   onPin: (text: string, messageId: string) => void; onBranch: (messageId: string) => void; onVersion: (messageId: string) => void;
+  onRetryPart: (messageId: string, part: number, modelId?: string) => void;
 };
 
 const number = (n: number) => n.toLocaleString("en-US");
@@ -98,7 +100,8 @@ export const MessageItem = memo(function MessageItem(p: Props) {
             {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
           </h2>
         )}
-        {content ? <div ref={body} className={user ? "w-fit whitespace-pre-wrap rounded-lg bg-accent-soft px-4 py-2.5 wrap-anywhere" : "prose wrap-anywhere"}>{user ? content : <Markdown text={shown} />}</div>
+        {message.parts ? <div ref={body} className="wrap-anywhere"><PartsView message={message} models={models} busy={busy} last={last} onRetry={(part, modelId) => p.onRetryPart(message.id, part, modelId)} /></div>
+          : content ? <div ref={body} className={user ? "w-fit whitespace-pre-wrap rounded-lg bg-accent-soft px-4 py-2.5 wrap-anywhere" : "prose wrap-anywhere"}>{user ? content : <Markdown text={shown} />}</div>
           : streaming ? <p className="waiting flex items-center gap-1 py-2 text-soft" aria-label="Waiting for the answer"><span className="size-2 rounded-full bg-accent" /><span className="size-2 rounded-full bg-accent" /><span className="size-2 rounded-full bg-accent" /></p>
           : !error && <p className="text-soft">Stopped before any text arrived.</p>}
 
@@ -124,7 +127,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
             {user && <IconButton label="Edit" icon={Pencil} size={16} disabled={busy} onClick={() => setEditing(true)} />}
             {!user && message.modelId && !error && (
               <Menu label="Regenerate" icon={RefreshCw} align="start" disabled={busy || !models?.length} items={[
-                { label: "Answer again", icon: RefreshCw, hint: "Uses 1 message. Keeps this answer too.", onSelect: () => p.onRegenerate(message.id) },
+                { label: "Answer again", icon: RefreshCw, hint: message.parts ? "As one answer. Uses 1 message." : "Uses 1 message. Keeps this answer too.", onSelect: () => p.onRegenerate(message.id) },
                 null,
                 ...(models ?? []).filter((m) => m.id !== message.modelId).slice(0, 12).map((m) => ({ label: `Answer with ${m.name}`, hint: m.provider, onSelect: () => p.onRegenerate(message.id, m.id) })),
               ]} />
@@ -165,6 +168,7 @@ function Details({ message }: { message: Message }) {
       ["Cost", formatCost(usage.cost)], ["Time", `${usage.seconds.toFixed(1)} seconds`],
     );
   }
+  if (message.parts) rows.push(["Models used", [...new Set(message.parts.map((part) => part.modelName))].join(", ")], ["Cost", formatCost(message.parts.some((part) => part.usage && part.usage.cost === null) ? null : message.parts.reduce((sum, part) => sum + (part.usage?.cost ?? 0), 0))]);
   if (message.skill) rows.push(["Skill used", message.skill]);
   if (message.autoReason) rows.push(["Why this model", message.autoReason]);
   return (

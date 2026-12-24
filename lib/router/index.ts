@@ -44,7 +44,7 @@ type Options = {
 const TASKS: Record<Task, string> = { simple: "a simple message", general: "a general question", code: "a coding task", math: "a math task", writing: "a writing task" };
 
 /** The allowed models, best first, each with a reason in plain words. */
-export function rankModels(o: Options): { model: ModelInfo; reason: string }[] {
+export function rankModels(o: Options): { model: ModelInfo; reason: string; score: number }[] {
   const { task, level } = classify(o.text, o.historyTokens);
   const shift = o.preference === "economy" ? -1 : o.preference === "quality" ? 1 : 0;
   const wanted = Math.min(3, Math.max(1, level + shift));
@@ -67,6 +67,5 @@ export function rankModels(o: Options): { model: ModelInfo; reason: string }[] {
       ].filter(Boolean);
       return { model, score, reason: `${why.join(", and ")}.`.replace(", and ", ": ") };
     })
-    .sort((a, b) => b.score - a.score)
-    .map(({ model, reason }) => ({ model, reason }));
+    .sort((a, b) => b.score - a.score);
 }

@@ -46,11 +46,11 @@ type Props = {
   modelId: string; onModel: (id: string) => void; blockedProviders?: string[];
   running?: boolean; onStop?: () => void;
   onFiles?: (files: File[]) => void;
-  warning?: ReactNode; blocked?: boolean; note?: ReactNode; tools?: ReactNode;
+  warning?: ReactNode; blocked?: boolean; note?: ReactNode; tools?: ReactNode; /** Shown at the top of the box. */ above?: ReactNode; /** How many messages sending uses. */ uses?: number;
 };
 
 /** The message box. */
-export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, warning, blocked, note, tools }: Props) {
+export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, warning, blocked, note, tools, above, uses = 1 }: Props) {
   const models = useWs((s) => s.models);
   const [over, setOver] = useState(false);
   const noAi = models?.length === 0;
@@ -63,6 +63,7 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
       <div className={`rounded-lg border bg-raised shadow-float focus-within:border-accent ${over ? "border-accent bg-accent-soft" : "border-line"}`}
         onDragOver={(e) => { if (onFiles && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { if (!onFiles) return; setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); onFiles([...e.dataTransfer.files]); } }}>
+        {above}
         <textarea className="block max-h-[40dvh] min-h-14 w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-base outline-none [field-sizing:content] placeholder:text-soft" placeholder="Write a message" aria-label="Message" value={value} autoFocus
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
@@ -79,7 +80,7 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
           {value && <span className="hidden shrink-0 px-1 text-xs text-soft sm:inline">{about(estimateTokens(value))} tokens</span>}
           {running
             ? <button type="button" aria-label="Stop" title="Stop" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-bad text-bad hover:bg-bad-soft" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden /></button>
-            : <button aria-label="Send" title="Send" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:brightness-110 disabled:bg-hover disabled:text-soft" disabled={!canSend}><ArrowUp size={20} aria-hidden /></button>}
+            : <button aria-label="Send" title={uses > 1 ? `Send as ${uses} messages` : "Send"} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:brightness-110 disabled:bg-hover disabled:text-soft" disabled={!canSend}><ArrowUp size={20} aria-hidden /></button>}
         </div>
       </div>
       <div className="min-h-7 px-1 pt-1.5 text-center text-xs text-soft">{note}</div>
