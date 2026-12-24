@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDownToLine, ChartNoAxesColumn, FileSearch, Folder, MessageSquare, MessageSquarePlus, Moon, Settings, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, ChartNoAxesColumn, FileSearch, Folder, MessageSquare, MessageSquarePlus, Moon, Plug, Settings, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { SearchHit } from "@/lib/storage/types";
 import { go, run, useWs, ws } from "./hooks";
@@ -32,6 +32,7 @@ export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn
     { key: "new", group: "Do", label: "New chat", icon: MessageSquarePlus, act: () => run(ws.createChat(null).then((c) => go(`/chat/${c.id}`))) },
     { key: "bring", group: "Do", label: "Bring in from Claude or another AI", icon: ArrowDownToLine, act: onBringIn },
     { key: "theme", group: "Do", label: "Switch light and dark", icon: Moon, act: () => run(ws.updateSettings({ theme: dark() ? "light" : "dark" })) },
+    { key: "connectors", group: "Do", label: "Open connectors", icon: Plug, act: () => go("/connectors") },
     { key: "usage", group: "Do", label: "Open usage", icon: ChartNoAxesColumn, act: () => go("/usage") },
     { key: "settings", group: "Do", label: "Open settings", icon: Settings, act: () => go("/settings") },
   ];

@@ -5,6 +5,7 @@ import type { AnswerPart, Chat, Message, Note, Pin, Project, Scope, Settings, St
 import type { Locks } from "./locks";
 import { projectExport, readImport } from "./transfer";
 import type { ImportedChat } from "@/lib/import";
+import { connectorById, type ConnectorSetup } from "@/lib/connectors";
 import { AUTO } from "@/lib/router";
 import { fileProblem } from "./file-rules";
 import { mergeParts, planPart, planSplit } from "@/lib/split";
@@ -40,7 +41,7 @@ export type State = {
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultModelId: null, level: "balanced", answerLength: "normal", theme: "system", welcomed: false,
-  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true, split: true,
+  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true, split: true, connectors: {},
 };
 export const NEW_CHAT_TITLE = "New chat";
 
@@ -671,6 +672,26 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     async deleteNote(scope: Scope, id: string) {
       await save({ deleteNotes: [{ id, scope }] });
       set({ notes: { ...state.notes, [scope]: (state.notes[scope] ?? []).filter((n) => n.id !== id) } });
+    },
+    /** Turns a connector on. Throws a message to show if what was typed is wrong. */
+    async connect(id: string, setup: ConnectorSetup) {
+      const connector = connectorById(id);
+      const problem = connector ? connector.checkSetup?.(setup) : "This app isn't available.";
+      if (problem) throw new Error(problem);
+      await this.updateSettings({ connectors: { ...state.settings.connectors, [id]: setup } });
+    },
+    disconnect(id: string) {
+      return this.updateSettings({ connectors: without(state.settings.connectors, id) });
+    },
+    /** Copies one item from a connected app into a project or chat as a file. */
+    async attachItem(scope: Scope, connectorId: string, itemId: string, signal: AbortSignal = AbortSignal.timeout(20_000)): Promise<StoredFile> {
+      const connector = connectorById(connectorId);
+      const setup = state.settings.connectors[connectorId];
+      if (!connector || !setup) throw new Error("Connect this app first.");
+      const { name, text } = await connector.open(itemId, setup, signal);
+      const file = { ...(await this.addFile(scope, name, text)), source: { connector: connectorId, item: itemId, title: `${connector.name}: ${name}` } };
+      await this.updateFile(file);
+      return file;
     },
     async addFile(scope: Scope, name: string, text: string): Promise<StoredFile> {
       const problem = fileProblem(name, text);

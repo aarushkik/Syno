@@ -4,6 +4,7 @@ import { ChatScreen } from "./ChatScreen";
 import { Home } from "./Home";
 import { go, run, useHash, useWide, useWs, ws } from "./hooks";
 import { BringIn } from "./BringIn";
+import { ConnectorsPage } from "./ConnectorsPage";
 import { Palette } from "./Palette";
 import { Snow } from "./Snow";
 import { ProjectPage } from "./ProjectPage";
@@ -107,6 +108,7 @@ function Screen({ hash, closePanel }: { hash: string; closePanel: () => void }) 
   const projectExists = useWs((s) => page === "project" && s.projects.some((p) => p.id === id));
   if (page === "usage") return <UsagePage />;
   if (page === "settings") return <SettingsPage />;
+  if (page === "connectors") return <ConnectorsPage />;
   if (projectExists) return <ProjectPage key={id} id={id!} />;
   if (chatExists) return <ChatScreen key={id} id={id!} closePanel={closePanel} />;
   return <Start />;

@@ -80,6 +80,8 @@ export type StoredFile = { id: string; scope: Scope; name: string; text: string;
   /** Never sent to any AI. */
   private: boolean;
   version: number;
+  /** Set when it came from a connector. */
+  source?: { connector: string; item: string; title: string };
   /** Older versions, newest first. */
   history: { version: number; text: string; savedAt: number }[];
 };
@@ -129,6 +131,8 @@ export type Settings = {
   festive: boolean;
   /** Whether prompts with several tasks are split across models. */
   split: boolean;
+  /** Connected apps, and what the person typed to set them up. Never keys or passwords. */
+  connectors: Record<string, Record<string, string>>;
 };
 
 export type Changes = Partial<{

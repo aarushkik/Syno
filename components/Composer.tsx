@@ -1,12 +1,12 @@
 "use client";
-import { ArrowUp, Paperclip, Square } from "lucide-react";
+import { ArrowUp, Paperclip, Plug, Square } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { FILE_TYPES, MAX_FILE_BYTES } from "@/lib/app/file-rules";
 import { estimateTokens } from "@/lib/packer/tokens";
 import type { Scope } from "@/lib/storage/types";
 import { about, useWs, ws } from "./hooks";
 import { ModelPicker } from "./ModelPicker";
-import { IconButton } from "./ui";
+import { Menu } from "./ui";
 
 /** Reads one picked file as text. Throws a message to show if it is too big. */
 export async function readFile(file: File): Promise<string> {
@@ -46,11 +46,12 @@ type Props = {
   modelId: string; onModel: (id: string) => void; blockedProviders?: string[];
   running?: boolean; onStop?: () => void;
   onFiles?: (files: File[]) => void;
+  onApps?: () => void;
   warning?: ReactNode; blocked?: boolean; note?: ReactNode; tools?: ReactNode; /** Shown at the top of the box. */ above?: ReactNode; /** How many messages sending uses. */ uses?: number;
 };
 
 /** The message box. */
-export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, warning, blocked, note, tools, above, uses = 1 }: Props) {
+export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, onApps, warning, blocked, note, tools, above, uses = 1 }: Props) {
   const models = useWs((s) => s.models);
   const [over, setOver] = useState(false);
   const noAi = models?.length === 0;
@@ -73,7 +74,12 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
             send();
           }} />
         <div className="flex items-center gap-1 p-2">
-          {onFiles && <FileInput onFiles={onFiles}>{(open) => <IconButton label="Add file" icon={Paperclip} onClick={open} />}</FileInput>}
+          {onFiles && <FileInput onFiles={onFiles}>{(open) => (
+            <Menu label="Add file" icon={Paperclip} align="start" items={[
+              { label: "Upload a file", icon: Paperclip, onSelect: open },
+              ...(onApps ? [{ label: "Add from your apps", icon: Plug, onSelect: onApps }] : []),
+            ]} />
+          )}</FileInput>}
           {!noAi && uses < 2 && <ModelPicker value={modelId} onPick={onModel} {...(blockedProviders ? { blockedProviders } : {})} />}
           {!noAi && uses < 2 && tools}
           <span className="flex-1" />

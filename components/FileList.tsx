@@ -1,8 +1,9 @@
 "use client";
-import { Ban, Ellipsis, Eye, FileText, Lock, MinusCircle, Pin, PinOff, RefreshCw, Trash2, Undo2, Unlock, Upload } from "lucide-react";
+import { Ban, Ellipsis, Eye, FileText, Lock, MinusCircle, Pin, PinOff, Plug, RefreshCw, Trash2, Undo2, Unlock, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Chat, Scope, StoredFile } from "@/lib/storage/types";
 import { addFiles, FileInput, readFile } from "./Composer";
+import { AppPicker } from "./AppPicker";
 import { run, useWs, ws } from "./hooks";
 import { Confirm, Modal } from "./Modal";
 import { Menu, Toggle } from "./ui";
@@ -15,6 +16,7 @@ export function FileList({ scope, chat }: { scope: Scope; chat?: Chat }) {
   const files = useWs((s) => s.files[scope]) ?? NONE;
   const [problem, setProblem] = useState("");
   const [deleting, setDeleting] = useState<StoredFile | null>(null);
+  const [picking, setPicking] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const replacing = useRef<StoredFile | null>(null);
   const folders = [...Map.groupBy(files, (f) => f.folder)].sort(([a], [b]) => a.localeCompare(b));
@@ -35,7 +37,7 @@ export function FileList({ scope, chat }: { scope: Scope; chat?: Chat }) {
     <section aria-label="Files" className="mt-8">
       <div className="flex items-center justify-between gap-2">
         <h2 className="section-title">{scope.startsWith("project:") ? "Project files" : "Files in this chat"}</h2>
-        {!chat && <FileInput onFiles={(picked) => void addFiles(scope, picked).then(setProblem)}>{(open) => <button type="button" className="btn" onClick={open}><Upload size={16} aria-hidden />Add file</button>}</FileInput>}
+        {!chat && <span className="flex gap-2"><button type="button" className="btn" onClick={() => setPicking(true)}><Plug size={16} aria-hidden />From apps</button><FileInput onFiles={(picked) => void addFiles(scope, picked).then(setProblem)}>{(open) => <button type="button" className="btn" onClick={open}><Upload size={16} aria-hidden />Add file</button>}</FileInput></span>}
       </div>
       <p role="alert" className="text-sm text-bad">{problem}</p>
       {!files.length && <p className="mt-1 text-sm text-soft">No files yet. Choose Add file. Text, Markdown, CSV, JSON, and code files up to 1 MB work.</p>}
@@ -53,6 +55,7 @@ export function FileList({ scope, chat }: { scope: Scope; chat?: Chat }) {
                       <span className="block truncate text-sm font-medium">{file.name}</span>
                       <span className="flex flex-wrap gap-x-2 text-xs text-soft">
                         <span>{fileSize(file.size)}</span>
+                        {file.source && <span>from {file.source.title.split(":")[0]}</span>}
                         {file.version > 1 && <span>version {file.version}</span>}
                         {file.private && <span className="inline-flex items-center gap-1"><Lock size={12} aria-hidden />Private</span>}
                         {file.pinned && !file.private && <span>Always sent</span>}
@@ -80,6 +83,7 @@ export function FileList({ scope, chat }: { scope: Scope; chat?: Chat }) {
           </div>
         ))}
       </FileInput>
+      {picking && <AppPicker scope={scope} onClose={() => setPicking(false)} />}
       {opened && <FileDialog file={opened} onClose={() => setOpenId(null)} />}
       {deleting && <Confirm title="Delete this file?" text={`“${deleting.name}” and its older versions will be deleted${scope.startsWith("project:") ? " from every chat in this project" : ""}. The original on your computer isn't touched.`} action="Delete file"
         onClose={() => setDeleting(null)} onConfirm={() => run(ws.deleteFile(scope, deleting.id))} />}

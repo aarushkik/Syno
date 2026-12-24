@@ -37,6 +37,7 @@ const fileSchema = z.object({
   notes: z.array(z.object({ id, scope, kind: z.enum(["goal", "decision", "todo"]), text: z.string(), done: z.boolean(), createdAt: time })).default([]),
   files: z.array(z.object({ id, scope, name: z.string(), text: z.string(), blockedModels: z.array(z.string()), createdAt: time,
     folder: z.string().default(""), pinned: z.boolean().default(false), private: z.boolean().default(false), version: z.number().int().positive().default(1),
+    source: z.object({ connector: z.string(), item: z.string(), title: z.string() }).optional(),
     history: z.array(z.object({ version: z.number(), text: z.string(), savedAt: time })).default([]),
   })).default([]),
   drafts: z.array(z.object({ chatId: id, text: z.string() })).default([]),

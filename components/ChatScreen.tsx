@@ -12,6 +12,7 @@ import { addFiles, Composer, DemoNote } from "./Composer";
 import { followUps } from "@/lib/app/follow-ups";
 import { planSplit } from "@/lib/split";
 import { SplitBar } from "./SplitBar";
+import { AppPicker } from "./AppPicker";
 import { SkillPicker } from "./SkillPicker";
 import { HandoffDialog, PasteDialog } from "./Handoff";
 import { about, go, run, useWs, ws } from "./hooks";
@@ -39,7 +40,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const draft = useWs((s) => s.drafts[id]) ?? "";
   const project = useWs((s) => s.projects.find((p) => p.id === chat.projectId));
   const [problem, setProblem] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"rename" | "delete" | "handoff" | "paste" | null>(null);
+  const [asking, setAsking] = useState<"rename" | "delete" | "handoff" | "paste" | "apps" | null>(null);
 
   useEffect(() => run(ws.openChat(id)), [id]);
 
@@ -158,6 +159,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
             modelId={chat.modelId} onModel={(modelId) => { setProblem(null); run(ws.setModel(id, modelId)); }} blockedProviders={project?.blockedProviders}
             running={running} onStop={() => ws.stop(id)} onFiles={(files) => void act(addFiles(scope, files).then((p) => p || null))}
             tools={<SkillPicker text={draft} value={chat.skill} onPick={(skill) => run(ws.setSkill(id, skill))} />}
+            onApps={() => setAsking("apps")}
             warning={warning} blocked={!!stuck} uses={parts && splitting ? parts : 1}
             above={plan && !running ? <SplitBar plan={plan} on={splitOn} picks={picks} blockedProviders={project?.blockedProviders} onPick={(part, modelId) => setPicks((now) => { const { [part]: _, ...rest } = now; return modelId ? { ...rest, [part]: modelId } : rest; })} /> : null}
             note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Auto will use {planned.model.name}. {planned.autoReason}</> : <DemoNote />} />
@@ -167,6 +169,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
         <SendPanel chat={chat} scope={scope} planned={shown} parts={splitting?.parts.map((p) => p.title) ?? []} part={shownPart} onPart={setShownPart} soFar={path.length ? `This chat so far: ${about(tokens)} tokens, ${cost === null ? "cost unknown" : formatCost(cost)}` : null} noAi={models?.length === 0} onClose={togglePanel} />
       </SidePanel>
       {asking === "handoff" && <HandoffDialog chat={chat} onClose={() => setAsking(null)} />}
+      {asking === "apps" && <AppPicker scope={scope} onClose={() => setAsking(null)} />}
       {asking === "paste" && <PasteDialog chatId={id} onClose={() => setAsking(null)} />}
       {asking === "rename" && <AskName title="Rename chat" label="Chat name" initial={chat.title} action="Rename" onClose={() => setAsking(null)} onSave={(name) => run(ws.renameChat(id, name))} />}
       {asking === "delete" && <DeleteChat chat={chat} onClose={() => setAsking(null)} />}
