@@ -28,6 +28,7 @@ export default async function Privacy() {
           <li><strong>When you use Handoff:</strong> nothing is sent by this site. The text is copied, and goes wherever you paste it.</li>
           <li><strong>When you open the site:</strong> whoever hosts it can see normal visit details, like your internet address.</li>
         </ul>
+        <p>If you use “Write like me”, your sample stays on this device. A short list of habits and one or two of your sentences go along when you ask a model to write something.</p>
         <p>Files you add stay in the browser until a message uses them. There are no ads, no tracking, and no cookies.</p>
         <p><Link href="/">Back to your chats</Link></p>
       </div>

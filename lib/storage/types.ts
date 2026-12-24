@@ -21,6 +21,8 @@ export type Chat = {
   choices: Record<string, string>;
   /** "auto", "off", or a skill's id. */
   skill: string;
+  /** Whether to write like the person: "auto", "on", or "off". */
+  style: string;
   createdAt: number;
   updatedAt: number;
   removed: string[];
@@ -131,6 +133,8 @@ export type Settings = {
   festive: boolean;
   /** Whether prompts with several tasks are split across models. */
   split: boolean;
+  /** How the person writes. The sample never leaves the device; only the rules and example are sent. */
+  style: { sample: string; rules: string; example: string } | null;
   /** Connected apps, and what the person typed to set them up. Never keys or passwords. */
   connectors: Record<string, Record<string, string>>;
 };

@@ -1,5 +1,5 @@
 "use client";
-import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, FolderPlus, MessageSquarePlus, Pencil, Plug, Plus, Search, Settings, Trash2, Ellipsis } from "lucide-react";
+import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, FolderPlus, MessageSquarePlus, PenLine, Pencil, Plug, Plus, Search, Settings, Trash2, Ellipsis } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Chat, SearchHit } from "@/lib/storage/types";
 import { Logo } from "./Logo";
@@ -117,6 +117,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
         )}
       </div>
       <a className={`${row} mx-2 mb-1 flex-none hover:bg-hover aria-[current]:bg-hover`} aria-current={hash === "#/connectors" ? "page" : undefined} href="#/connectors"><Plug size={18} aria-hidden className="text-soft" />Connectors</a>
+      <a className={`${row} mx-2 mb-1 flex-none hover:bg-hover aria-[current]:bg-hover`} aria-current={hash === "#/style" ? "page" : undefined} href="#/style"><PenLine size={18} aria-hidden className="text-soft" />Write like me</a>
       <div className="flex items-center gap-1 border-t border-line p-2">
         <a className={`${row} hover:bg-hover aria-[current]:bg-hover`} aria-current={hash === "#/usage" ? "page" : undefined} href="#/usage"><ChartNoAxesColumn size={18} aria-hidden className="text-soft" />Usage</a>
         <a className={`${row} hover:bg-hover aria-[current]:bg-hover`} aria-current={hash === "#/settings" ? "page" : undefined} href="#/settings"><Settings size={18} aria-hidden className="text-soft" />Settings</a>

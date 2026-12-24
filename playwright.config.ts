@@ -11,6 +11,7 @@ const groups = [
   { name: "split", port: 3124 },
   { name: "bring-in", port: 3125 },
   { name: "connectors", port: 3126 },
+  { name: "style", port: 3127 },
   { name: "layout", port: 3121 },
   { name: "speed", port: 3122 },
   { name: "long", port: 3114 },

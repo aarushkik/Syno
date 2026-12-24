@@ -16,7 +16,7 @@ const fileSchema = z.object({
   projects: z.array(z.object({ id, name: z.string(), instructions: z.string(), createdAt: time, archived: z.boolean().default(false), blockedProviders: z.array(z.string()).default([]) })),
   chats: z.array(z.object({
     id, projectId: id.nullable(), title: z.string(), modelId: z.string(), createdAt: time, updatedAt: time,
-    removed: z.array(z.string()), forced: z.array(z.string()), archived: z.boolean().default(false), choices: z.record(z.string(), z.string()).default({}), skill: z.string().default("auto"),
+    removed: z.array(z.string()), forced: z.array(z.string()), archived: z.boolean().default(false), choices: z.record(z.string(), z.string()).default({}), skill: z.string().default("auto"), style: z.string().default("auto"),
   })),
   messages: z.array(z.object({
     id, chatId: id, order: z.number(), role: z.enum(["user", "assistant"]), content: z.string(), createdAt: time,

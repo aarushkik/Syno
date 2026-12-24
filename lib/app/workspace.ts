@@ -6,6 +6,7 @@ import type { Locks } from "./locks";
 import { projectExport, readImport } from "./transfer";
 import type { ImportedChat } from "@/lib/import";
 import { connectorById, type ConnectorSetup } from "@/lib/connectors";
+import type { StyleChoice } from "@/lib/style";
 import { AUTO } from "@/lib/router";
 import { fileProblem } from "./file-rules";
 import { mergeParts, planPart, planSplit } from "@/lib/split";
@@ -41,7 +42,7 @@ export type State = {
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultModelId: null, level: "balanced", answerLength: "normal", theme: "system", welcomed: false,
-  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true, split: true, connectors: {},
+  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true, festive: true, split: true, connectors: {}, style: null,
 };
 export const NEW_CHAT_TITLE = "New chat";
 
@@ -477,13 +478,14 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const models = state.models ?? [];
       const wanted = state.settings.defaultModelId;
       const modelId = wanted === AUTO ? AUTO : (models.find((m) => m.id === wanted) ?? models[0])?.id ?? "";
-      const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto" };
+      const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto" };
       await save({ chats: [chat] });
       set({ chats: [...state.chats, chat], messages: { ...state.messages, [chat.id]: [] }, drafts: { ...state.drafts, [chat.id]: "" } });
       await openScope(scopeOf(chat));
       return chat;
     },
     renameChat: (id: string, title: string) => patchChat(id, { title: title.trim() || NEW_CHAT_TITLE }),
+    setStyle: (id: string, style: StyleChoice) => patchChat(id, { style }),
     setSkill: (id: string, skill: string) => patchChat(id, { skill }),
     archiveChat: (id: string, archived: boolean) => patchChat(id, { archived }),
     /** Shows another version of a message, with everything that followed it. */
@@ -775,7 +777,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
           messages.push(message);
           parentId = message.id;
         });
-        return { id, projectId, title: titleFrom(from.title), modelId, createdAt: from.at, updatedAt: Date.now(), removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto" };
+        return { id, projectId, title: titleFrom(from.title), modelId, createdAt: from.at, updatedAt: Date.now(), removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto" };
       });
       await save({ chats, messages });
       set({ chats: [...state.chats, ...chats] });

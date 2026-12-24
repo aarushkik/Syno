@@ -13,6 +13,7 @@ import { followUps } from "@/lib/app/follow-ups";
 import { planSplit } from "@/lib/split";
 import { SplitBar } from "./SplitBar";
 import { AppPicker } from "./AppPicker";
+import { StyleToggle } from "./StyleToggle";
 import { SkillPicker } from "./SkillPicker";
 import { HandoffDialog, PasteDialog } from "./Handoff";
 import { about, go, run, useWs, ws } from "./hooks";
@@ -158,7 +159,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
           <Composer value={draft} onChange={(text) => run(ws.setDraft(id, text))} onSend={() => { follow.current = true; void act(splitting ? ws.sendSplit(id, draft, picks) : ws.send(id, draft)); }}
             modelId={chat.modelId} onModel={(modelId) => { setProblem(null); run(ws.setModel(id, modelId)); }} blockedProviders={project?.blockedProviders}
             running={running} onStop={() => ws.stop(id)} onFiles={(files) => void act(addFiles(scope, files).then((p) => p || null))}
-            tools={<SkillPicker text={draft} value={chat.skill} onPick={(skill) => run(ws.setSkill(id, skill))} />}
+            tools={<><SkillPicker text={draft} value={chat.skill} onPick={(skill) => run(ws.setSkill(id, skill))} /><StyleToggle text={draft} value={chat.style} onPick={(style) => run(ws.setStyle(id, style))} /></>}
             onApps={() => setAsking("apps")}
             warning={warning} blocked={!!stuck} uses={parts && splitting ? parts : 1}
             above={plan && !running ? <SplitBar plan={plan} on={splitOn} picks={picks} blockedProviders={project?.blockedProviders} onPick={(part, modelId) => setPicks((now) => { const { [part]: _, ...rest } = now; return modelId ? { ...rest, [part]: modelId } : rest; })} /> : null}

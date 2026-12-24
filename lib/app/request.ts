@@ -5,6 +5,7 @@ import type { PackExtra, PackFile, PackMessage, PackResult } from "@/lib/packer/
 import { detailsOf } from "@/lib/models/details";
 import { AUTO, rankModels } from "@/lib/router";
 import { pickSkill } from "@/lib/skills";
+import { styleNote, wantsStyle } from "@/lib/style";
 import type { AnswerLength, Chat, Message, Scope, StoredFile } from "@/lib/storage/types";
 import type { State } from "./workspace";
 
@@ -33,10 +34,12 @@ const packFiles = (files: StoredFile[], modelId: string): PackFile[] =>
   files.map((f) => ({ id: f.id, name: f.name, text: f.text, blockedModels: f.private ? [modelId] : f.blockedModels }));
 
 /** Short instructions that fit this one message. */
-function extrasFor(chat: Chat, topic: string, rule?: string): PackExtra[] {
+function extrasFor(state: State, chat: Chat, topic: string, rule?: string): PackExtra[] {
+  const { style } = state.settings;
   const skill = pickSkill(topic, chat.skill);
   return [
     ...(skill ? [{ id: "skill", label: `Skill: ${skill.name}`, text: `Skill for this message (${skill.name}): ${skill.instructions}`, reason: "Fits this message. Change it next to the model name." }] : []),
+    ...(style && wantsStyle(topic, chat.style) ? [{ id: "style", label: "Your writing style", text: styleNote(style), reason: "You asked for something to be written. Turn it off next to the model name." }] : []),
     ...(rule ? [{ id: "part", label: "Part of a split prompt", text: rule, reason: "Tells the model to answer only its own part." }] : []),
   ];
 }
@@ -55,7 +58,7 @@ function buildPack(state: State, chat: Chat, model: ModelInfo, text: string, his
     files: packFiles(files, model.id),
     messages: sendable(history),
     newMessage: text,
-    extras: extrasFor(chat, part?.topic ?? text, part?.rule),
+    extras: extrasFor(state, chat, part?.topic ?? text, part?.rule),
     model,
     maxOutputTokens: answerTokens(model, state.settings.answerLength),
     level: state.settings.level,

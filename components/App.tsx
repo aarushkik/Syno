@@ -5,6 +5,7 @@ import { Home } from "./Home";
 import { go, run, useHash, useWide, useWs, ws } from "./hooks";
 import { BringIn } from "./BringIn";
 import { ConnectorsPage } from "./ConnectorsPage";
+import { StylePage } from "./StylePage";
 import { Palette } from "./Palette";
 import { Snow } from "./Snow";
 import { ProjectPage } from "./ProjectPage";
@@ -109,6 +110,7 @@ function Screen({ hash, closePanel }: { hash: string; closePanel: () => void }) 
   if (page === "usage") return <UsagePage />;
   if (page === "settings") return <SettingsPage />;
   if (page === "connectors") return <ConnectorsPage />;
+  if (page === "style") return <StylePage />;
   if (projectExists) return <ProjectPage key={id} id={id!} />;
   if (chatExists) return <ChatScreen key={id} id={id!} closePanel={closePanel} />;
   return <Start />;
