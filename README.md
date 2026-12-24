@@ -43,7 +43,7 @@ It matches words, not meanings, so it can miss things. [COMPARISON.md](COMPARISO
 
 ## For the person connecting the real AIs
 
-[FRIEND.md](FRIEND.md) has the details. In short, you need to:
+You need to:
 
 1. Write `lib/providers/openrouter.ts` with the three functions in `lib/providers/types.ts`.
 2. Return it from `getProvider()` in `lib/providers/index.ts`.

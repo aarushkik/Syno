@@ -34,7 +34,7 @@ Numbers are from the product requirements document. Browser tests are in `tests/
 | Chats saved by the older version still open | Pass | `notes.test.ts`, `tree.test.ts` |
 
 ## Not done
-- **Real AIs.** The other half. See [FRIEND.md](FRIEND.md).
+- **Real AIs.** That is the other half, not part of this work.
 - **Accounts and sign-in (part of 01).** They need an outside sign-in service and a database. Everything is saved in one browser instead.
 - **Separate limits for each AI company (part of 17).** There is one overall monthly limit.
 - **Search by meaning (part of 09).** It matches words only. 6 of 144 test facts were missed.
