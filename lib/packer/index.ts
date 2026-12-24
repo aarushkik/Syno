@@ -2,13 +2,16 @@ import type { ChatRequest } from "@/lib/contract";
 import { rank, sharedWords } from "./bm25";
 import { splitFile, type FileSection } from "./files";
 import { shortenLog } from "./logs";
+import { renderSummary, summarize } from "./summary";
 import { estimateTokens } from "./tokens";
-import type { NoteKind, PackInput, PackItemKind, PackMessage, PackReportItem, PackResult, SavingLevel } from "./types";
+import type { NoteKind, PackInput, PackItemKind, PackMessage, PackReportItem, PackResult, SavingLevel, SummaryLine } from "./types";
 
 export const LEVEL_LIMITS: Record<SavingLevel, number> = { light: 24_000, balanced: 12_000, max: 6_000 };
 
 const PACK_TO = 0.6;
 const RECENT_COUNT = 6;
+/** The most of a request that the summary of older messages may use. */
+const SUMMARY_SHARE = 0.1;
 /** Room kept for file parts and old facts that change with each question. */
 const CHANGING_SHARE = 0.15;
 /** Messages at least this long can be sent in part when they don't fit whole. */
@@ -24,7 +27,7 @@ const gapNote = (count: number) =>
   `[Note: ${count} earlier message${count === 1 ? " is" : "s are"} not shown here, to save space.]`;
 const NOTE_COST = estimateTokens(gapNote(999_999));
 
-type Out = ChatRequest["messages"];
+type Out = (ChatRequest["messages"][number] & { origin: string })[];
 type Entry = { message: PackMessage; content: string; full: string; shortened: boolean; /** Set when only the matching parts are sent. */ excerpt?: string };
 
 /** Stops text from closing its own label and pretending to be something else. */
@@ -91,11 +94,13 @@ export function pack(input: PackInput): PackResult {
   const reasons = new Map<string, string>();
   const system = systemText(input);
 
+  let summary = "";
   const build = (kept: Set<string>, recalled: Entry[], chosen: FileSection[]): Out => {
-    const out: Out = system ? [{ role: "system", content: system }] : [];
+    const out: Out = system ? [{ role: "system", content: system, origin: "system" }] : [];
+    if (summary) out.push({ role: "user", content: summary, origin: "summary" });
     let gap = 0;
     const closeGap = () => {
-      if (gap) out.push({ role: "system", content: gapNote(gap) });
+      if (gap) out.push({ role: "system", content: gapNote(gap), origin: "note" });
       gap = 0;
     };
     for (const entry of entries) {
@@ -104,11 +109,11 @@ export function pack(input: PackInput): PackResult {
         continue;
       }
       closeGap();
-      out.push({ role: entry.message.role, content: entry.content });
+      out.push({ role: entry.message.role, content: entry.content, origin: entry.message.id });
     }
     closeGap();
-    if (recalled.length || chosen.length) out.push({ role: "user", content: background(recalled, chosen) });
-    if (newMessage) out.push({ role: "user", content: newMessage });
+    if (recalled.length || chosen.length) out.push({ role: "user", content: background(recalled, chosen), origin: "background" });
+    if (newMessage) out.push({ role: "user", content: newMessage, origin: "new" });
     return out;
   };
   const size = (out: Out) => out.reduce((n, m) => n + estimateTokens(m.content), 0);
@@ -128,6 +133,12 @@ export function pack(input: PackInput): PackResult {
     if (input.projectInstructions.trim()) report.push(fixed("project", "project", "Project instructions", input.projectInstructions, "Always sent, word for word."));
     for (const note of input.notes) report.push(fixed(note.id, "note", NOTE_TITLES[note.kind][1], note.text, "A project note, so it is always sent word for word."));
     for (const pin of input.pins) report.push(fixed(pin.id, "pin", "Pin", pin.text, "Pinned, so it is always sent word for word."));
+
+    if (rest.trimmed && rest.ok && (summary || removed.has("summary")))
+      report.push({
+        id: "summary", kind: "summary", label: "Summary of older messages", preview: preview(summary.split("\n\n").slice(1).join(" ")), tokens: estimateTokens(summary), sent: !!summary, required: false,
+        choice: summary ? null : "removed", reason: summary ? "Made on this device from your own sentences. It uses no AI message." : "You removed it.",
+      });
 
     let hidden = 0;
     for (const entry of entries) {
@@ -160,7 +171,7 @@ export function pack(input: PackInput): PackResult {
     }
     if (newMessage) report.push(fixed("new", "new", "Your new message", newMessage, "Always sent, word for word."));
     const sentTokens = size(out);
-    return { ...rest, messages: out, report, sentTokens, fullTokens: sentTokens + hidden, limit };
+    return { ...rest, messages: out.map(({ role, content }) => ({ role, content })), origins: out.map((m) => m.origin), report, sentTokens, fullTokens: sentTokens + hidden, limit };
   };
 
   const must = (system ? estimateTokens(system) : 0) + estimateTokens(newMessage) + (entries.length ? NOTE_COST : 0);
@@ -257,16 +268,21 @@ export function pack(input: PackInput): PackResult {
         tryBackground(parts[0], cap, "The start of the file. No part matched your words.");
     }
   };
-  const addForced = (addMessage: typeof tryKeep) => {
+  const addForced = (addMessage: typeof tryKeep, forcedReserve = 0) => {
     for (const e of available)
       if (forced.has(e.message.id) && !kept.has(e.message.id) && !addMessage(e, limit, "You chose to include it."))
         reasons.set(e.message.id, "You chose to include it, but it doesn't fit. Remove something else or use a lighter saving level.");
     for (const s of usable)
-      if (isForced(s) && !tryBackground(s, limit, "You chose to include it."))
+      if (isForced(s) && !tryBackground(s, limit - forcedReserve, "You chose to include it."))
         reasons.set(s.id, "You chose to include it, but it doesn't fit. Remove something else or use a lighter saving level.");
   };
   const done = (state: PackResult["state"]) =>
     finish(kept, entries.filter((e) => recalled.has(e)), sections.filter((s) => chosen.has(s)), { ok: true, problem: null, trimmed: true, state });
+
+  const useSummary = (lines: SummaryLine[]) => {
+    summary = removed.has("summary") ? "" : renderSummary(lines, removed);
+    used += estimateTokens(summary);
+  };
 
   // Steady beginning: reuse the earlier choice while it still fits.
   const boundary = previous && previous.modelId === model.id && previous.level === level
@@ -274,10 +290,11 @@ export function pack(input: PackInput): PackResult {
   if (previous && boundary >= 0) {
     const old = new Set(previous.keptIds);
     const steady = entries.filter((e, i) => !removed.has(e.message.id) && (i > boundary || old.has(e.message.id)));
-    const base = must + steady.reduce((n, e) => n + estimateTokens(e.content) + NOTE_COST, 0);
+    const base = must + steady.reduce((n, e) => n + estimateTokens(e.content) + NOTE_COST, 0) + estimateTokens(renderSummary(previous.summary ?? [], removed));
     const steadyIds = new Set(steady.map((e) => e.message.id));
     const wanted = scored.reduce((n, c) => n + (c.section ? estimateTokens(c.section.text) : steadyIds.has(c.entry!.message.id) ? 0 : estimateTokens(c.entry!.content)), 0);
     if (base + Math.min(wanted, limit * CHANGING_SHARE) <= limit) {
+      useSummary(previous.summary ?? []);
       for (const e of steady) tryKeep(e, limit, old.has(e.message.id) ? "Kept from before, so the start stays the same." : "Added since the last trim.");
       addForced(tryBackground);
       addMatches(Math.min(limit, Math.max(limit * PACK_TO, base + limit * CHANGING_SHARE)), tryBackground);
@@ -286,12 +303,14 @@ export function pack(input: PackInput): PackResult {
   }
 
   // Fresh choice.
-  const target = Math.min(limit, Math.max(limit * PACK_TO, must + 0.25 * (limit - must)));
-  addForced(tryKeep);
+  // Room for the summary is set aside first, because it is written after choosing what it has to cover.
+  const summaryRoom = removed.has("summary") || !Number.isFinite(limit) ? 0 : Math.floor((limit - must) * SUMMARY_SHARE);
+  const target = Math.min(limit, Math.max(limit * PACK_TO, must + 0.25 * (limit - must))) - summaryRoom;
+  addForced((e, cap, reason) => tryKeep(e, cap - summaryRoom, reason), summaryRoom);
   const recent = available.slice(-RECENT_COUNT);
   for (const [i, e] of recent.toReversed().entries()) {
     if (kept.has(e.message.id)) continue;
-    if (!tryKeep(e, i === 0 ? limit : target, "One of the last 6 messages.")) {
+    if (!tryKeep(e, i === 0 ? limit - summaryRoom : target, "One of the last 6 messages.")) {
       reasons.set(e.message.id, "Recent, but there wasn't enough room.");
       break;
     }
@@ -302,8 +321,10 @@ export function pack(input: PackInput): PackResult {
     if (kept.has(e.message.id) || copies.has(e.message.id) || recalled.has(e)) continue;
     if (!tryKeep(e, target, "Recent, and there was room.")) break;
   }
+  const lines = summaryRoom ? summarize(available.filter((e) => !kept.has(e.message.id) && !copies.has(e.message.id)).map((e) => e.message), summaryRoom) : [];
+  useSummary(lines);
   const last = entries.at(-1);
-  return done(last ? { modelId: model.id, level, boundaryId: last.message.id, keptIds: entries.filter((e) => kept.has(e.message.id)).map((e) => e.message.id) } : null);
+  return done(last ? { modelId: model.id, level, boundaryId: last.message.id, keptIds: entries.filter((e) => kept.has(e.message.id)).map((e) => e.message.id), summary: lines } : null);
 }
 
 type Candidate = { entry?: Entry; section?: FileSection; score: number; reason: string };

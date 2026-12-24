@@ -1,11 +1,17 @@
-import type { ModelInfo, Status } from "@/lib/contract";
+import type { ChatRequest, ModelInfo, Status } from "@/lib/contract";
 import type { NoteKind } from "@/lib/packer/types";
 import type { Api } from "@/lib/client/api";
 import type { Chat, Message, Note, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "@/lib/storage/types";
 import type { Locks } from "./locks";
 import { projectExport, readImport } from "./transfer";
+import { AUTO } from "@/lib/router";
 import { fileProblem } from "./file-rules";
-import { answerTokens, buildPack, scopeOf } from "./request";
+import { answerTokens, planRequest, scopeOf } from "./request";
+import { activePath, parentKey } from "./tree";
+import { costOf, monthStart, repeatedStart } from "@/lib/models/cost";
+import { detailsOf } from "@/lib/models/details";
+import { estimateTokens } from "@/lib/packer/tokens";
+import type { PackReportItem } from "@/lib/packer/types";
 
 export type State = {
   ready: boolean;
@@ -25,14 +31,19 @@ export type State = {
   notes: Partial<Record<Scope, Note[]>>;
   /** Chats that are waiting for or receiving an answer. */
   running: Record<string, true>;
+  /** Models that just failed, and until when Auto mode avoids them. */
+  resting: Record<string, number>;
 };
 
-export const DEFAULT_SETTINGS: Settings = { defaultModelId: null, level: "balanced", answerLength: "normal", theme: "system", welcomed: false };
+export const DEFAULT_SETTINGS: Settings = {
+  defaultModelId: null, level: "balanced", answerLength: "normal", theme: "system", welcomed: false,
+  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: true,
+};
 export const NEW_CHAT_TITLE = "New chat";
 
 const EMPTY: State = {
   ready: false, storageProblem: null, models: null, modelsFailed: false, status: null, settings: DEFAULT_SETTINGS,
-  projects: [], chats: [], messages: {}, drafts: {}, pins: {}, files: {}, notes: {}, running: {},
+  projects: [], chats: [], messages: {}, drafts: {}, pins: {}, files: {}, notes: {}, running: {}, resting: {},
 };
 const SAVE_EVERY_MS = 400;
 const newId = () => crypto.randomUUID();
@@ -40,12 +51,26 @@ const titleFrom = (text: string) => text.trim().split("\n")[0]!.slice(0, 60);
 const DELETED = "This chat was deleted in another tab.";
 const without = <T>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 
-type Plan = (messages: Message[]) => {
+const KEEP_VERSIONS = 10;
+const REST_MS = 5 * 60_000;
+
+/** Where a request goes in the chat. */
+type Plan = (path: Message[], all: Message[]) => {
+  /** The messages before the question. */
   history: Message[];
-  /** The existing messages that stay in the chat. */
-  keep: (messages: Message[]) => Message[];
-  userMessage?: Message;
+  /** A new question, or the id of an existing one to answer again. */
+  question: Pick<Message, "id" | "content" | "parentId"> | string;
+  /** Empty tries that the new answer replaces. */
+  drop?: string[];
 };
+
+/** The file parts in a request, grouped by file. */
+function sourcesOf(report: PackReportItem[], files: StoredFile[]): NonNullable<Message["sources"]> {
+  return files.flatMap((f) => {
+    const lines = report.filter((i) => i.fileId === f.id && i.sent).map((i) => i.label.split(", lines ").at(-1)!);
+    return lines.length ? [{ fileId: f.id, name: f.name, version: f.version, lines: lines.join(", ") }] : [];
+  });
+}
 
 export type Workspace = ReturnType<typeof createWorkspace>;
 
@@ -59,17 +84,23 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     state = { ...state, ...change };
     for (const listener of listeners) listener();
   };
+  /** The last request of each chat, to measure how much the next one repeats. */
+  const lastSent = new Map<string, { modelId: string; messages: ChatRequest["messages"] }>();
+  const pathOf = (chatId: string) => activePath(state.messages[chatId] ?? [], findChat(chatId)?.choices ?? {});
   let edits = 0;
+  const reportStorageProblem = (error: unknown) => {
+    const full = error instanceof DOMException && error.name === "QuotaExceededError";
+    set({ storageProblem: full
+      ? "This browser's storage is full, so your last change wasn't saved. Export your data in Settings, then delete old chats or files to make room."
+      : "Your last change wasn't saved. Reload the page. If this keeps happening, check that the browser allows this site to save data." });
+  };
   const save: Storage["save"] = async (changes) => {
     edits++;
     try {
       await storage.save(changes);
       if (state.storageProblem) set({ storageProblem: null });
     } catch (error) {
-      const full = error instanceof DOMException && error.name === "QuotaExceededError";
-      set({ storageProblem: full
-        ? "This browser's storage is full, so your last change wasn't saved. Export your data in Settings, then delete old chats or files to make room."
-        : "Your last change wasn't saved. Reload the page. If this keeps happening, check that the browser allows this site to save data." });
+      reportStorageProblem(error);
       throw error;
     }
   };
@@ -198,40 +229,69 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       await openChat(chatId);
       await readLatest(chatId);
       if (!findChat(chatId)) return DELETED;
-      const chat = { ...mustFindChat(chatId), ...(modelId ? { modelId } : {}) };
-      const model = state.models?.find((m) => m.id === chat.modelId);
-      if (!model) return "This model isn't available. Pick another model.";
-
+      const chat = mustFindChat(chatId);
       const before = state.messages[chatId] ?? [];
-      const { history, keep, userMessage } = plan(before);
-      const packed = buildPack(state, chat, model, text, history);
-      if (!packed.ok) return packed.problem;
+      const { history, question, drop = [] } = plan(pathOf(chatId), before);
+      const planned = planRequest(state, chat, text, history, modelId);
+      if (!planned.ok) return planned.problem;
+      const { model, packed, autoReason } = planned;
 
       const now = Date.now();
       const requestId = newId();
-      const order = (before.at(-1)?.order ?? 0) + 1;
-      const reply: Message = {
-        id: newId(), chatId, order: order + 1, role: "assistant", content: "", createdAt: now, status: "streaming", modelId: model.id, modelName: model.name,
+      const maxOutputTokens = answerTokens(model, state.settings.answerLength);
+      const details = detailsOf(model);
+      const most = costOf(model, details, packed.sentTokens, maxOutputTokens);
+      const limit = state.settings.monthlyLimit;
+      if (limit !== null && most === null) return `The price of ${model.name} isn't known, so your spending limit can't cover it. Pick another model, or turn the limit off in Settings.`;
+      const last = lastSent.get(chatId);
+      const repeatedTokens = repeatedStart(last?.modelId === model.id ? last.messages : null, packed.messages);
+      let usage: UsageRecord = {
+        id: requestId, at: now, chatId, projectId: chat.projectId, modelId: model.id, modelName: model.name, provider: model.provider,
+        sentTokens: packed.sentTokens, fullTokens: packed.fullTokens, repeatedTokens, outputTokens: null,
+        cost: most, ...(most !== null ? { reserved: most } : {}), outcome: "running",
       };
-      const kept = keep(before);
-      const after = [...kept, ...(userMessage ? [{ ...userMessage, order }] : []), reply];
+      // Free models never touch the limit, so they keep working when it is used up.
+      if (!(await reserve(usage, model.free ? null : limit)))
+        return "This message could go over your monthly spending limit. Pick a free model, or raise the limit in Settings.";
+      const finishUsage = async (change: Partial<UsageRecord>) => {
+        const { reserved: _, ...rest } = usage;
+        usage = { ...rest, ...change };
+        await save({ usage: [usage] });
+      };
+
+      const order = (before.at(-1)?.order ?? 0) + 1;
+      const userMessage: Message | null = typeof question === "string" ? null : { ...question, chatId, order, role: "user", createdAt: now, status: "complete" };
+      const questionId = typeof question === "string" ? question : question.id;
+      const sources = sourcesOf(packed.report, state.files[scopeOf(chat)] ?? []);
+      const reply: Message = {
+        id: newId(), chatId, order: order + 1, role: "assistant", content: "", createdAt: now, status: "streaming", modelId: model.id, modelName: model.name, parentId: questionId,
+        ...(autoReason ? { autoReason } : {}), ...(sources.length ? { sources } : {}),
+      };
+      const added = [...(userMessage ? [userMessage] : []), reply];
+      const after = [...before.filter((m) => !drop.includes(m.id)), ...added];
+      // The newest version shows by default, so a choice only needs updating where one was made.
+      const choices = { ...chat.choices };
+      for (const m of added) delete choices[parentKey(m)];
       const change: Partial<Chat> = {
-        modelId: chat.modelId, updatedAt: now, packState: packed.state,
+        updatedAt: now, packState: packed.state, choices,
         ...(chat.title === NEW_CHAT_TITLE && userMessage ? { title: titleFrom(text) } : {}),
       };
-      const usage: UsageRecord = { id: requestId, at: now, modelId: model.id, modelName: model.name, sentTokens: packed.sentTokens, fullTokens: packed.fullTokens };
-      const keptIds = new Set(after.map((m) => m.id));
-      await save({
-        patchChats: [{ id: chatId, change }], usage: [usage],
-        messages: after.filter((m) => !before.includes(m)),
-        deleteMessages: before.filter((m) => !keptIds.has(m.id)).map((m) => m.id),
-        ...(userMessage ? { drafts: [{ chatId, text: "" }] } : {}),
-      });
+      const isDraft = userMessage && state.drafts[chatId] === text;
+      try {
+        await save({
+          patchChats: [{ id: chatId, change }], messages: added, deleteMessages: drop,
+          ...(isDraft ? { drafts: [{ chatId, text: "" }] } : {}),
+        });
+      } catch (error) {
+        await finishUsage({ cost: 0, outcome: "failed" }).catch(() => {});
+        throw error;
+      }
+      lastSent.set(chatId, { modelId: model.id, messages: packed.messages });
       if (!findChat(chatId)) return null;
       set({
         chats: state.chats.map((c) => (c.id === chatId ? { ...c, ...change } : c)),
         messages: { ...state.messages, [chatId]: after },
-        ...(userMessage ? { drafts: { ...state.drafts, [chatId]: "" } } : {}),
+        ...(isDraft ? { drafts: { ...state.drafts, [chatId]: "" } } : {}),
       });
 
       const saveReply = async (ending: Partial<Message> = {}) => {
@@ -241,8 +301,9 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       let content = "";
       let timer: ReturnType<typeof setTimeout> | undefined;
       let ending: Partial<Message> = { status: "incomplete" };
+      let reported: Pick<UsageRecord, "reportedInput" | "reportedOutput"> = {};
       if (!controller.signal.aborted) {
-        const events = api.chat({ chatId, requestId, modelId: model.id, messages: packed.messages, maxOutputTokens: answerTokens(model, state.settings.answerLength) }, controller.signal);
+        const events = api.chat({ chatId, requestId, modelId: model.id, messages: packed.messages, maxOutputTokens }, controller.signal);
         for await (const event of events) {
           if (controller.signal.aborted) break;
           if (event.type === "text") {
@@ -255,12 +316,22 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
           } else if (event.type === "error") {
             const { type: _, ...error } = event;
             ending = { status: "incomplete", error };
+            if (error.code === "model_down" || error.code === "rate_limit")
+              set({ resting: { ...state.resting, [model.id]: Date.now() + Math.max(REST_MS, (error.retryAfterSeconds ?? 0) * 1000) } });
           } else {
             ending = { status: "complete" };
+            // Missing numbers stay missing. They are never shown as zero.
+            if (event.inputTokens !== undefined) reported = { reportedInput: event.inputTokens, reportedOutput: event.outputTokens };
+            if (reported.reportedOutput === undefined) delete reported.reportedOutput;
           }
         }
       }
       clearTimeout(timer);
+      const outputTokens = estimateTokens(content);
+      // An error before any text is counted as free here. The company may still see it differently.
+      const cost = ending.error && !content ? (most === null ? null : 0) : costOf(model, details, reported.reportedInput ?? packed.sentTokens, reported.reportedOutput ?? outputTokens);
+      ending.usage = { sentTokens: packed.sentTokens, fullTokens: packed.fullTokens, repeatedTokens, cost, ...reported, seconds: (Date.now() - now) / 1000 };
+      await finishUsage({ cost, outputTokens, ...reported, outcome: ending.error ? "failed" : ending.status === "complete" ? "complete" : "stopped" }).catch(() => {});
       // Saved before it is shown as finished, so a quick refresh can't lose it.
       await saveReply(ending).finally(() => patchMessage(chatId, reply.id, ending));
       return null;
@@ -270,6 +341,15 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       if (stuck) patchMessage(chatId, stuck.id, { status: "incomplete" });
       // The storage message is already at the top of the page, so don't repeat it here.
       return state.storageProblem ? null : "Something went wrong. Reload the page and try again.";
+    }
+  };
+
+  const reserve = async (usage: UsageRecord, limit: number | null) => {
+    try {
+      return await storage.reserveUsage(usage, monthStart(usage.at), limit);
+    } catch (error) {
+      reportStorageProblem(error);
+      throw error;
     }
   };
 
@@ -322,14 +402,21 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     async createChat(projectId: string | null): Promise<Chat> {
       const now = Date.now();
       const models = state.models ?? [];
-      const modelId = (models.find((m) => m.id === state.settings.defaultModelId) ?? models[0])?.id ?? "";
-      const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null };
+      const wanted = state.settings.defaultModelId;
+      const modelId = wanted === AUTO ? AUTO : (models.find((m) => m.id === wanted) ?? models[0])?.id ?? "";
+      const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {} };
       await save({ chats: [chat] });
       set({ chats: [...state.chats, chat], messages: { ...state.messages, [chat.id]: [] }, drafts: { ...state.drafts, [chat.id]: "" } });
       await openScope(scopeOf(chat));
       return chat;
     },
     renameChat: (id: string, title: string) => patchChat(id, { title: title.trim() || NEW_CHAT_TITLE }),
+    archiveChat: (id: string, archived: boolean) => patchChat(id, { archived }),
+    /** Shows another version of a message, with everything that followed it. */
+    showVersion(chatId: string, messageId: string) {
+      const message = state.messages[chatId]?.find((m) => m.id === messageId);
+      return message ? patchChat(chatId, { choices: { ...mustFindChat(chatId).choices, [parentKey(message)]: message.id } }) : Promise.resolve();
+    },
     setModel: (id: string, modelId: string) => patchChat(id, { modelId }),
     /** Removes an item from requests, forces it in, or (null) goes back to automatic. */
     setChoice(chatId: string, itemId: string, choice: "removed" | "forced" | null) {
@@ -351,13 +438,13 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     async branch(chatId: string, messageId: string): Promise<Chat> {
       await openChat(chatId);
       const chat = mustFindChat(chatId);
-      const source = state.messages[chatId] ?? [];
+      const source = pathOf(chatId);
       const now = Date.now();
       const id = newId();
       const ids = new Map<string, string>();
       const renew = (old: string) => ids.get(old) ?? ids.set(old, newId()).get(old)!;
       const messages = source.slice(0, source.findIndex((m) => m.id === messageId) + 1)
-        .map((m) => ({ ...m, id: renew(m.id), chatId: id, status: m.status === "streaming" ? ("incomplete" as const) : m.status }));
+        .map((m, i, list) => ({ ...m, id: renew(m.id), chatId: id, parentId: i ? renew(list[i - 1]!.id) : null, status: m.status === "streaming" ? ("incomplete" as const) : m.status }));
       const old = scopeOf(chat);
       const scope: Scope = chat.projectId ? old : `chat:${id}`;
       // Outside a project, pins and files belong to the chat, so the branch gets its own copies.
@@ -368,7 +455,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
         const [base, part] = item.split("#");
         return (ids.get(base!) ?? base!) + (part === undefined ? "" : `#${part}`);
       });
-      const branch: Chat = { ...chat, id, title: `${chat.title} (branch)`, createdAt: now, updatedAt: now, packState: null, removed: move(chat.removed), forced: move(chat.forced) };
+      const branch: Chat = { ...chat, id, title: `${chat.title} (branch)`, createdAt: now, updatedAt: now, packState: null, archived: false, choices: {}, removed: move(chat.removed), forced: move(chat.forced) };
       await save({ chats: [branch], messages, files, pins });
       set({
         chats: [...state.chats, branch], messages: { ...state.messages, [id]: messages }, drafts: { ...state.drafts, [id]: "" },
@@ -380,11 +467,28 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     /** Sends one message as exactly one AI request. Returns a problem to show, or null. */
     async send(chatId: string, text: string) {
       if (!text.trim()) return null;
-      return ask(chatId, text, (messages) => ({
-        history: messages,
-        keep: (m) => m,
-        userMessage: { id: newId(), chatId, order: 0, role: "user", content: text, createdAt: Date.now(), status: "complete" },
-      }));
+      return ask(chatId, text, (path) => ({ history: path, question: { id: newId(), content: text, parentId: path.at(-1)?.id ?? null } }));
+    },
+    /** Sends a changed question as a new version. The old one, and what followed it, stays in the chat. */
+    async edit(chatId: string, messageId: string, text: string) {
+      if (!text.trim()) return null;
+      return ask(chatId, text, (path, all) => {
+        const at = path.findIndex((m) => m.id === messageId);
+        const old = all.find((m) => m.id === messageId);
+        return { history: at < 0 ? path : path.slice(0, at), question: { id: newId(), content: text, parentId: old?.parentId ?? null } };
+      });
+    },
+    /** Asks a question again and keeps the earlier answers. Only ever called by a click, because it uses another request. */
+    async regenerate(chatId: string, answerId: string, modelId?: string) {
+      await openChat(chatId);
+      const path = pathOf(chatId);
+      const at = path.findLastIndex((m, i) => m.role === "user" && i < Math.max(1, path.findIndex((x) => x.id === answerId)));
+      const question = path[at];
+      if (!question) return null;
+      return ask(chatId, question.content, (_, all) => ({
+        history: path.slice(0, at), question: question.id,
+        drop: all.filter((m) => m.parentId === question.id && m.role === "assistant" && !m.content).map((m) => m.id),
+      }), modelId);
     },
     stop,
     /** Saves an answer copied from another AI. Makes no AI request. Returns a problem to show, or null. */
@@ -399,10 +503,12 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
         const now = Date.now();
         const before = state.messages[chatId] ?? [];
         const order = (before.at(-1)?.order ?? 0) + 1;
+        const lastId = pathOf(chatId).at(-1)?.id ?? null;
+        const questionId = newId();
         const base = { chatId, createdAt: now, status: "complete" as const };
         const added: Message[] = [
-          ...(question.trim() ? [{ ...base, id: newId(), order, role: "user" as const, content: question }] : []),
-          { ...base, id: newId(), order: order + 1, role: "assistant", content: answer, modelName: aiName.trim().slice(0, 60) },
+          ...(question.trim() ? [{ ...base, id: questionId, order, role: "user" as const, content: question, parentId: lastId }] : []),
+          { ...base, id: newId(), order: order + 1, role: "assistant", parentId: question.trim() ? questionId : lastId, content: answer, modelName: aiName.trim().slice(0, 60) },
         ];
         const change = { updatedAt: now, ...(chat.title === NEW_CHAT_TITLE ? { title: titleFrom(question.trim() || `Answer from ${aiName.trim()}`) } : {}) };
         const clearDraft = !!question.trim() && state.drafts[chatId]?.trim() === question.trim();
@@ -415,19 +521,14 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
         return null;
       });
     },
-    /** Asks the last question again. Only ever called by a click, because it uses another request. */
+    /** Answers the last question again. With a model, the chat also moves to it. */
     async retry(chatId: string, modelId?: string) {
       await openChat(chatId);
-      const question = state.messages[chatId]?.findLast((m) => m.role === "user");
-      if (!question) return null;
-      return ask(chatId, question.content, (messages) => {
-        const at = messages.findIndex((m) => m.id === question.id);
-        return {
-          history: messages.slice(0, at),
-          // Tries with text stay readable. Empty ones are replaced.
-          keep: (m) => m.filter((x, i) => i <= at || x.content).map((x, i) => (i > at ? { ...x, superseded: true } : x)),
-        };
-      }, modelId);
+      if (state.running[chatId]) return null;
+      const last = pathOf(chatId).at(-1);
+      if (!last) return null;
+      if (modelId) await patchChat(chatId, { modelId });
+      return this.regenerate(chatId, last.role === "assistant" ? last.id : "");
     },
 
     addPin: (chatId: string, text: string, messageId: string | null) => addPinTo(scopeOf(mustFindChat(chatId)), text, messageId),
@@ -455,10 +556,21 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const problem = fileProblem(name, text);
       if (problem) throw new Error(problem);
       await openScope(scope);
-      const file: StoredFile = { id: newId(), scope, name, text, size: new TextEncoder().encode(text).length, blockedModels: [], createdAt: Date.now() };
+      const file: StoredFile = { id: newId(), scope, name, text, size: new TextEncoder().encode(text).length, blockedModels: [], createdAt: Date.now(), folder: "", pinned: false, private: false, version: 1, history: [] };
       await save({ files: [file] });
       set({ files: { ...state.files, [scope]: [...(state.files[scope] ?? []), file] } });
       return file;
+    },
+    /** Saves new text for a file. The old text stays in its history. Throws a message to show if the file can't be used. */
+    async replaceFile(file: StoredFile, name: string, text: string) {
+      const problem = fileProblem(name, text);
+      if (problem) throw new Error(problem);
+      const history = [{ version: file.version, text: file.text, savedAt: Date.now() }, ...file.history].slice(0, KEEP_VERSIONS);
+      await this.updateFile({ ...file, name, text, size: new TextEncoder().encode(text).length, version: file.version + 1, history });
+    },
+    async restoreFile(file: StoredFile, version: number) {
+      const old = file.history.find((h) => h.version === version);
+      if (old) await this.replaceFile(file, file.name, old.text);
     },
     async updateFile(file: StoredFile) {
       set({ files: { ...state.files, [file.scope]: (state.files[file.scope] ?? []).map((f) => (f.id === file.id ? file : f)) } });
@@ -470,12 +582,15 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     },
 
     async createProject(name: string, instructions = ""): Promise<Project> {
-      const project = { id: newId(), name: name.trim() || "Untitled project", instructions, createdAt: Date.now() };
+      const project = { id: newId(), name: name.trim() || "Untitled project", instructions, createdAt: Date.now(), archived: false, blockedProviders: [] };
       await save({ projects: [project] });
       set({ projects: [...state.projects, project] });
       return project;
     },
-    async saveProject(id: string, change: Partial<Pick<Project, "name" | "instructions">>) {
+    archiveProject(id: string, archived: boolean) {
+      return this.saveProject(id, { archived });
+    },
+    async saveProject(id: string, change: Partial<Omit<Project, "id" | "createdAt">>) {
       set({ projects: state.projects.map((p) => (p.id === id ? { ...p, ...change } : p)) });
       await save({ patchProjects: [{ id, change }] });
     },

@@ -1,4 +1,5 @@
 import type { ChatErrorCode } from "@/lib/contract";
+import type { Preference } from "@/lib/router";
 import type { NoteKind, PackState, SavingLevel } from "@/lib/packer/types";
 
 /**
@@ -7,13 +8,17 @@ import type { NoteKind, PackState, SavingLevel } from "@/lib/packer/types";
  */
 export type Scope = `project:${string}` | `chat:${string}`;
 
-export type Project = { id: string; name: string; instructions: string; createdAt: number };
+export type Project = { id: string; name: string; instructions: string; createdAt: number; archived: boolean; /** Companies whose models must never be used here. */ blockedProviders: string[] };
 
 export type Chat = {
   id: string;
   projectId: string | null;
   title: string;
+  /** A model's id, or "auto". */
   modelId: string;
+  archived: boolean;
+  /** Which version to show after a message, when there is more than one. */
+  choices: Record<string, string>;
   createdAt: number;
   updatedAt: number;
   removed: string[];
@@ -34,11 +39,28 @@ export type Message = {
   error?: { code: ChatErrorCode; message: string; retryAfterSeconds?: number };
   /** An earlier try that was replaced by a retry. Kept to read, never sent. */
   superseded?: boolean;
+  /** The message before this one. Null for the first. Missing in chats from before versions existed. */
+  parentId?: string | null;
+  /** Why Auto mode picked this model. */
+  autoReason?: string;
+  /** File parts that were sent with the question, so an answer can be checked. */
+  sources?: { fileId: string; name: string; version: number; lines: string }[];
+  usage?: { sentTokens: number; fullTokens: number; repeatedTokens: number; cost: number | null; reportedInput?: number; reportedOutput?: number; seconds: number };
 };
 
 export type Pin = { id: string; scope: Scope; text: string; messageId: string | null; createdAt: number };
 export type Note = { id: string; scope: Scope; kind: NoteKind; text: string; done: boolean; createdAt: number };
-export type StoredFile = { id: string; scope: Scope; name: string; text: string; size: number; blockedModels: string[]; createdAt: number };
+export type StoredFile = { id: string; scope: Scope; name: string; text: string; size: number; blockedModels: string[]; createdAt: number;
+  /** An optional folder name, for keeping files organized. */
+  folder: string;
+  /** Always sent when it fits. */
+  pinned: boolean;
+  /** Never sent to any AI. */
+  private: boolean;
+  version: number;
+  /** Older versions, newest first. */
+  history: { version: number; text: string; savedAt: number }[];
+};
 
 export type UsageRecord = {
   /** The request id: one record per AI request. */
@@ -49,6 +71,21 @@ export type UsageRecord = {
   /** Estimates. */
   sentTokens: number;
   fullTokens: number;
+  chatId: string;
+  projectId: string | null;
+  provider: string;
+  /** Tokens at the start that were the same as in the request before. An estimate. */
+  repeatedTokens: number;
+  /** An estimate. Null while the answer is still arriving. */
+  outputTokens: number | null;
+  /** What the AI company reported, when it did. */
+  reportedInput?: number;
+  reportedOutput?: number;
+  /** Estimated US dollars. Null when the price isn't known. */
+  cost: number | null;
+  /** The most this could cost, held against the spending limit until it finishes. */
+  reserved?: number;
+  outcome: "running" | "complete" | "stopped" | "failed";
 };
 
 export type AnswerLength = "short" | "normal" | "detailed";
@@ -58,6 +95,14 @@ export type Settings = {
   answerLength: AnswerLength;
   theme: "system" | "light" | "dark";
   welcomed: boolean;
+  favorites: string[];
+  autoPreference: Preference;
+  /** Whether Auto mode may choose models that cost money. */
+  autoPaid: boolean;
+  /** US dollars per month. Null means no limit. */
+  monthlyLimit: number | null;
+  sidebarOpen: boolean;
+  panelOpen: boolean;
 };
 
 export type Changes = Partial<{
@@ -92,6 +137,11 @@ export interface Storage {
   loadUsage(): Promise<UsageRecord[]>;
   /** Saves all the changes together, or none of them. Skips anything that belongs to a deleted chat or project. */
   save(changes: Changes): Promise<void>;
+  /**
+   * Adds a usage record only if the month's total stays within the limit. Checked and saved in one step,
+   * so two requests at the same moment can't both use the last of it. Returns false if it doesn't fit.
+   */
+  reserveUsage(record: UsageRecord, since: number, limit: number | null): Promise<boolean>;
   /** Also deletes the chat's messages and draft, and its own pins and files. */
   deleteChat(chatId: string): Promise<void>;
   /** Also deletes everything inside the project. */

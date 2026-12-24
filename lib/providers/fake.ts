@@ -4,10 +4,14 @@ import type { Provider } from "./types";
 
 const DAILY_LIMIT = 50;
 
+// Invented models from invented companies. Their prices are in lib/models/details.ts.
 const MODELS: ModelInfo[] = [
   { id: "demo/quick", name: "Demo Quick", provider: "Demo Company A", contextTokens: 32_000, free: true },
+  { id: "demo/writer", name: "Demo Writer", provider: "Demo Company A", contextTokens: 200_000, free: false },
   { id: "demo/thinker", name: "Demo Thinker", provider: "Demo Company B", contextTokens: 128_000, free: true },
+  { id: "demo/coder", name: "Demo Coder", provider: "Demo Company B", contextTokens: 200_000, free: false },
   { id: "demo/tiny", name: "Demo Tiny", provider: "Demo Company C", contextTokens: 8_000, free: true },
+  { id: "demo/max", name: "Demo Max", provider: "Demo Company C", contextTokens: 400_000, free: false },
 ];
 
 const MESSAGES: Record<ChatErrorCode, string> = {

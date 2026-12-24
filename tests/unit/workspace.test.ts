@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { activePath } from "@/lib/app/tree";
 import { exportChatMarkdown } from "@/lib/app/export";
 import { answer, failing, hanging, setup, textOf } from "./helpers";
 
+const shown = (ws: Awaited<ReturnType<typeof setup>>["ws"], id: string) => activePath(ws.get().messages[id]!, ws.get().chats.find((c) => c.id === id)!.choices).map((m) => m.content);
 const tick = () => new Promise((r) => setTimeout(r, 20));
 
 describe("sending", () => {
@@ -150,7 +152,8 @@ describe("stop, errors, and retry", () => {
     await ws.retry(chat.id, "b");
     expect(requests[1]?.modelId).toBe("b");
     expect(textOf(requests[1])).not.toContain("HALFWAY");
-    expect(ws.get().messages[chat.id]).toMatchObject([{ content: "q" }, { content: "HALFWAY", superseded: true, status: "incomplete" }, { content: "done", modelName: "Model B" }]);
+    expect(ws.get().messages[chat.id]).toMatchObject([{ content: "q" }, { content: "HALFWAY", status: "incomplete" }, { content: "done", modelName: "Model B" }]);
+    expect(shown(ws, chat.id)).toEqual(["q", "done"]);
     await ws.send(chat.id, "next");
     expect(textOf(requests[2])).not.toContain("HALFWAY");
   });

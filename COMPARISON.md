@@ -5,64 +5,47 @@ Made by `npm run compare`. The 12 chats are made up, with 120 messages each. Tok
 
 | Chat | Saving level | Tokens, everything | Tokens, packer | Left out | Facts found by packer |
 | --- | --- | --- | --- | --- | --- |
-| Biology study | light | about 28,504 | about 13,592 | about 52% | 3 of 4 |
-| Biology study | balanced | about 28,504 | about 6,972 | about 76% | 3 of 4 |
-| Biology study | max | about 28,504 | about 3,665 | about 87% | 3 of 4 |
-| Coding a game | light | about 29,035 | about 14,201 | about 51% | 3 of 4 |
-| Coding a game | balanced | about 29,021 | about 6,983 | about 76% | 3 of 4 |
-| Coding a game | max | about 29,014 | about 3,374 | about 88% | 3 of 4 |
-| Essay writing | light | about 28,788 | about 14,439 | about 50% | 3 of 4 |
-| Essay writing | balanced | about 28,774 | about 7,270 | about 75% | 3 of 4 |
-| Essay writing | max | about 28,767 | about 3,227 | about 89% | 3 of 4 |
-| Trip planning | light | about 28,929 | about 13,313 | about 54% | 3 of 4 |
-| Trip planning | balanced | about 28,929 | about 6,594 | about 77% | 3 of 4 |
-| Trip planning | max | about 28,929 | about 3,235 | about 89% | 3 of 4 |
-| Math help | light | about 28,607 | about 13,757 | about 52% | 3 of 4 |
-| Math help | balanced | about 28,607 | about 7,113 | about 75% | 3 of 4 |
-| Math help | max | about 28,604 | about 3,676 | about 87% | 3 of 4 |
+| Biology study | light | about 28,964 | about 11,687 | about 60% | 4 of 4 |
+| Biology study | balanced | about 29,094 | about 6,143 | about 79% | 4 of 4 |
+| Biology study | max | about 29,054 | about 3,267 | about 89% | 4 of 4 |
+| Coding a game | light | about 29,513 | about 12,754 | about 57% | 4 of 4 |
+| Coding a game | balanced | about 29,634 | about 6,632 | about 78% | 4 of 4 |
+| Coding a game | max | about 29,581 | about 3,458 | about 88% | 4 of 4 |
+| Essay writing | light | about 29,257 | about 12,523 | about 57% | 4 of 4 |
+| Essay writing | balanced | about 29,375 | about 6,451 | about 78% | 4 of 4 |
+| Essay writing | max | about 29,314 | about 3,295 | about 89% | 4 of 4 |
+| Trip planning | light | about 29,401 | about 11,865 | about 60% | 4 of 4 |
+| Trip planning | balanced | about 29,536 | about 6,239 | about 79% | 4 of 4 |
+| Trip planning | max | about 29,482 | about 3,305 | about 89% | 4 of 4 |
+| Math help | light | about 29,075 | about 11,853 | about 59% | 4 of 4 |
+| Math help | balanced | about 29,205 | about 6,290 | about 78% | 4 of 4 |
+| Math help | max | about 29,163 | about 3,285 | about 89% | 4 of 4 |
 | Code review (code) | light | about 15,098 | about 15,098 | about 0% | 4 of 4 |
-| Code review (code) | balanced | about 15,198 | about 6,964 | about 54% | 3 of 4 |
-| Code review (code) | max | about 15,190 | about 3,467 | about 77% | 3 of 4 |
-| Long pasted article | light | about 31,980 | about 13,288 | about 58% | 4 of 4 |
-| Long pasted article | balanced | about 31,980 | about 6,749 | about 79% | 4 of 4 |
-| Long pasted article | max | about 32,019 | about 3,197 | about 90% | 3 of 4 |
+| Code review (code) | balanced | about 15,465 | about 6,185 | about 60% | 4 of 4 |
+| Code review (code) | max | about 15,504 | about 3,279 | about 79% | 4 of 4 |
+| Long pasted article | light | about 32,481 | about 11,921 | about 63% | 4 of 4 |
+| Long pasted article | balanced | about 32,607 | about 6,438 | about 80% | 4 of 4 |
+| Long pasted article | max | about 32,563 | about 3,272 | about 90% | 3 of 4 |
 | Spanish homework (Spanish) | light | about 21,882 | about 21,882 | about 0% | 4 of 4 |
-| Spanish homework (Spanish) | balanced | about 21,965 | about 7,034 | about 68% | 4 of 4 |
-| Spanish homework (Spanish) | max | about 21,965 | about 3,758 | about 83% | 4 of 4 |
+| Spanish homework (Spanish) | balanced | about 22,556 | about 6,533 | about 71% | 4 of 4 |
+| Spanish homework (Spanish) | max | about 22,518 | about 3,594 | about 84% | 4 of 4 |
 | Trip to Kyoto (Japanese) | light | about 9,185 | about 9,185 | about 0% | 4 of 4 |
 | Trip to Kyoto (Japanese) | balanced | about 9,185 | about 9,185 | about 0% | 4 of 4 |
-| Trip to Kyoto (Japanese) | max | about 9,388 | about 3,264 | about 65% | 4 of 4 |
+| Trip to Kyoto (Japanese) | max | about 9,708 | about 3,125 | about 68% | 4 of 4 |
 | Server problem (long logs) | light | about 23,512 | about 23,512 | about 0% | 4 of 4 |
-| Server problem (long logs) | balanced | about 23,576 | about 6,290 | about 73% | 3 of 4 |
-| Server problem (long logs) | max | about 23,576 | about 3,157 | about 87% | 3 of 4 |
-| Cooking club (project file) | light | about 33,996 | about 13,256 | about 61% | 3 of 4 |
-| Cooking club (project file) | balanced | about 33,996 | about 6,624 | about 81% | 3 of 4 |
-| Cooking club (project file) | max | about 33,996 | about 3,311 | about 90% | 3 of 4 |
-| Story writing (long answers) | light | about 45,551 | about 14,127 | about 69% | 4 of 4 |
-| Story writing (long answers) | balanced | about 45,551 | about 7,305 | about 84% | 4 of 4 |
-| Story writing (long answers) | max | about 45,551 | about 3,515 | about 92% | 4 of 4 |
+| Server problem (long logs) | balanced | about 23,935 | about 5,759 | about 76% | 3 of 4 |
+| Server problem (long logs) | max | about 24,029 | about 3,246 | about 86% | 3 of 4 |
+| Cooking club (project file) | light | about 34,451 | about 11,341 | about 67% | 3 of 4 |
+| Cooking club (project file) | balanced | about 34,580 | about 5,787 | about 83% | 3 of 4 |
+| Cooking club (project file) | max | about 34,547 | about 3,390 | about 90% | 3 of 4 |
+| Story writing (long answers) | light | about 45,797 | about 12,099 | about 74% | 4 of 4 |
+| Story writing (long answers) | balanced | about 45,833 | about 6,071 | about 87% | 4 of 4 |
+| Story writing (long answers) | max | about 45,860 | about 3,263 | about 93% | 4 of 4 |
 
 Token columns are averages per question. Sending everything always includes every fact.
 
-## Missed: 23 of 144
+## Missed: 6 of 144
 
-- **Biology study**, light: “Who do I work with in science class?” needed “Jordan”.
-- **Biology study**, balanced: “Who do I work with in science class?” needed “Jordan”.
-- **Biology study**, max: “Who do I work with in science class?” needed “Jordan”.
-- **Coding a game**, light: “How long until defeated monsters come back?” needed “45 seconds”.
-- **Coding a game**, balanced: “How long until defeated monsters come back?” needed “45 seconds”.
-- **Coding a game**, max: “How long until defeated monsters come back?” needed “45 seconds”.
-- **Essay writing**, light: “What's the deadline?” needed “March 3”.
-- **Essay writing**, balanced: “What's the deadline?” needed “March 3”.
-- **Essay writing**, max: “What's the deadline?” needed “March 3”.
-- **Trip planning**, light: “How much money can we spend?” needed “$1,850”.
-- **Trip planning**, balanced: “How much money can we spend?” needed “$1,850”.
-- **Trip planning**, max: “How much money can we spend?” needed “$1,850”.
-- **Math help**, light: “What mistake did I make before?” needed “flip the inequality”.
-- **Math help**, balanced: “What mistake did I make before?” needed “flip the inequality”.
-- **Math help**, max: “What mistake did I make before?” needed “flip the inequality”.
-- **Code review (code)**, balanced: “What happened to the function that fetches a person's details?” needed “loadAccount”.
-- **Code review (code)**, max: “What happened to the function that fetches a person's details?” needed “loadAccount”.
 - **Long pasted article**, max: “What did the politician in charge oppose?” needed “Whitfield”.
 - **Server problem (long logs)**, balanced: “Who can help me get back into my account?” needed “Priya”.
 - **Server problem (long logs)**, max: “Who can help me get back into my account?” needed “Priya”.

@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Changes, Scope, Storage } from "@/lib/storage/types";
 import { ERROR_CODES } from "@/lib/validate";
 
-const VERSION = 2;
+const VERSION = 3;
 const NOT_OURS = "This isn't a Syntavi export file. Pick a file made with “Export project” or “Export all data”.";
 const DAMAGED = "This export file is damaged, so nothing was imported. Export it again and try once more.";
 
@@ -13,20 +13,28 @@ const scope = z.templateLiteral([z.enum(["project", "chat"]), ":", id]) as unkno
 const fileSchema = z.object({
   app: z.literal("Syntavi"),
   version: z.number().int(),
-  projects: z.array(z.object({ id, name: z.string(), instructions: z.string(), createdAt: time })),
+  projects: z.array(z.object({ id, name: z.string(), instructions: z.string(), createdAt: time, archived: z.boolean().default(false), blockedProviders: z.array(z.string()).default([]) })),
   chats: z.array(z.object({
     id, projectId: id.nullable(), title: z.string(), modelId: z.string(), createdAt: time, updatedAt: time,
-    removed: z.array(z.string()), forced: z.array(z.string()),
+    removed: z.array(z.string()), forced: z.array(z.string()), archived: z.boolean().default(false), choices: z.record(z.string(), z.string()).default({}),
   })),
   messages: z.array(z.object({
     id, chatId: id, order: z.number(), role: z.enum(["user", "assistant"]), content: z.string(), createdAt: time,
     status: z.enum(["complete", "streaming", "incomplete"]), modelId: z.string().optional(), modelName: z.string().optional(),
     error: z.object({ code: z.enum(ERROR_CODES), message: z.string(), retryAfterSeconds: z.number().optional() }).optional(),
-    superseded: z.boolean().optional(),
+    superseded: z.boolean().optional(), parentId: id.nullable().optional(), autoReason: z.string().optional(),
+    sources: z.array(z.object({ fileId: z.string(), name: z.string(), version: z.number(), lines: z.string() })).optional(),
+    usage: z.object({
+      sentTokens: z.number(), fullTokens: z.number(), repeatedTokens: z.number(), cost: z.number().nullable(),
+      reportedInput: z.number().optional(), reportedOutput: z.number().optional(), seconds: z.number(),
+    }).optional(),
   })).default([]),
   pins: z.array(z.object({ id, scope, text: z.string(), messageId: id.nullable(), createdAt: time })).default([]),
   notes: z.array(z.object({ id, scope, kind: z.enum(["goal", "decision", "todo"]), text: z.string(), done: z.boolean(), createdAt: time })).default([]),
-  files: z.array(z.object({ id, scope, name: z.string(), text: z.string(), blockedModels: z.array(z.string()), createdAt: time })).default([]),
+  files: z.array(z.object({ id, scope, name: z.string(), text: z.string(), blockedModels: z.array(z.string()), createdAt: time,
+    folder: z.string().default(""), pinned: z.boolean().default(false), private: z.boolean().default(false), version: z.number().int().positive().default(1),
+    history: z.array(z.object({ version: z.number(), text: z.string(), savedAt: time })).default([]),
+  })).default([]),
   drafts: z.array(z.object({ chatId: id, text: z.string() })).default([]),
 });
 type ExportFile = z.infer<typeof fileSchema>;
@@ -83,9 +91,12 @@ export function readImport(text: string): Changes {
     chats: data.chats.map((c) => ({
       ...c, id: ids.get(c.id)!, projectId: c.projectId && projectIds.has(c.projectId) ? ids.get(c.projectId)! : null,
       removed: moveChoices(c.removed), forced: moveChoices(c.forced), packState: null,
+      choices: Object.fromEntries(Object.entries(c.choices).map(([from, to]) => [ids.get(from) ?? from, ids.get(to) ?? to])),
     })),
     messages: data.messages.filter((m) => chatIds.has(m.chatId)).map((m) => ({
       ...m, id: ids.get(m.id)!, chatId: ids.get(m.chatId)!, status: m.status === "streaming" ? "incomplete" : m.status,
+      ...(m.parentId !== undefined ? { parentId: m.parentId && (ids.get(m.parentId) ?? null) } : {}),
+      ...(m.sources ? { sources: m.sources.map((x) => ({ ...x, fileId: ids.get(x.fileId) ?? "" })) } : {}),
     })) as Changes["messages"] & object,
     drafts: data.drafts.filter((d) => chatIds.has(d.chatId)).map((d) => ({ ...d, chatId: ids.get(d.chatId)! })),
     pins: owned(data.pins).map((p) => ({ ...p, messageId: p.messageId && (ids.get(p.messageId) ?? null) })),

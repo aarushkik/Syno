@@ -8,6 +8,10 @@ export type NoteKind = "goal" | "decision" | "todo";
 export type PackNote = { id: string; kind: NoteKind; text: string };
 export type PackFile = { id: string; name: string; text: string; blockedModels: string[] };
 
+export type SummaryKind = "goal" | "rule" | "decision" | "fact" | "open" | "done" | "topic";
+/** One sentence copied from an older message, and which message it came from. */
+export type SummaryLine = { kind: SummaryKind; text: string; messageId: string };
+
 /** Remembers which older messages were chosen, so the start of the request stays the same. */
 export type PackState = {
   modelId: string;
@@ -15,6 +19,8 @@ export type PackState = {
   /** The last message that existed when the choice was made. Everything after it is simply added. */
   boundaryId: string;
   keptIds: string[];
+  /** The summary made at that moment. It stays the same until the next choice. */
+  summary?: SummaryLine[];
 };
 
 export type PackInput = {
@@ -39,7 +45,7 @@ export type PackInput = {
   previous: PackState | null;
 };
 
-export type PackItemKind = "system" | "project" | "note" | "pin" | "message" | "file" | "new";
+export type PackItemKind = "system" | "project" | "note" | "pin" | "summary" | "message" | "file" | "new";
 
 export type PackReportItem = {
   id: string;
@@ -63,6 +69,8 @@ export type PackResult = {
   /** Set when ok is false: what is wrong and how to fix it. */
   problem: string | null;
   messages: ChatRequest["messages"];
+  /** Where each message above came from: a message id, or "system", "summary", "note", "background", or "new". */
+  origins: string[];
   report: PackReportItem[];
   /** All of these are estimates. */
   sentTokens: number;

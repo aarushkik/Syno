@@ -16,9 +16,9 @@ const run = async (p: ReturnType<typeof createFakeProvider>, r = request()) => {
 };
 
 describe("demo AI", () => {
-  it("has 3 models, all labeled Demo", async () => {
+  it("has models from 3 companies, all labeled Demo", async () => {
     const models = await createFakeProvider().listModels();
-    expect(models).toHaveLength(3);
+    expect(new Set(models.map((m) => m.provider)).size).toBe(3);
     for (const m of models) expect(m.provider).toMatch(/demo/i);
   });
 

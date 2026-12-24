@@ -173,9 +173,12 @@ describe("6. steady beginning", () => {
     expect(next.state).toEqual(r.state);
   });
   it("still finds an old fact later, adding it near the end", () => {
-    const { messages, r } = first();
+    // The summary is off here, so this tests the search by itself.
+    const { messages } = first();
+    const removed = ["summary"];
+    const r = pack(input({ messages, removed }));
     expect(all(r)).not.toContain("Milo");
-    const next = pack(input({ messages: grow(messages, 2), previous: r.state, newMessage: "What is the zebra called?" }));
+    const next = pack(input({ messages: grow(messages, 2), removed, previous: r.state, newMessage: "What is the zebra called?" }));
     const old = r.messages.slice(0, -1);
     expect(next.messages.slice(0, old.length)).toEqual(old);
     expect(next.messages.at(-2)?.content).toContain("Milo");
