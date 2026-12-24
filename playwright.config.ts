@@ -23,7 +23,7 @@ export default defineConfig({
   expect: { timeout: 7_000 },
   reporter: "list",
   use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, trace: "retain-on-failure" },
-  projects: groups.map(({ name, port }) => ({ name, testMatch: new RegExp(`(${name})\\.spec\\.ts`), use: { baseURL: `http://localhost:${port}` } })),
+  projects: groups.map(({ name, port }) => ({ name, testMatch: new RegExp(`(${name})\\.spec\\.ts`), use: { baseURL: `http://localhost:${port}` }, ...(name === "speed" ? { dependencies: ["long"] } : {}) })),
   webServer: groups.map(({ name, port }) => ({
     command: `npx next start -p ${port}`,
     port,

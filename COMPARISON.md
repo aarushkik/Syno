@@ -42,6 +42,8 @@ Made by `npm run compare`. The 12 chats are made up, with 120 messages each. Tok
 | Story writing (long answers) | balanced | about 45,833 | about 6,071 | about 87% | 4 of 4 |
 | Story writing (long answers) | max | about 45,860 | about 3,263 | about 93% | 4 of 4 |
 
+When a chat had to be trimmed, the middle result was about **79%** fewer tokens than sending everything.
+
 Token columns are averages per question. Sending everything always includes every fact.
 
 ## Missed: 6 of 144

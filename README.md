@@ -1,79 +1,94 @@
 # Syntavi
 
-Chat with different AI models in one place, and switch models mid-chat without losing your work.
+One chat app with many AI models connected. Switch models in the middle of a chat without losing your work, and see exactly what each model gets to read.
 
-This is the first version. It uses **3 demo models with made-up answers**. No real AI is connected, it costs nothing, and it runs only on your computer.
+Right now it uses **demo models with made-up answers and made-up prices**. No real AI is connected, it costs nothing, and it runs only on your computer.
 
-## Start it
+## Run it
 
-You need two free programs: [Node.js](https://nodejs.org) 24 or newer, and [Git](https://git-scm.com). In a terminal:
+You need two free programs: [Node.js](https://nodejs.org) 24 or newer, and [Git](https://git-scm.com).
 
 ```sh
 git clone https://github.com/aarushkik/Syno.git
 cd Syno
-```
-
-Then, in that folder:
-
-```sh
-npm install      # only the first time
+npm install
 npm run dev
 ```
 
-Then open <http://localhost:3000>. Press Ctrl+C in the terminal to stop.
+Open <http://localhost:3000>. Press Ctrl+C in the terminal to stop.
 
-## Try these
+## What it does
 
-1. Click **Try the sample project**, then **Send**.
-2. Change the model under the message box and send again. A divider marks the switch.
-3. Click **Pin** on a message. It turns yellow in **What gets sent**, and every model gets it word for word.
-4. Open the project page and add goals, decisions, and to-dos. They go to every model word for word.
-5. Click **Handoff**, choose a size, and click **Copy**. Paste it into any AI app. Then use **Paste answer back** to save its answer.
-6. Click **Test errors** at the top, pick one, and send a message.
+- **Chat:** streaming, stop, retry, Markdown, code, tables, math, copy, export, archive, search.
+- **Versions:** edit a question or regenerate an answer, and flip between versions with the arrows. Nothing is overwritten.
+- **Models:** a list grouped by company, with search and favorites. **Auto** picks a model for each message with plain rules and says why.
+- **What gets sent:** a panel that shows every piece of the next request. Remove, include, or pin anything.
+- **Projects:** goals, decisions, to-dos, pins, and files shared by their chats. Block a whole company from a project.
+- **Files:** preview, folders, older versions, "always send", and "private" (never sent to any AI).
+- **Usage:** messages, tokens, estimated cost, and a monthly spending limit that stops a message before it is sent.
+- **Handoff:** copy a chat as text for any other AI app, then paste its answer back.
+
+## How it saves tokens
+
+Short chats are sent whole. When a chat passes the limit (the saving level in Settings), it sends:
+
+1. Your instructions, notes, pins, and new message, word for word.
+2. The last few messages.
+3. Older messages and file parts that share words with your question.
+4. A short summary of the rest, made on your device from your own sentences.
+
+No AI is used to choose or summarize, so one message is always one AI request. The start of each request stays the same from message to message, because many companies charge less for a repeated start. The saved chat is never changed.
+
+It matches words, not meanings, so it can miss things. [COMPARISON.md](COMPARISON.md) has the measured savings and every miss. Pin anything that must not be missed.
+
+## For the person connecting the real AIs
+
+[FRIEND.md](FRIEND.md) has the details. In short, you need to:
+
+1. Write `lib/providers/openrouter.ts` with the three functions in `lib/providers/types.ts`.
+2. Return it from `getProvider()` in `lib/providers/index.ts`.
+3. Put the key in `.env.local`, which git ignores.
+4. Add prices for your models in `lib/models/details.ts`, so costs, Auto, and the spending limit work.
+5. Run `npm run test:provider`.
 
 ## Turn the demo AI off
 
-Make a file named `.env.local` in this folder with this line, then stop and start the site:
+Make a file named `.env.local` in this folder with this line, then restart:
 
 ```
 SYNTAVI_DEMO=off
 ```
 
-Notes, Handoff, and Paste answer back still work without any AI connected.
+Notes, Handoff, and Paste answer back still work with no AI connected.
 
 ## Move a project to another browser
 
-Open the project page and click **Export project**. In the other browser, open **Settings**, click **Import a file**, and pick the downloaded file. Importing always adds a copy. It never replaces anything.
-
-## How it decides what to send
-
-Short chats are sent whole. When a chat passes the limit (set by the saving level in Settings), the *packer* sends your instructions, notes, pins, and new message, then the last few messages, then older messages and file parts that share words with your question. It never uses AI to decide, and it never changes your saved chat.
-
-It matches words, not meanings, so it can miss things. [COMPARISON.md](COMPARISON.md) has test results, including the misses. Pin anything that must not be missed.
+On the project page, open the **…** menu and choose **Export project**. In the other browser, open **Settings** and choose **Import a file**. Importing always adds a copy. It never replaces anything.
 
 ## Check it
 
 | Command | What it checks |
 | --- | --- |
 | `npm run typecheck` | Types |
-| `npm test` | The packer, saving, sending, and the API |
+| `npm test` | Token saving, Auto, costs, saving, sending, and the API |
 | `npm run test:browser` | The real site in a browser (first run `npx playwright install chromium`) |
 | `npm run build` | The production build |
-| `npm audit` | Known problems in the packages |
-| `npm run compare` | Packer against sending everything. Rewrites COMPARISON.md |
+| `npm run compare` | Token saving against sending everything. Rewrites COMPARISON.md |
 
 ## Where things are
 
 - `lib/contract.ts`: the agreement between the website and the AI connection
-- `lib/packer/`: decides what gets sent
-- `lib/providers/`: the AI connection (demo for now). See [FRIEND.md](FRIEND.md)
-- `lib/storage/`: saving. Swap the browser version for another by implementing `Storage` in `types.ts`
-- `lib/app/`: sending, retrying, and the other actions
-- `components/`: the screens
-- [LAUNCH.md](LAUNCH.md): what has been checked, and what hasn't
+- `lib/providers/`: the AI connection (demo for now)
+- `lib/packer/`: decides what gets sent, and writes the summary
+- `lib/router/`: Auto mode
+- `lib/models/`: prices, strengths, and cost math
+- `lib/storage/`: saving. Swap the browser version by implementing `Storage` in `types.ts`
+- `lib/app/`: sending, versions, import and export
+- `components/`: the screens. All colors, text sizes, and corners are in `app/globals.css`
 
 ## Good to know
 
-- Chats are saved in this browser only. Clearing its site data deletes them. Export a copy of anything important.
-- Token numbers are estimates (characters divided by 4), so they can be well off, especially for languages other than English. Japanese or Chinese text can be several times bigger than shown.
+- There are no accounts. Everything is saved in this browser only, and clearing its site data deletes it.
+- Token numbers are estimates (characters divided by 4). Japanese or Chinese text can be several times bigger than shown.
+- Costs are estimates. Also set a limit on the AI company's own website.
 - The demo's message count starts over when the server restarts.

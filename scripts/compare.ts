@@ -82,6 +82,8 @@ const lines = [
 const misses: string[] = [];
 let asked = 0;
 let problems = 0;
+/** The share of tokens left out in each run that had to be trimmed. */
+const savings: number[] = [];
 
 for (const sample of SAMPLES)
   for (const level of ["light", "balanced", "max"] as SavingLevel[]) {
@@ -104,11 +106,13 @@ for (const sample of SAMPLES)
       previous = r.state;
       messages = [...messages, { id: `q${i}`, role: "user", content: q }, { id: `r${i}`, role: "assistant", content: "Noted." }];
     });
+    if (packed < all) savings.push(1 - packed / all);
     const count = sample.asks.length;
     lines.push(`| ${sample.name} | ${level} | about ${n(all / count)} | about ${n(packed / count)} | about ${Math.round((1 - packed / all) * 100)}% | ${found} of ${count} |`);
   }
 
-lines.push("", "Token columns are averages per question. Sending everything always includes every fact.", "",
+savings.sort((a, b) => a - b);
+lines.push("", `When a chat had to be trimmed, the middle result was about **${Math.round(savings[Math.floor(savings.length / 2)]! * 100)}%** fewer tokens than sending everything.`, "", "Token columns are averages per question. Sending everything always includes every fact.", "",
   `## Missed: ${misses.length} of ${asked}`, "", ...(misses.length ? [...misses, "", "The search matches words, not meanings, so a question that shares no words with the fact can miss it. Pinning a fact avoids this."] : ["Nothing was missed."]), "");
 if (problems) lines.push(`**${problems} requests were over the limit or blocked. This is a bug.**`, "");
 const report = lines.join("\n");

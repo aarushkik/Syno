@@ -6,6 +6,7 @@ The website is finished on its side and works with a fake AI. Your job is to rep
 
 - `lib/providers/openrouter.ts` (new): your provider
 - `lib/providers/index.ts`: change `getProvider()` to return it
+- `lib/models/details.ts`: add your models' prices and strengths (shared file)
 - Any new sign-in or account routes you need under `app/api/`
 
 Please don't change `lib/contract.ts`, `lib/packer/`, `lib/app/`, or `components/` without agreeing on it first.
@@ -27,7 +28,14 @@ Please don't change `lib/contract.ts`, `lib/packer/`, `lib/app/`, or `components
    ```
 
 2. Return it from `getProvider()` in `lib/providers/index.ts`. Right now it returns the demo, or nothing when `SYNTAVI_DEMO=off`. Keep `getFakeProvider()`, because the error menu and tests use it.
-3. Copy `.env.example` to `.env.local` and put the key there.
+3. Add each model to `lib/models/details.ts`:
+
+   ```ts
+   "company/model-id": { strength: 3, inputPrice: 2, outputPrice: 8, goodAt: ["code"] },
+   ```
+
+   Prices are US dollars per million tokens, and the id must match `/api/models`. A paid model without an entry shows "Price unknown" and is blocked while someone has a spending limit on. Free models need no entry.
+4. Copy `.env.example` to `.env.local` and put the key there.
 
 The API routes already check input, turn your events into lines, and handle cancelling. `getProvider()` takes no user yet. If each person connects their own account, you will need to pass in who is asking.
 
@@ -82,10 +90,13 @@ The answer is one JSON event per line, ending with exactly one `done` or `error`
 
 - **One `chat()` call makes exactly one AI request.** Never retry or change models by yourself. Failed tries can count toward the daily limit.
 - When `signal` aborts, cancel the AI request. Passing `signal` to `fetch` does this.
+- Report `inputTokens` and `outputTokens` in `done` when the company gives them. Costs and the Usage page then use the real numbers.
 - Leave out `inputTokens` and `outputTokens` if you don't know them.
 - Token sizes from the website are guesses (characters divided by 4). Japanese, Chinese, and similar text can be several times bigger, so a request may really be too long. Return `too_long` when that happens.
 - `messages` can have `system` messages in the middle (notes about left-out messages) and two `user` messages in a row (background, then the question). Send them in the same order.
-- The site shows its own words for each error. Your `message` still reaches the browser, so never put a key in it.
+- The site shows its own words for each error.
+- The model list groups models by `provider`, so spell each company's name the same way every time.
+- Your `message` still reaches the browser, so never put a key in it.
 
 ## Keep keys on the server
 
