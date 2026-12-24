@@ -27,6 +27,14 @@ test("settings are used and remembered", async ({ page }) => {
   await page.getByRole("radio", { name: "Dark" }).check();
   await pickModel(page, "Demo Thinker");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  // Wait until the browser has written the last choice.
+  await expect.poll(() => page.evaluate(() => new Promise<unknown>((done) => {
+    const open = indexedDB.open("syntavi");
+    open.onsuccess = () => {
+      const read = open.result.transaction("settings").objectStore("settings").get("settings");
+      read.onsuccess = () => { open.result.close(); done((read.result as { defaultModelId?: string } | undefined)?.defaultModelId); };
+    };
+  }))).toBe("demo/thinker");
   await page.reload();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
   await page.getByRole("button", { name: "New chat", exact: true }).click();
