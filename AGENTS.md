@@ -1,3 +1,7 @@
+# Working on Syno
+
+Read [CONTEXT.md](CONTEXT.md) before you plan or change anything. It is the one shared plan for every AI and person: what Syno is, what exists, what comes next, and the rules. If your work changes any of that, update it in the same commit.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
