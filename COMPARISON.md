@@ -29,9 +29,9 @@ Made by `npm run compare`. The 12 chats are made up, with 120 messages each. Tok
 | Spanish homework (Spanish) | light | about 21,882 | about 21,882 | about 0% | 4 of 4 |
 | Spanish homework (Spanish) | balanced | about 22,556 | about 6,533 | about 71% | 4 of 4 |
 | Spanish homework (Spanish) | max | about 22,542 | about 3,618 | about 84% | 4 of 4 |
-| Trip to Kyoto (Japanese) | light | about 9,185 | about 9,185 | about 0% | 4 of 4 |
-| Trip to Kyoto (Japanese) | balanced | about 9,185 | about 9,185 | about 0% | 4 of 4 |
-| Trip to Kyoto (Japanese) | max | about 9,708 | about 3,125 | about 68% | 4 of 4 |
+| Trip to Kyoto (Japanese) | light | about 35,978 | about 13,072 | about 64% | 4 of 4 |
+| Trip to Kyoto (Japanese) | balanced | about 36,191 | about 7,102 | about 80% | 4 of 4 |
+| Trip to Kyoto (Japanese) | max | about 35,639 | about 3,519 | about 90% | 4 of 4 |
 | Server problem (long logs) | light | about 23,512 | about 23,512 | about 0% | 4 of 4 |
 | Server problem (long logs) | balanced | about 23,936 | about 5,760 | about 76% | 3 of 4 |
 | Server problem (long logs) | max | about 24,029 | about 3,246 | about 86% | 3 of 4 |

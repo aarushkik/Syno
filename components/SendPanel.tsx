@@ -95,7 +95,7 @@ export function SendPanel({ chat, scope, planned, noAi, soFar, parts, part, onPa
         </section>
       )}
       <FileList scope={scope} chat={chat} />
-      <p className="mt-8 text-xs text-soft">{soFar && <>{soFar}. </>}Sizes are estimates. A token is about 4 letters. <a href="#/settings/saving" className="text-accent underline">Change the saving level</a></p>
+      <p className="mt-8 text-xs text-soft">{soFar && <>{soFar}. </>}Sizes are estimates. In English, a token is about 4 letters. <a href="#/settings/saving" className="text-accent underline">Change the saving level</a></p>
     </div>
   );
 }

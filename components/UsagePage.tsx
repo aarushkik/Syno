@@ -79,7 +79,7 @@ export function UsagePage() {
           </table>
         </div>
       </section>
-      <p className="mt-6 text-sm text-soft">{preview && "Costs in this preview are invented. "}Message counts are exact and include retries. Token numbers are estimates: the number of characters divided by 4. Costs are estimates from listed prices, and a company&apos;s real bill can differ or arrive later. Counts are for this browser only.</p>
+      <p className="mt-6 text-sm text-soft">{preview && "Costs in this preview are invented. "}Message counts are exact and include retries. Token numbers are estimates: about 4 characters for each token in English, and fewer in many other languages. Costs are estimates from listed prices, and a company&apos;s real bill can differ or arrive later. Counts are for this browser only.</p>
     </Page>
   );
 }

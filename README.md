@@ -118,6 +118,6 @@ On the project page, open the **…** menu and choose **Export project**. In the
 ## Good to know
 
 - There are no accounts, and none are needed. Everything is saved in this browser only, and clearing its site data deletes it.
-- Token numbers are estimates (characters divided by 4). Japanese or Chinese text can be several times bigger than shown.
+- Token numbers are estimates: about 4 characters for one token in English, 2 in alphabets like Russian or Arabic, and 1 in Chinese, Japanese, and Korean. Each AI counts a little differently.
 - Costs are estimates. Also set a limit on the AI company's own website.
 - The demo's message count starts over when the server restarts.
