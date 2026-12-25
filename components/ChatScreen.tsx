@@ -3,13 +3,14 @@ import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, D
 import { use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { download, exportChatMarkdown, safeFileName } from "@/lib/app/export";
 import { EXAMPLE_TITLE } from "@/lib/app/sample";
-import { planRequest, scopeOf } from "@/lib/app/request";
+import { attachedTo } from "@/lib/app/attached";
+import { planRequest, scopeOf, type Planned } from "@/lib/app/request";
 import { activePath, parentKey } from "@/lib/app/tree";
 import { aiColor } from "@/lib/models/brands";
 import { formatCost } from "@/lib/models/cost";
 import { estimateTokens } from "@/lib/packer/tokens";
 import { AUTO } from "@/lib/router";
-import type { Message, Pin } from "@/lib/storage/types";
+import type { Message, Pin, StoredFile } from "@/lib/storage/types";
 import { addFiles, Composer, DemoNote } from "./Composer";
 import { followUps } from "@/lib/app/follow-ups";
 import { planSplit } from "@/lib/split";
@@ -29,6 +30,16 @@ import { Menu } from "./ui";
 
 const NO_MESSAGES: Message[] = [];
 const NO_PINS: Pin[] = [];
+const NO_FILES: StoredFile[] = [];
+
+/** Says so when the AI will only get part of an attached file. */
+function shareRead(fileId: string, planned: Planned | null): string | undefined {
+  const parts = planned?.packed?.report.filter((i) => i.fileId === fileId) ?? [];
+  const size = (list: typeof parts) => list.reduce((n, i) => n + i.tokens, 0);
+  const share = Math.round((size(parts.filter((i) => i.sent)) / (size(parts) || 1)) * 100);
+  return !planned?.ok || !parts.length || share > 99 ? undefined : share < 1 ? "Not being sent" : `Too long to send whole: about ${share}% goes`;
+}
+const attachedNames = (files: StoredFile[], chat: { createdAt: number }, before: Message | undefined, m: Message) => attachedTo(files, chat, before, m.createdAt).map((f) => f.name).join(", ");
 
 export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => void }) {
   const { panelOpen, togglePanel } = use(Shell);
@@ -37,6 +48,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const loaded = useWs((s) => !!s.messages[id] && !!s.pins[scope]);
   const all = useWs((s) => s.messages[id]) ?? NO_MESSAGES;
   const pins = useWs((s) => s.pins[scope]) ?? NO_PINS;
+  const files = useWs((s) => s.files[scope]) ?? NO_FILES;
   const running = useWs((s) => !!s.running[id]);
   const models = useWs((s) => s.models);
   const modelsFailed = useWs((s) => s.modelsFailed);
@@ -106,6 +118,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const tokens = useMemo(() => path.reduce((n, m) => n + estimateTokens(m.content), 0), [path]);
   const costs = all.flatMap((m) => (m.usage ? [m.usage.cost] : []));
   const cost = costs.some((c) => c === null) ? null : costs.reduce<number>((n, c) => n + (c ?? 0), 0);
+  const attached = running ? NO_FILES : attachedTo(files, chat, path.at(-1)).filter((f) => !chat.removed.includes(f.id));
   let modelBefore: string | undefined;
   /** Everyone who wrote the answer before, so an AI never "takes over" from itself. */
   let namesBefore: string[] = [];
@@ -151,7 +164,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
               const switched = m.role === "assistant" && !!modelBefore && !namesBefore.includes(m.modelName ?? "");
               const threadBefore = thread;
               if (m.role === "assistant") { modelBefore = m.modelName; namesBefore = m.parts?.map((p) => p.modelName) ?? [m.modelName ?? ""]; thread = colorOf(m); }
-              return <MessageItem key={m.id} message={m} thread={thread} threadBefore={threadBefore} versions={versions.get(parentKey(m))} switched={switched} pins={pins} models={models} busy={running}
+              return <MessageItem key={m.id} message={m} thread={thread} threadBefore={threadBefore} files={m.role === "user" ? attachedNames(files, chat, path[i - 1], m) : ""} versions={versions.get(parentKey(m))} switched={switched} pins={pins} models={models} busy={running}
                 last={i === path.length - 1 && i > lastAsk} onRetry={onRetry} onRegenerate={onRegenerate} onEdit={onEdit} onPin={onPin} onBranch={onBranch} onVersion={onVersion} onRetryPart={onRetryPart} />;
             })}
             {ideas.length > 0 && (
@@ -172,6 +185,8 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
               hasStyle ? { label: "Write like me", icon: PenLine, checked: wantsStyle(draft, chat.style), onSelect: () => run(ws.setStyle(id, wantsStyle(draft, chat.style) ? "off" : "on")) } : { label: "Teach it how I write", icon: PenLine, onSelect: () => go("/style") },
             ]}
             onApps={() => setAsking("apps")}
+            attached={attached.map((f) => ({ id: f.id, name: f.name, note: draft.trim() ? shareRead(f.id, shown) : undefined }))}
+            onDetach={(fileId) => run(chat.projectId ? ws.setChoice(id, fileId, "removed") : ws.deleteFile(scope, fileId))}
             warning={warning} blocked={!!stuck} uses={parts && splitting ? parts : 1} splitBetween={splitting?.parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : []))}
             above={plan && !running ? <SplitBar plan={plan} on={splitOn} picks={picks} blockedProviders={project?.blockedProviders} onPick={(part, modelId) => setPicks((now) => { const { [part]: _, ...rest } = now; return modelId ? { ...rest, [part]: modelId } : rest; })} /> : null}
             note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Picked for you: {planned.model.name}.</> : <DemoNote />} />

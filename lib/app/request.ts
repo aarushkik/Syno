@@ -1,3 +1,4 @@
+import { attachedTo, filesToReadWhole } from "./attached";
 import type { ModelInfo } from "@/lib/contract";
 import { pack } from "@/lib/packer";
 import { estimateTokens } from "@/lib/packer/tokens";
@@ -52,12 +53,15 @@ const PART_MINIMUM = 1_500;
 function buildPack(state: State, chat: Chat, model: ModelInfo, text: string, history: Message[], part?: PartOptions): PackResult {
   const scope = scopeOf(chat);
   const files = state.files[scope] ?? [];
+  const attached = attachedTo(files, chat, history.at(-1));
   const input = {
     systemInstructions: `${BASIC_INSTRUCTIONS} ${LENGTHS[state.settings.answerLength].rule}`,
     projectInstructions: state.projects.find((p) => p.id === chat.projectId)?.instructions ?? "",
     pins: state.pins[scope] ?? [],
     notes: (state.notes[scope] ?? []).filter((n) => !n.done && n.text.trim()),
     files: packFiles(files, model.id),
+    wholeFiles: filesToReadWhole(files, part?.topic ?? text, attached),
+    newFiles: attached.map((f) => f.id),
     messages: sendable(history),
     newMessage: text,
     extras: extrasFor(state, chat, part?.topic ?? text, part?.rule),

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowDownToLine, ArrowUp, Bookmark, Paperclip, Plug, Plus, Square } from "lucide-react";
+import { ArrowDownToLine, ArrowUp, Bookmark, FileText, Paperclip, Plug, Plus, Square, X } from "lucide-react";
 import { use, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { FILE_TYPES, MAX_FILE_BYTES } from "@/lib/app/file-rules";
 import type { Scope } from "@/lib/storage/types";
@@ -10,7 +10,7 @@ import { fillPrompt, matchPrompts, STARTERS, type SavedPrompt } from "@/lib/app/
 import { PromptMenu } from "./PromptMenu";
 import { aiColor, brandName } from "@/lib/models/brands";
 import { AiSwitcher } from "./AiSwitcher";
-import { Menu, type MenuItem } from "./ui";
+import { IconButton, Menu, type MenuItem } from "./ui";
 
 /** Reads one picked file as text. Throws a message to show if it is too big. */
 export async function readFile(file: File): Promise<string> {
@@ -45,17 +45,20 @@ export function FileInput({ onFiles, multiple = true, label = "Add file", childr
   );
 }
 
+export type Attached = { id: string; name: string; /** Shown when the AI won't get all of it. */ note?: string | undefined };
+
 type Props = {
   value: string; onChange: (text: string) => void; onSend: () => void;
   modelId: string; onModel: (id: string) => void; blockedProviders?: string[];
   running?: boolean; onStop?: () => void;
   onFiles?: (files: File[]) => void;
   onApps?: () => void;
+  /** Files waiting to go with this message. */ attached?: Attached[]; onDetach?: (id: string) => void;
   warning?: ReactNode; blocked?: boolean; note?: ReactNode; tools?: ReactNode; /** More choices for the + menu. */ extra?: MenuItem[]; /** Shown at the top of the box. */ above?: ReactNode; /** How many messages sending uses. */ uses?: number; splitBetween?: string[] | undefined;
 };
 
 /** The message box. */
-export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, onApps, warning, blocked, note, tools, extra = [], above, uses = 1, splitBetween }: Props) {
+export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, onApps, attached = [], onDetach, warning, blocked, note, tools, extra = [], above, uses = 1, splitBetween }: Props) {
   const models = useWs((s) => s.models);
   const [over, setOver] = useState(false);
   const noAi = models?.length === 0;
@@ -94,6 +97,17 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
         onDrop={(e) => { if (!onFiles) return; setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); onFiles([...e.dataTransfer.files]); } }}>
         {prompts && <PromptMenu id={listId} prompts={prompts} active={active} onPick={usePrompt} />}
         {above}
+        {attached.length > 0 && (
+          <ul aria-label="Attached files" className="flex max-h-[20dvh] flex-wrap gap-2 overflow-y-auto px-3 pt-3">
+            {attached.map((f) => (
+              <li key={f.id} className="flex max-w-full items-center gap-2 rounded-md border border-line bg-side pl-2.5 text-sm">
+                <FileText size={16} aria-hidden className="shrink-0 text-accent" />
+                <span className="min-w-0 py-1"><span className="block truncate font-medium">{f.name}</span>{f.note && <span className="block text-xs text-soft">{f.note}</span>}</span>
+                <IconButton label={`Remove ${f.name}`} icon={X} size={16} className="size-8" onClick={() => onDetach?.(f.id)} />
+              </li>
+            ))}
+          </ul>
+        )}
         <textarea ref={box} aria-controls={prompts ? listId : undefined} aria-activedescendant={prompts?.length ? `${listId}-${active}` : undefined} className="block max-h-[40dvh] min-h-14 w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-base outline-none [field-sizing:content] placeholder:text-soft" placeholder={current ? `Ask ${brandName(current.provider)}` : "Ask anything"} aria-label="Message" value={value} autoFocus
           onChange={(e) => { setActive(0); onChange(e.target.value); }}
           onKeyDown={(e) => {

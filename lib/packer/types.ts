@@ -33,6 +33,10 @@ export type PackInput = {
   notes: PackNote[];
   messages: PackMessage[];
   files: PackFile[];
+  /** Files to read from start to end, not only where words match. */
+  wholeFiles?: string[];
+  /** Files that were just attached. Read from start to end when no word in them matches. */
+  newFiles?: string[];
   newMessage: string;
   /** Extra instructions for this one message, like a skill. Sent near the end, so the start stays the same. */
   extras?: PackExtra[];

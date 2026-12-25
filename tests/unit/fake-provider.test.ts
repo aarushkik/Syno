@@ -1,3 +1,4 @@
+import { sampleAnswer } from "@/lib/providers/samples";
 import { describe, expect, it } from "vitest";
 import type { ChatErrorCode, ChatEvent, ChatRequest } from "@/lib/contract";
 import { createFakeProvider } from "@/lib/providers/fake";
@@ -79,6 +80,10 @@ describe("sample answers", () => {
       expect(text).toMatch(/demo answer/);
       expect(text).toMatch(new RegExp(`${name} didn't write it|not a real one`));
     }
+  });
+  it("mentions earlier messages only when there were some, not for a file", () => {
+    expect(sampleAnswer("Claude", "anything", [{ role: "user", content: "Background for my next message. notes.md: hello" }])).not.toContain("Earlier messages");
+    expect(sampleAnswer("Claude", "anything", [{ role: "user", content: "hi" }, { role: "assistant", content: "hello" }])).toContain("Earlier messages");
   });
   it("different AIs answer the examples differently", async () => {
     const answers = await Promise.all(["demo/quick", "demo/thinker", "demo/tiny"].map(async (modelId) => JSON.stringify(await run(createFakeProvider({ delayMs: 0 }), request({ modelId, messages: [{ role: "user", content: questions[0]! }] })))));

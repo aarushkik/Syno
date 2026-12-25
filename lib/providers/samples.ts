@@ -76,7 +76,7 @@ function followUp(question: string, earlier: Said[]): string | undefined {
 /** The answer the preview shows for a question, given what was said before it. */
 export function sampleAnswer(name: string, question: string, earlier: Said[] = []): string {
   const found = TOPICS.find(([about]) => about.test(question))?.[1][familyOf(name)] ?? followUp(question, earlier);
-  if (!found) return `This is a **demo answer**, not a real one. When ${name} is connected, its reply to your question will show up here.${earlier.length ? ` Earlier messages from this chat were sent along, so ${name} would know what you're talking about.` : ""}`;
+  if (!found) return `This is a **demo answer**, not a real one. When ${name} is connected, its reply to your question will show up here.${earlier.some((m) => !m.content.startsWith("Background for my next message.")) ? ` Earlier messages from this chat were sent along, so ${name} would know what you're talking about.` : ""}`;
   // Lines of a poem need two spaces at the end to stay separate.
   return `${found.replace(/([^\n|])\n(?=[^\n|\d-])/g, "$1  \n")}\n\n*This is a demo answer, written as an example. ${name} didn't write it.*`;
 }

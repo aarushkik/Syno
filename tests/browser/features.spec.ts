@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, chatMenu, menu, messageMenu, modelButton, openPanel, panel, pickModel, questions, send, sideList, startEmptyChat, watchRequests } from "./helpers";
+import { answers, chatMenu, menu, messageMenu, modelButton, openPanel, panel, pickModel, questions, send, sideList, startEmptyChat, textOf, watchRequests } from "./helpers";
 
 test("edit a question, flip between versions, and regenerate with another model", async ({ page }) => {
   const requests = watchRequests(page);
@@ -186,4 +186,31 @@ test("the AIs are always in view, and one click switches between them", async ({
   // A split prompt lights up the AIs it will use.
   await page.getByLabel("Message", { exact: true }).fill("Explain photosynthesis. Solve 3x + 5 = 20. Write a haiku about snow.");
   await expect(page.getByRole("group", { name: /^Your prompt is split/ }).locator("[aria-pressed=true]")).toHaveCount(3);
+});
+
+test("a file can be attached on the start page, is shown with the message, and is read", async ({ page }) => {
+  const requests = watchRequests(page);
+  const file = (name: string, text: string) => ({ name, mimeType: "text/plain", buffer: Buffer.from(text) });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("menuitem", { name: "Upload a file" }).click();
+  await (await chooser).setFiles([file("notes.md", "The test is on January 8."), file("wrong.txt", "not this one"), file("essay.pdf", "x")]);
+  await expect(page.getByRole("alert").filter({ hasText: "essay.pdf can't be read yet" })).toBeVisible();
+  const chips = page.getByRole("list", { name: "Attached files" });
+  await expect(chips.getByRole("listitem")).toHaveText(["notes.md", "wrong.txt"]);
+  await chips.getByRole("button", { name: "Remove wrong.txt" }).click();
+  await send(page, "When is my test?");
+  await expect(questions(page)).toContainText("notes.md");
+  expect(textOf(requests[0])).toContain("January 8");
+  expect(textOf(requests[0])).not.toContain("not this one");
+  // The file went with that message, so it isn't waiting any more.
+  await expect(chips).toHaveCount(0);
+  await page.locator("main input[aria-label='Add file']").setInputFiles(file("long.txt", Array.from({ length: 1500 }, (_, i) => `Line ${i} about river towns and their trade in copper.`).join("\n\n")));
+  await page.getByLabel("Message", { exact: true }).fill("Summarize this");
+  await expect(chips).toContainText(/Too long to send whole: about \d+% goes/);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(textOf(requests[1])).toContain("Line 0 ");
+  expect(textOf(requests[1])).toContain("Line 1499 ");
 });

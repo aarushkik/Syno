@@ -22,6 +22,8 @@ type Props = {
   versions: Message[] | undefined;
   /** The color of the line beside this message, and of the line above it. */
   thread: string; threadBefore: string;
+  /** Names of the files added with this message. */
+  files: string;
   switched: boolean; pins: Pin[]; models: ModelInfo[] | null; busy: boolean;
   /** This is the latest answer. */
   last: boolean;
@@ -33,7 +35,7 @@ type Props = {
 const number = (n: number) => n.toLocaleString("en-US");
 
 export const MessageItem = memo(function MessageItem(p: Props) {
-  const { message, versions = [], switched, thread, threadBefore, pins, models, busy, last } = p;
+  const { message, versions = [], files, switched, thread, threadBefore, pins, models, busy, last } = p;
   const { content, error, role, status } = message;
   const body = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState("");
@@ -112,6 +114,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
             {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
           </h2>
         )}
+        {files && <p className="mb-1.5 flex max-w-full items-center gap-1.5 text-sm text-soft"><FileText size={15} aria-hidden className="shrink-0" /><span className="sr-only">With </span><span className="truncate">{files}</span></p>}
         {message.parts ? <div ref={body} className="wrap-anywhere"><PartsView message={message} models={models} busy={busy} last={last} onRetry={(part, modelId) => p.onRetryPart(message.id, part, modelId)} /></div>
           : content ? <div ref={body} className={user ? "w-fit whitespace-pre-wrap rounded-lg bg-accent-soft px-4 py-2.5 wrap-anywhere" : "prose wrap-anywhere"}>{user ? content : <Markdown text={shown} />}</div>
           : streaming ? <p className="waiting flex items-center gap-1 py-2 text-soft" aria-label="Waiting for the answer"><span className="size-2 rounded-full bg-accent" /><span className="size-2 rounded-full bg-accent" /><span className="size-2 rounded-full bg-accent" /></p>

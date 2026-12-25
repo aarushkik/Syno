@@ -320,3 +320,25 @@ describe("keyword search", () => {
     expect(rank("東京の天気", ["明日の東京は雨", "abc"])[0]).toBeGreaterThan(0);
   });
 });
+
+describe("reading a whole file", () => {
+  const long = { id: "f", name: "essay.txt", text: Array.from({ length: 1500 }, (_, i) => `Paragraph ${i}: the river towns traded grain and copper for generations.`).join("\n\n"), blockedModels: [] };
+  const found = (r: PackResult) => [...all(r).matchAll(/Paragraph (\d+)/g)].map((m) => Number(m[1]));
+  it("a file too big to send is read from start to end, with even gaps, and says so", () => {
+    const r = pack(input({ files: [long], newMessage: "Summarize this", wholeFiles: ["f"] }));
+    const seen = found(r);
+    expect(total(r)).toBeLessThanOrEqual(r.limit);
+    expect(total(r)).toBeGreaterThan(r.limit * 0.7);
+    expect(seen[0]).toBe(0);
+    expect(seen.at(-1)).toBe(1499);
+    expect(Math.max(...seen.map((n, i) => (i ? n - seen[i - 1]! : 0)))).toBeLessThan(150);
+    expect(r.report.find((i) => i.kind === "file" && i.sent)?.reason).toContain("Spread across the file");
+  });
+  it("without that, only the parts that match are sent", () => {
+    expect(found(pack(input({ files: [long], newMessage: "Summarize this" }))).length).toBeLessThan(40);
+  });
+  it("never sends a removed or blocked file this way", () => {
+    expect(found(pack(input({ files: [long], wholeFiles: ["f"], removed: ["f"] })))).toEqual([]);
+    expect(found(pack(input({ files: [{ ...long, blockedModels: ["big"] }], wholeFiles: ["f"] })))).toEqual([]);
+  });
+});

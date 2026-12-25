@@ -271,6 +271,21 @@ export function pack(input: PackInput): PackResult {
         tryBackground(parts[0], cap, "The start of the file. No part matched your words.");
     }
   };
+  /** Reads files from start to end. When one doesn't fit, takes parts spread evenly, including the first and last. */
+  const readThrough = (cap: number) => {
+    const matched = new Set(scored.flatMap((c) => (c.section ? [c.section.file.id] : [])));
+    const ids = new Set([...(input.wholeFiles ?? []), ...(input.newFiles ?? []).filter((id) => !matched.has(id))]);
+    const files = [...ids].map((id) => usable.filter((s) => s.file.id === id && !copies.has(s.id) && !chosen.has(s))).filter((parts) => parts.length);
+    files.forEach((parts, i) => {
+      // Files share the room that is left.
+      const room = (cap - used - backgroundCost) / (files.length - i);
+      const cost = parts.reduce((n, s) => n + estimateTokens(fileBlock(s, s, s.text)) + 1, 0) / parts.length;
+      const count = Math.min(parts.length, Math.max(1, Math.floor(room / cost)));
+      const whole = count === parts.length;
+      for (let k = 0; k < count; k++)
+        tryBackground(parts[count === 1 ? 0 : Math.round((k * (parts.length - 1)) / (count - 1))]!, cap, whole ? "The whole file is sent." : "Spread across the file, because all of it doesn't fit.");
+    });
+  };
   const addForced = (addMessage: typeof tryKeep, forcedReserve = 0) => {
     for (const e of available)
       if (forced.has(e.message.id) && !kept.has(e.message.id) && !addMessage(e, limit, "You chose to include it."))
@@ -300,6 +315,7 @@ export function pack(input: PackInput): PackResult {
       useSummary(previous.summary ?? []);
       for (const e of steady) tryKeep(e, limit, old.has(e.message.id) ? "Kept from before, so the start stays the same." : "Added since the last trim.");
       addForced(tryBackground);
+      readThrough(limit);
       addMatches(Math.min(limit, Math.max(limit * PACK_TO, base + limit * CHANGING_SHARE)), tryBackground);
       return done(previous);
     }
@@ -318,6 +334,7 @@ export function pack(input: PackInput): PackResult {
       break;
     }
   }
+  readThrough(limit - summaryRoom);
   addMatches(target, tryKeep);
   // Use what is left for the next most recent messages.
   for (const e of available.toReversed()) {
