@@ -2,7 +2,7 @@
 
 **Read this first, whichever AI or person you are.** It holds the plan, the current state, and the rules, so everyone works from the same picture. It is written to stand alone: you can also paste or upload it to an AI that can't see the repo.
 
-Last checked against the code: 2026-12-24, `launch-features` at `64fc700` and `main` at `8b223fa`.
+Last checked against the code: 2026-12-25, `launch-features` at `a6f144c` and `main` at `8b223fa`.
 
 If sources disagree:
 
@@ -41,7 +41,7 @@ Changing words people read is safe. These need a planned migration, because a pl
 
 ## Where things stand
 
-**Start from `launch-features`, not `main`.** It contains all of `main` plus 26 commits, and it isn't merged yet. Many features below don't exist on `main`.
+**Start from `launch-features`, not `main`.** It contains all of `main` plus more than 30 commits, and it isn't merged yet. Many features below don't exist on `main`.
 
 The website works from start to finish with **sample answers only**. The models labeled ChatGPT, Claude, and Gemini are a built-in demo. **No real AI is connected**, and there are no accounts, no database, and no deployment.
 
@@ -58,9 +58,9 @@ Status is for `launch-features`. "Demo" means it works, but only with sample ans
 | 05 | Automatic model choice | MVP basic | Demo, called "Pick for me". Plain rules, no AI |
 | 06 | Limits and failover | MVP | Demo. With "Pick for me", one other AI finishes if the first runs out or breaks. Otherwise the user clicks to continue. No checkpoints |
 | 07 | Projects and files | MVP | Done for text, PDF, Word, and PowerPoint files, in one browser. No scans or pictures |
-| 08 | Cross-model memory | MVP basic | Partly. Notes and pins by hand, plus an automatic summary. No memory records with sources |
+| 08 | Cross-model memory | MVP basic | Partly. Notes and pins by hand, plus an automatic summary that keeps short versions of plans you said yes to. No memory records with sources |
 | 09 | Context retrieval | MVP basic | Partly. Matches words, not meanings |
-| 10 | Token savings and caching | MVP metrics | Partly. Estimates only |
+| 10 | Token savings and caching | MVP metrics | Partly. Four saving levels, including off. Estimates only |
 | 11 | Quality checks | MVP basic | Mostly not started. Answer length and side-by-side comparison exist |
 | 12 | Automatic skills | MVP initial | Done with rules. Skills are instructions only, with no tools |
 | 13 | Tools and MCP | Beta | Not started. Connectors only add text: GitHub is real, the other six are samples |
@@ -73,7 +73,7 @@ Status is for `launch-features`. "Demo" means it works, but only with sample ans
 | 20 | Skill marketplace | Later | Not started |
 | 21 | Teams | Later | Not started |
 
-Also built, beyond the PRD: splitting a prompt across models, Handoff (copy a chat to any AI app) with Paste answer back, bringing in chats from Claude and ChatGPT, a browser extension, Write like me, saved prompts, and a holiday look.
+Also built, beyond the PRD: splitting a prompt across models, Handoff (copy a chat, open the other AI, and paste its answer back), bringing in chats from Claude and ChatGPT, a browser extension, search that forgives typos, Write like me, saved prompts, and a holiday look.
 
 ## The plan
 
@@ -81,7 +81,7 @@ The order matters: each step needs the one before it. **Decided** came from the 
 
 1. **Agree on one base (Proposed).** Merge `launch-features` into `main`, then finish the rename.
 2. **Connect one real AI safely (Decided; the safety steps are Proposed).** Before a real key is added, require sign-in on `/api/chat` and limit spending on the server. Start with one provider, then prove a real switch between two companies.
-3. **Fix continuity (Proposed).** See the first known problem below. Test with real models, not only word matching.
+3. **Finish continuity (Proposed).** Short plans the user said yes to are now kept. Long plans and other languages still aren't: see the first known problem below. Test with real models, not only word matching.
 4. **Accounts, a database, and sync (Proposed order).** Mobile and desktop need this, or each device has its own separate chats.
 5. **Mobile and desktop apps (Decided; how is Open).** See the next section.
 6. **Then** memory with sources, quality checks, and a narrow coding workflow.
@@ -107,12 +107,12 @@ Until step 3 is done, prefer finishing the core over adding features.
 
 ## Known problems
 
-Found by reading and running the code on 2026-12-24. Remove each one when it is fixed.
+Found by reading and running the code, last on 2026-12-25. Remove each one when it is fixed.
 
-1. **An agreed plan can be lost when switching models.** Once a chat is trimmed, the automatic summary keeps only the *user's* sentences. In a test of 123 messages on the default saving level, "Yes, do it that way" was sent, but the AI's plan it referred to was not, unless the new question shared words with it. Pinning avoids this. (`lib/packer/summary.ts`)
-2. **Big models are held to small limits.** Requests stop at 24,000, 12,000, or 6,000 tokens by saving level, even for a model with room for 400,000. There is no "send everything" option. (`LEVEL_LIMITS` in `lib/packer/index.ts`)
+1. **Long plans still lose their details when a chat is trimmed.** A plan the user said yes to is now kept, but cut to about 600 characters. In a test on the default saving level, a short plan was kept, but none of the 12 key details in a 12-step plan were. The rules also know only English: the same yes in Spanish or Japanese kept nothing. So did "Yes, but use MySQL instead". Pinning the plan, or turning token saving off, avoids this. (`lib/packer/agreed.ts`)
+2. **Big models are held to small limits by default.** Requests stop at 24,000, 12,000, or 6,000 tokens by saving level, even for a model with room for 400,000. The default is 12,000. Turning token saving off in Settings allows as much as the model has room for, but the user has to know to do it. (`LEVEL_LIMITS` in `lib/packer/index.ts`)
 3. **The server has no sign-in or limits.** Anyone who can reach it can use `/api/chat`, including others on the same Wi-Fi. This is harmless with sample answers. With a real key, strangers could spend the owner's money.
-4. **Token counts are guesses** (characters divided by 4). They run low for Japanese and Chinese, so the spending limit can too.
+4. **Token counts are guesses.** They now allow for other alphabets, including Chinese, Japanese, and Korean, but haven't been compared with any real AI's count. The spending limit depends on them.
 5. **No proof of answer quality.** `COMPARISON.md` measures whether a fact was *included*, in 12 invented chats. It found 138 of 144. No real model has been tested.
 
 ## Decisions
@@ -121,10 +121,11 @@ Add new ones at the top, with a date. Don't delete old ones: mark them replaced.
 
 | Date | Decision | Status |
 | --- | --- | --- |
+| 2026-12-25 | Token saving can be turned off. Balanced stays the default | In the code |
+| 2026-12-24 | With "Pick for me", one other AI may finish an answer when the first runs out or breaks. Never after a refusal, and never a paid model without permission | In the code |
 | 2026-12-24 | Syno will also be a mobile app and a desktop app, with the same purpose. Replaces the PRD's open question about native apps | Decided |
 | 2026-12-24 | This file is the shared plan for every AI and person | Decided |
 | 2026-12 | The product is called Syno, not Syntavi | Decided |
-| 2026-12-24 | With "Pick for me", one other AI may finish an answer when the first runs out or breaks. Never after a refusal, and never a paid model without permission | In the code |
 | 2026-12 | Choosing, trimming, splitting, and summarizing use plain rules, never a hidden AI request | In the code |
 | 2026-12 | The website talks to AIs only through `lib/contract.ts` | In the code |
 
