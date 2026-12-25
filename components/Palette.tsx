@@ -29,13 +29,13 @@ export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn
 
   const dark = () => document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
   const actions: Entry[] = [
-    { key: "new", group: "Do", label: "New chat", icon: MessageSquarePlus, act: () => run(ws.createChat(null).then((c) => go(`/chat/${c.id}`))) },
-    { key: "bring", group: "Do", label: "Bring in from Claude or another AI", icon: ArrowDownToLine, act: onBringIn },
-    { key: "theme", group: "Do", label: "Switch light and dark", icon: Moon, act: () => run(ws.updateSettings({ theme: dark() ? "light" : "dark" })) },
-    { key: "connectors", group: "Do", label: "Open connectors", icon: Plug, act: () => go("/connectors") },
-    { key: "style", group: "Do", label: "Open Write like me", icon: PenLine, act: () => go("/style") },
-    { key: "usage", group: "Do", label: "Open usage", icon: ChartNoAxesColumn, act: () => go("/usage") },
-    { key: "settings", group: "Do", label: "Open settings", icon: Settings, act: () => go("/settings") },
+    { key: "new", group: "Actions", label: "New chat", icon: MessageSquarePlus, act: () => run(ws.newChat(null).then((c) => go(`/chat/${c.id}`))) },
+    { key: "bring", group: "Actions", label: "Bring in from Claude or another AI", icon: ArrowDownToLine, act: onBringIn },
+    { key: "theme", group: "Actions", label: "Switch light and dark", icon: Moon, act: () => run(ws.updateSettings({ theme: dark() ? "light" : "dark" })) },
+    { key: "connectors", group: "Actions", label: "Open connectors", icon: Plug, act: () => go("/connectors") },
+    { key: "style", group: "Actions", label: "Open Write like me", icon: PenLine, act: () => go("/style") },
+    { key: "usage", group: "Actions", label: "Open usage", icon: ChartNoAxesColumn, act: () => go("/usage") },
+    { key: "settings", group: "Actions", label: "Open settings", icon: Settings, act: () => go("/settings") },
   ];
   const recent = chats.toSorted((a, b) => b.updatedAt - a.updatedAt);
   const titled = recent.filter((c) => matches(c.title));
@@ -58,7 +58,7 @@ export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn
             <section key={group} aria-label={group}>
               <h3 className="px-2.5 pb-1 pt-3 text-xs font-bold text-soft">{group}</h3>
               {items.map((e) => (
-                <button key={e.key} type="button" data-entry className="flex min-h-10 w-full items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover" onClick={() => { onClose(); e.act(); }}>
+                <button key={e.key} type="button" data-entry className={`flex min-h-10 w-full items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover ${e === entries[0] ? "bg-hover" : ""}`} onClick={() => { onClose(); e.act(); }}>
                   <e.icon size={16} aria-hidden className="shrink-0 text-soft" /><span className="min-w-0 flex-1"><span className="block truncate">{e.label}</span>{e.hint && <span className="block truncate text-xs text-soft">{e.hint}</span>}</span>
                 </button>
               ))}

@@ -7,9 +7,9 @@ import { Modal } from "./Modal";
 
 function Chip({ name, help, onOff }: { name: string; help: string; onOff: () => void }) {
   return (
-    <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-accent-soft pl-3 pr-1 text-sm text-accent max-sm:max-w-32" title={help}>
+    <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md bg-accent-soft pl-3 pr-1 text-sm text-accent max-sm:max-w-32" title={help}>
       <span className="truncate">{name}</span>
-      <button type="button" aria-label={`Turn off ${name}`} className="inline-flex size-6 items-center justify-center rounded-full hover:bg-hover" onClick={onOff}><X size={14} aria-hidden /></button>
+      <button type="button" aria-label={`Turn off ${name}`} className="inline-flex size-6 items-center justify-center rounded-sm hover:bg-hover" onClick={onOff}><X size={14} aria-hidden /></button>
     </span>
   );
 }

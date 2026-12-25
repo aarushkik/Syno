@@ -41,7 +41,7 @@ export function UsagePage() {
     <Page title="Usage">
       <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
         {[["Messages today", `${today.requests}`], ["Messages this month", `${month.requests}`], ["Cost this month", cost(month)], ["Failed this month", `${month.failed}`]].map(([name, value]) => (
-          <div key={name}><dt className="text-sm text-soft">{name}</dt><dd className="text-xl font-bold">{value}</dd></div>
+          <div key={name}><dt className="text-sm text-soft">{name}</dt><dd className="font-serif text-2xl font-semibold">{value}</dd></div>
         ))}
       </dl>
 
@@ -49,15 +49,17 @@ export function UsagePage() {
 
       <section aria-label="Token saving" className="mt-10">
         <h2 className="section-title">Tokens saved this month</h2>
-        <div className="mt-3 flex h-10 gap-0.5 overflow-hidden rounded-md bg-side" role="img" aria-label={`${about(share)}% of the text was sent.`}>
-          <span className="bg-accent" style={{ width: `${share}%` }} />
-        </div>
+        {month.leftOut > 0 ? (
+          <div className="mt-3 flex h-10 gap-0.5 overflow-hidden rounded-md bg-side" role="img" aria-label={`${about(share)}% of the text was sent.`}>
+            <span className="bg-accent" style={{ width: `${share}%` }} />
+          </div>
+        ) : <p className="text-sm text-soft">Nothing left out yet. This grows with long chats and files.</p>}
         <dl className="mt-2 flex flex-wrap justify-between gap-4 text-sm">
           <div><dt className="text-soft">Sent to models</dt><dd className="text-lg font-bold">{about(month.sent)}</dd></div>
           <div className="sm:text-right"><dt className="text-soft">Left out, compared with sending everything</dt><dd className="text-lg font-bold">{about(month.leftOut)}</dd></div>
         </dl>
         <p className="mt-3 text-sm">
-          {month.repeated > 0 && `About ${month.repeated.toLocaleString("en-US")} of the tokens sent were the same start as the message before. Many companies store that part and charge less for it. `}{month.reported ? `Companies reported ${month.reportedInput.toLocaleString("en-US")} tokens in and ${month.reportedOutput.toLocaleString("en-US")} out, for ${month.reported} of ${month.requests} messages.` : "No company has reported its own numbers yet."}
+          {month.repeated > 0 && `About ${month.repeated.toLocaleString("en-US")} of the tokens sent were the same start as the message before. Many companies store that part and charge less for it. `}{preview ? "" : month.reported ? `Companies reported ${month.reportedInput.toLocaleString("en-US")} tokens in and ${month.reportedOutput.toLocaleString("en-US")} out, for ${month.reported} of ${month.requests} messages.` : "No company has reported its own numbers yet."}
         </p>
       </section>
 

@@ -35,8 +35,8 @@ export function SettingsPage({ section }: { section: string | undefined }) {
 
   return (
     <Page title="Settings">
-      <nav aria-label="Settings sections" className="sticky top-0 z-10 mt-5 flex flex-wrap gap-x-1 border-b border-line bg-page">
-        {TABS.map(([id, name]) => <a key={id} href={`#/settings/${id}`} aria-current={tab === id ? "page" : undefined} className={`-mb-px flex min-h-11 items-center border-b-[3px] px-3 text-sm max-sm:px-2 ${tab === id ? "border-accent font-semibold" : "border-transparent text-soft hover:text-ink"}`}>{name}</a>)}
+      <nav aria-label="Settings sections" className="mt-5 flex flex-wrap gap-x-1 border-b border-line">
+        {TABS.map(([id, name]) => <a key={id} href={`#/settings/${id}`} aria-current={tab === id ? "page" : undefined} className={`-mb-px flex min-h-11 items-center border-b-[3px] px-3 text-sm max-sm:px-2 ${tab === id ? "border-ink font-bold" : "border-transparent text-soft hover:text-ink"}`}>{name}</a>)}
       </nav>
       {tab === "general" && (
         <section aria-label="General" className="py-6">

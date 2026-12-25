@@ -1,5 +1,5 @@
 "use client";
-import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Lightbulb, PenLine, Pencil, ReceiptText, Trash2, FolderInput } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Lightbulb, MessageSquarePlus, PenLine, Pencil, ReceiptText, Trash2, FolderInput } from "lucide-react";
 import { use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { download, exportChatMarkdown, safeFileName } from "@/lib/app/export";
 import { EXAMPLE_TITLE } from "@/lib/app/sample";
@@ -12,6 +12,7 @@ import { formatCost } from "@/lib/models/cost";
 import { estimateTokens } from "@/lib/packer/tokens";
 import { AUTO } from "@/lib/router";
 import type { Message, Pin, Scope, StoredFile } from "@/lib/storage/types";
+import { Braid } from "./Braid";
 import { addFiles, Composer, DemoNote } from "./Composer";
 import { followUps } from "@/lib/app/follow-ups";
 import { planSplit } from "@/lib/split";
@@ -28,7 +29,7 @@ import { Header, Shell } from "./Shell";
 import { MoveChat } from "./MoveChat";
 import { DeleteChat } from "./Sidebar";
 import { SidePanel } from "./SidePanel";
-import { Menu } from "./ui";
+import { IconButton, Menu } from "./ui";
 
 const NO_MESSAGES: Message[] = [];
 const NO_PINS: Pin[] = [];
@@ -149,7 +150,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
         <Header>
           <div className="min-w-0 flex-1">
             {project && <a href={`#/project/${project.id}`} className="block min-h-6 w-fit max-w-full truncate px-2 pt-1 text-xs text-accent hover:underline">{project.name}</a>}
-            <h1 className="flex min-w-0 text-base font-semibold">
+            <h1 className="flex min-w-0 font-serif text-lg font-semibold">
               <Menu label={`Chat options for ${chat.title}`} align="start" className="flex min-w-0 max-w-full items-center gap-1 rounded-sm px-2 py-0.5 hover:bg-hover" items={[
                 { label: "Rename", icon: Pencil, onSelect: () => setAsking("rename") },
                 { label: "Move to a project", icon: FolderInput, disabled: running, onSelect: () => setAsking("move") },
@@ -164,14 +165,16 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
               ]}><span className="truncate">{chat.title}</span><ChevronDown size={16} aria-hidden className="shrink-0 text-soft" /></Menu>
             </h1>
           </div>
+          <IconButton label="Start a new chat" icon={MessageSquarePlus} className="lg:hidden" onClick={() => run(ws.newChat(null).then((c) => go(`/chat/${c.id}`)))} />
         </Header>
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-6" tabIndex={0} role="region" aria-label="Messages"
+        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-8 pt-6 [mask-image:linear-gradient(to_top,transparent,#000_24px)]" tabIndex={0} role="region" aria-label="Messages"
           onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
-          <div className="mx-auto max-w-3xl">
+          <div className={`chat-column mx-auto max-w-[50rem] ${loaded && !path.length ? "flex min-h-full flex-col justify-center" : ""}`}>
             {loaded && !path.length && (
-              <div className="arrive py-10">
-                <h2 className="text-xl font-bold">Ask anything</h2>
-                <p className="mt-2 max-w-xl text-soft">{models?.length === 0 ? "Type a question below, then choose Handoff to ask any AI app." : "Type a question below and press Send."}</p>
+              <div className="arrive mx-auto w-full max-w-2xl">
+                {models?.length !== 0 && <Braid active={(splitting ? splitting.parts.flatMap((p) => (p.planned.model ? [p.planned.model] : [])) : planned?.ok && draft.trim() ? [planned.model] : models?.filter((m) => m.id === chat.modelId) ?? []).map((m) => aiColor(m.provider, m.name))} />}
+                <h2 className="font-serif text-3xl font-semibold tracking-[-0.025em] max-sm:text-[2.125rem]">Ask anything</h2>
+                {models?.length === 0 && <p className="mt-2 max-w-xl text-soft">Type a question below, then choose Handoff to ask any AI app.</p>}
                 {project && <ProjectKnows id={project.id} scope={scope} />}
               </div>
             )}
@@ -183,14 +186,14 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
                 last={i === path.length - 1 && i > lastAsk} onRetry={onRetry} onRegenerate={onRegenerate} onEdit={onEdit} onPin={onPin} onBranch={onBranch} onVersion={onVersion} onRetryPart={onRetryPart} />;
             })}
             {ideas.length > 0 && (
-              <div className="arrive flex flex-wrap gap-2 pb-2 pl-7" role="group" aria-label="Ideas for your next message">
-                {ideas.map((idea) => <button key={idea} type="button" className="rounded-full border border-line px-3 py-1.5 text-sm text-soft hover:border-edge hover:bg-hover hover:text-ink" onClick={() => { run(ws.setDraft(id, idea)); document.querySelector<HTMLElement>("[aria-label=Message]")?.focus(); }}>{idea}</button>)}
+              <div className="arrive thread-indent flex flex-wrap gap-2 pb-2" role="group" aria-label="Ideas for your next message">
+                {ideas.map((idea) => <button key={idea} type="button" className="chip" onClick={() => { run(ws.setDraft(id, idea)); document.querySelector<HTMLElement>("[aria-label=Message]")?.focus(); }}>{idea}</button>)}
               </div>
             )}
           </div>
         </div>
         <p role="status" className="sr-only">{running ? "The AI is answering." : path.at(-1)?.role === "assistant" ? "The answer has ended." : ""}</p>
-        <div className="px-3 sm:px-4">
+        <div className="px-2 pb-2 sm:px-4 sm:pb-3">
           <Composer value={draft} onChange={(text) => run(ws.setDraft(id, text))} onSend={() => { follow.current = true; void act(splitting ? ws.sendSplit(id, draft, picks) : ws.send(id, draft)); }}
             modelId={chat.modelId} onModel={(modelId) => { setProblem(null); run(ws.setModel(id, modelId)); }} blockedProviders={project?.blockedProviders}
             running={running} onStop={() => ws.stop(id)} onFiles={(files) => act(addFiles(scope, files).then((p) => p || null))}
@@ -204,7 +207,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
             onDetach={(fileId) => run(chat.projectId ? ws.setChoice(id, fileId, "removed") : ws.deleteFile(scope, fileId))}
             warning={warning} blocked={!!stuck} uses={parts && splitting ? parts : 1} splitBetween={splitting?.parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : []))}
             above={plan && !running ? <SplitBar plan={plan} on={splitOn} picks={picks} blockedProviders={project?.blockedProviders} onPick={(part, modelId) => setPicks((now) => { const { [part]: _, ...rest } = now; return modelId ? { ...rest, [part]: modelId } : rest; })} /> : null}
-            note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Picked for you: {planned.model.name}.</> : <DemoNote />} />
+            note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Picked for you: {planned.model.name}. <DemoNote /></> : <DemoNote />} />
         </div>
       </main>
       <SidePanel side="right" label="What gets sent" open={panelOpen} onClose={closePanel}>

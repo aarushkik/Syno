@@ -33,7 +33,7 @@ export function SendPanel({ chat, scope, planned, noAi, soFar, parts, part, onPa
   const model = planned?.model;
   const heading = (
     <div className="flex items-start justify-between gap-2">
-      <h2 className="text-xl font-bold">What gets sent</h2>
+      <h2 className="font-serif text-xl font-semibold">What gets sent</h2>
       <IconButton label="Close" icon={X} className="-mr-2 -mt-1" onClick={onClose} />
     </div>
   );
@@ -83,14 +83,14 @@ export function SendPanel({ chat, scope, planned, noAi, soFar, parts, part, onPa
         const items = kinds.flatMap((kind) => going.filter((i) => i.kind === kind));
         return items.length > 0 && (
           <section key={title} aria-label={title}>
-            <h3 className="mt-6 border-b border-edge pb-1 text-sm font-bold">{title}</h3>
+            <h3 className="mt-6 border-b border-edge pb-1 font-serif text-sm font-semibold italic">{title}</h3>
             <List items={items} row={row} />
           </section>
         );
       })}
       {out.length > 0 && (
         <section aria-label="Staying here">
-          <h3 className="mt-6 border-b border-dashed border-edge pb-1 text-sm font-bold">Staying here <span className="font-normal text-soft">({out.length} not sent)</span></h3>
+          <h3 className="mt-6 border-b border-dashed border-edge pb-1 font-serif text-sm font-semibold italic">Staying here <span className="font-normal text-soft">({out.length} not sent)</span></h3>
           <List items={out} row={row} />
         </section>
       )}

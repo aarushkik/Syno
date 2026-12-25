@@ -83,7 +83,7 @@ export function App({ devMenu }: { devMenu: boolean }) {
   }), [wide, sidebarOpen, menu, panelOpen, panel]);
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
+    <div className="isolate flex h-dvh flex-col overflow-hidden">
       <a href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}
         className="btn-main absolute left-2 top-2 z-50 -translate-y-20 focus:translate-y-0">Skip to the chat</a>
       {problem && <p role="alert" className="border-b border-bad bg-bad-soft px-4 py-2 text-sm text-bad">{problem}</p>}

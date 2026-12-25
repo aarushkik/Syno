@@ -22,7 +22,7 @@ function describe(model: ModelInfo): string {
 const PREFERENCE = { economy: "saves money", balanced: "balances cost and quality", quality: "picks the strongest" };
 
 /** Lists every model by company, with search, favorites, and Auto. */
-export function ModelPicker({ value, onPick, blockedProviders = [], label = "Model", text }: { label?: string; /** Shown on the button instead of the model's name. */ text?: string; value: string; onPick: (id: string) => void; blockedProviders?: string[] }) {
+export function ModelPicker({ value, onPick, blockedProviders = [], label = "Model", text, className }: { label?: string; /** Replaces the usual look of the button. */ className?: string; /** Shown on the button instead of the model's name. */ text?: string; value: string; onPick: (id: string) => void; blockedProviders?: string[] }) {
   const models = useWs((s) => s.models);
   const { favorites, autoPreference, autoPaid } = useWs((s) => s.settings);
   const { id, trigger, pop, open, close } = usePopover();
@@ -51,8 +51,8 @@ export function ModelPicker({ value, onPick, blockedProviders = [], label = "Mod
   return (
     <>
       <button ref={trigger} type="button" popoverTarget={id} aria-haspopup="dialog" aria-expanded={open} aria-label={text ? `${text}, using ${name}` : `${label}: ${name}`} disabled={!models}
-        className="inline-flex min-h-9 min-w-0 max-w-full items-center gap-1.5 rounded-sm px-2 text-sm font-medium hover:bg-hover">
-        {!text && value === AUTO && <Sparkles size={16} aria-hidden className="shrink-0 text-accent" />}<span className="truncate">{text ?? name}</span><ChevronDown size={16} aria-hidden className="shrink-0 text-soft" />
+        className={className ?? "inline-flex min-h-9 min-w-0 max-w-full items-center gap-1.5 rounded-sm px-2 text-sm font-medium hover:bg-hover"}>
+        {!text && value === AUTO && <Sparkles size={16} aria-hidden className="shrink-0 text-accent" />}<span className="truncate">{text === "All models" ? <>All<span className="max-sm:hidden"> models</span></> : text ?? name}</span><ChevronDown size={16} aria-hidden className="shrink-0 text-soft" />
       </button>
       <div ref={pop} id={id} popover="auto" role="dialog" aria-label="Choose a model" className="pop w-[min(25rem,calc(100vw-16px))] flex-col overflow-hidden [&:popover-open]:flex" onKeyDown={arrowKeys(pop, "input, [data-option]:not(:disabled)")}>
         {open && (
@@ -69,7 +69,7 @@ export function ModelPicker({ value, onPick, blockedProviders = [], label = "Mod
               )}
               {groups.map(([provider, list]) => (
                 <section key={provider} aria-label={provider}>
-                  <h3 className="px-2.5 pb-1 pt-3 text-xs font-bold text-soft">{provider}</h3>
+                  {(list.length > 2 || provider === "Favorites") && <h3 className="kicker px-2.5 pb-1 pt-3">{provider}</h3>}
                   {list.map((m) => {
                     const blocked = blockedProviders.includes(m.provider);
                     const starred = favorites.includes(m.id);

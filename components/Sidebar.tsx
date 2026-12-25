@@ -12,7 +12,7 @@ import { AskName, Confirm } from "./Modal";
 import { MoveChat } from "./MoveChat";
 import { IconButton, Menu } from "./ui";
 
-const newChat = (projectId: string | null) => run(ws.createChat(projectId).then((c) => go(`/chat/${c.id}`)));
+const newChat = (projectId: string | null) => run(ws.newChat(projectId).then((c) => go(`/chat/${c.id}`)));
 const row = "flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm";
 
 export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
@@ -42,7 +42,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
   const chatRow = (chat: Chat, snippet?: string) => {
     const here = hash === `#/chat/${chat.id}`;
     return (
-      <li key={chat.id} className={`group flex items-center rounded-sm ${here ? "bg-hover" : "hover:bg-hover"}`}>
+      <li key={chat.id} className={`group flex items-center rounded-sm ${here ? "here bg-hover" : "hover:bg-hover"}`}>
         <a href={`#/chat/${chat.id}`} aria-current={here ? "page" : undefined} className={`${row} ${here ? "font-semibold" : ""}`}>
           <span className="min-w-0 flex-1"><span className="block truncate">{chat.title}</span>{snippet && <span className="block truncate text-xs font-normal text-soft">{snippet}</span>}</span>
           {running[chat.id] && <span className="size-2 shrink-0 animate-pulse rounded-full bg-accent" role="img" aria-label="Answering" />}
@@ -70,17 +70,18 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
   const archivedChats = sorted.filter((c) => c.archived && (!c.projectId || openIds.has(c.projectId)));
 
   return (
-    <nav aria-label="Projects and chats" className="flex min-h-0 flex-1 flex-col lg:w-[17rem]">
-      <div className="flex min-h-14 items-center gap-2 px-4">
+    <>
+    <nav aria-label="Projects and chats" className="spine flex min-h-0 flex-1 flex-col lg:w-[17rem]">
+      <div className="flex min-h-16 items-center gap-2.5 px-[18px] pt-1">
         <Logo />
-        <span className="text-lg font-bold">Syntavi</span>
+        <span className="font-serif text-[22px] font-bold tracking-[-0.01em]">Syntavi</span>
         {demo && <span className="badge" title="Answers are samples. No real AI is connected yet.">Preview</span>}
       </div>
       <div className="space-y-2 px-3 pb-2">
-        <button className="btn-main w-full" onClick={() => newChat(null)}><MessageSquarePlus size={18} aria-hidden />New chat</button>
+        <button className="btn w-full justify-start px-3 font-semibold" onClick={() => newChat(null)}><MessageSquarePlus size={18} aria-hidden />New chat</button>
         <div className="relative">
           <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-soft" />
-          <input type="search" className="field border-line py-1.5 pl-9 text-sm" placeholder="Search chats" aria-label="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" className="field border-line bg-transparent py-1.5 pl-9 text-sm" placeholder="Search chats" aria-label="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
@@ -91,15 +92,15 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
           </section>
         ) : (
           <>
-            {starred.length > 0 && <section aria-label="Starred" className="mt-2"><h2 className="flex items-center gap-1.5 px-2.5 pb-1 text-xs font-bold text-soft"><Star size={12} aria-hidden />Starred</h2><ul>{starred.map((c) => chatRow(c))}</ul></section>}
-            <div className="mt-2 flex items-center justify-between"><h2 className="px-2.5 text-xs font-bold text-soft">Projects</h2><IconButton label="New project" icon={FolderPlus} onClick={() => setDialog({ kind: "project" })} /></div>
+            {starred.length > 0 && <section aria-label="Starred" className="mt-2"><h2 className="kicker flex items-center gap-1.5 px-2.5 pb-1"><Star size={12} aria-hidden />Starred</h2><ul>{starred.map((c) => chatRow(c))}</ul></section>}
+            <div className="mt-2 flex items-center justify-between"><h2 className="kicker px-2.5">Projects</h2><IconButton label="New project" icon={FolderPlus} onClick={() => setDialog({ kind: "project" })} /></div>
             {open.map((project) => {
               const inside = sorted.filter((c) => c.projectId === project.id && !c.archived && !c.starred);
               const shut = closed.includes(project.id);
               const here = hash === `#/project/${project.id}`;
               return (
                 <section key={project.id} aria-label={project.name}>
-                  <div className={`flex items-center rounded-sm ${here ? "bg-hover" : "hover:bg-hover"}`}>
+                  <div className={`flex items-center rounded-sm ${here ? "here bg-hover" : "hover:bg-hover"}`}>
                     <button type="button" className="icon-btn w-7" aria-label={shut ? `Show chats in ${project.name}` : `Hide chats in ${project.name}`} aria-expanded={!shut} onClick={() => setClosed(shut ? closed.filter((x) => x !== project.id) : [...closed, project.id])}>
                       <ChevronRight size={16} aria-hidden className={`transition-transform ${shut ? "" : "rotate-90"}`} />
                     </button>
@@ -110,10 +111,10 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
                 </section>
               );
             })}
-            <h2 className="mt-4 px-2.5 pb-1 text-xs font-bold text-soft">Chats</h2>
+            {(loose.length > 0 || !sorted.length) && <h2 className="kicker mt-5 px-2.5 pb-1">Chats</h2>}
             {loose.length ? chatGroups(loose).map((g) => (
               <section key={g.title} aria-label={g.title} className="mb-2"><h3 className="px-2.5 py-0.5 text-xs text-soft">{g.title}</h3><ul>{g.chats.map((c) => chatRow(c))}</ul></section>
-            )) : <p className="px-2.5 py-1 text-xs text-soft">Your chats show up here.</p>}
+            )) : !sorted.length && <p className="px-2.5 py-1 text-xs text-soft">Your chats show up here.</p>}
             {archivedProjects.length + archivedChats.length > 0 && (
               <details className="mt-4">
                 <summary className="px-2.5 py-1 text-xs font-bold text-soft">Archived ({archivedProjects.length + archivedChats.length})</summary>
@@ -137,12 +138,14 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
           ...(devMenu ? [null, { label: "Test errors", icon: Bug, onSelect: () => setDialog({ kind: "dev" }) }] : []),
         ]}><Ellipsis size={18} aria-hidden className="text-soft" />More</Menu>
       </div>
+    </nav>
+      {/* Outside the list, so they use the page's colors. */}
       {dialog?.kind === "project" && <AskName title="New project" label="Project name" action="Create project" onClose={() => setDialog(null)} onSave={(name) => run(ws.createProject(name).then((p) => go(`/project/${p.id}`)))} />}
       {dialog?.kind === "dev" && <DevMenu onClose={() => setDialog(null)} />}
       {dialog?.kind === "rename" && <AskName title="Rename chat" label="Chat name" initial={dialog.chat.title} action="Rename" onClose={() => setDialog(null)} onSave={(name) => run(ws.renameChat(dialog.chat.id, name))} />}
       {dialog?.kind === "move" && <MoveChat chat={dialog.chat} onClose={() => setDialog(null)} />}
       {dialog?.kind === "delete" && <DeleteChat chat={dialog.chat} onClose={() => setDialog(null)} />}
-    </nav>
+    </>
   );
 }
 

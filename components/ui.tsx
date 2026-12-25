@@ -36,7 +36,7 @@ export function usePopover(align: "start" | "end" = "start") {
       const { offsetWidth: w, offsetHeight: h } = el;
       const below = innerHeight - t.bottom - gap - edge, above = t.top - gap - edge;
       const down = below >= h || below >= above;
-      el.style.maxHeight = `${Math.max(120, Math.min(480, down ? below : above))}px`;
+      el.style.maxHeight = `${Math.max(120, Math.min(560, down ? below : above))}px`;
       el.style.left = `${Math.max(edge, Math.min(innerWidth - w - edge, align === "end" ? t.right - w : t.left))}px`;
       el.style.top = down ? `${t.bottom + gap}px` : "auto";
       el.style.bottom = down ? "auto" : `${innerHeight - t.top + gap}px`;
@@ -106,9 +106,9 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>
-      <div className="inline-flex max-w-full flex-wrap rounded-md border border-line bg-side p-1">
+      <div className="inline-flex max-w-full flex-wrap overflow-hidden rounded-md border border-edge bg-raised">
         {options.map(([option, text]) => (
-          <label key={option} className="relative flex min-h-9 items-center rounded-sm px-3.5 text-sm font-medium text-soft hover:text-ink has-checked:bg-raised has-checked:text-ink has-checked:shadow-[0_0_0_1px_var(--line)] has-focus-visible:outline-2 has-focus-visible:outline-accent">
+          <label key={option} className="relative flex min-h-9 items-center px-4 text-sm font-medium text-soft not-first:border-l not-first:border-line hover:text-ink has-checked:bg-accent has-checked:font-semibold has-checked:text-on-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-[-4px] has-focus-visible:outline-edge">
             <input type="radio" name={name} className="absolute inset-0 opacity-0" checked={value === option} onChange={() => onChange(option)} />
             {text}
           </label>

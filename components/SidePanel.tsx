@@ -32,14 +32,14 @@ export function SidePanel({ side, label, open, onClose, children }: { side: "lef
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when it opens or closes
   }, [covering]);
 
-  const place = side === "left" ? "left-0 w-[min(18rem,88vw)] lg:w-[17rem] border-r" : "right-0 w-[min(24rem,94vw)] lg:w-[22rem] border-l";
+  const place = side === "left" ? "left-0 w-[min(18rem,88vw)] lg:w-[17rem] bg-[var(--spine)]" : "right-0 w-[min(24rem,94vw)] lg:w-[22rem] border-l bg-side";
   // Hidden on a phone: moved off the screen. Hidden on a computer: pulled out of the row, so the chat gets the space.
   const away = side === "left" ? "invisible max-lg:-translate-x-full lg:-ml-[17rem]" : "invisible max-lg:translate-x-full lg:-mr-[22rem]";
   return (
     <>
       {covering && <div className="fixed inset-0 z-30 bg-black/50" onClick={onClose} aria-hidden />}
       <aside ref={ref} aria-label={label} inert={!open} {...(covering ? { role: "dialog", "aria-modal": true } : {})}
-        className={`slide fixed inset-y-0 z-40 flex shrink-0 flex-col overflow-hidden border-line bg-side lg:static lg:z-auto ${place} ${open ? "" : away}`}>
+        className={`slide fixed inset-y-0 z-40 flex shrink-0 flex-col overflow-hidden border-line lg:static lg:z-auto ${place} ${open ? "" : away}`}>
         {children}
       </aside>
     </>

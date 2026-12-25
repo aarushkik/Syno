@@ -188,7 +188,7 @@ test("every empty screen says what to do next", async ({ page }) => {
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByText("No files yet. Choose Add file.")).toBeVisible();
   await page.getByRole("button", { name: "New chat in this project" }).click();
-  await expect(page.getByText("Type a question below")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ask anything" })).toBeVisible();
   const chat = page.url();
   await page.goto("about:blank");
   await page.goto("/"); // opening the site again goes back to the last chat, not the welcome
@@ -207,7 +207,7 @@ test("a new person gets an answer in two steps, and isn't shown too much", async
   await page.keyboard.press("Enter");
   await expect(answers(page)).toContainText("demo answer");
   await expect(answers(page)).toContainText("not a real one");
-  await expect(page.getByText("Preview: these are sample answers")).toBeVisible();
+  await expect(page.getByText("Preview: sample answers, not from the real AIs")).toBeVisible();
   // Under an answer: copy, ask again, and one menu.
   await expect(answers(page).getByRole("button")).toHaveCount(3);
 });

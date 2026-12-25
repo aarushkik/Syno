@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Logo } from "@/components/Logo";
 import { isDemo } from "@/lib/models/details";
 import { getProvider } from "@/lib/providers";
 
@@ -11,8 +12,10 @@ export default async function Privacy() {
   const demo = !!models?.length && models.every(isDemo);
   const none = models?.length === 0;
   return (
-    <main className="h-dvh overflow-y-auto px-5 py-10 sm:px-12">
-      <div className="prose max-w-2xl">
+    <main className="h-dvh overflow-y-auto px-5 py-10">
+      <div className="mx-auto max-w-2xl">
+        <Link href="/" className="mb-10 inline-flex items-center gap-2.5 font-serif text-[22px] font-bold"><Logo />Syntavi</Link>
+      <div className="prose">
         <h1>Privacy</h1>
         <p><strong>Your chats are saved in this browser, on this device. What you send to an AI leaves the browser.</strong></p>
         <h2>What is saved, and where</h2>
@@ -32,6 +35,7 @@ export default async function Privacy() {
         <p>If you use “Write like me”, your sample stays on this device. A short list of habits and one or two of your sentences go along when you ask a model to write something.</p>
         <p>Files you add stay in the browser until a message uses them. There are no ads, no tracking, and no cookies.</p>
         <p><Link href="/">Back to your chats</Link></p>
+      </div>
       </div>
     </main>
   );
