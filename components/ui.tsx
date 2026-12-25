@@ -118,10 +118,20 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   );
 }
 
+/** A setting with its name and explanation on the left and its choices on the right. They stack when there is no room. */
+export function SettingRow({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line py-3.5">
+      <div className="min-w-0 flex-1 basis-64"><p className="font-medium">{label}</p>{help && <p className="text-sm text-soft">{help}</p>}</div>
+      {children}
+    </div>
+  );
+}
+
 /** A setting with its name and explanation on the left and an on/off switch on the right. */
 export function Toggle({ label, help, checked, onChange }: { label: string; help?: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex items-center justify-between gap-4 py-2">
+    <label className="flex items-center justify-between gap-6 border-b border-line py-3.5">
       <span><span className="font-medium">{label}</span>{help && <span className="block text-sm text-soft">{help}</span>}</span>
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)}
         className="relative h-6 w-11 shrink-0 appearance-none rounded-full border border-edge bg-side before:absolute before:left-0.5 before:top-0.5 before:size-[1.125rem] before:rounded-full before:bg-edge before:transition-transform checked:border-accent checked:bg-accent checked:before:translate-x-5 checked:before:bg-on-accent" />

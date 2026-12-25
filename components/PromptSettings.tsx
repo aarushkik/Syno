@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { SavedPrompt } from "@/lib/app/prompts";
+import { STARTERS, type SavedPrompt } from "@/lib/app/prompts";
 import { run, useWs, ws } from "./hooks";
 import { Modal } from "./Modal";
 
@@ -11,13 +11,17 @@ export function PromptSettings() {
   return (
     <section aria-label="Prompts" className="py-6">
       <div className="flex items-center justify-between gap-2"><h2 className="section-title">Prompts</h2><button type="button" className="btn" onClick={() => setEditing({})}>Add prompt</button></div>
-      <p className="text-sm text-soft">Type / in the message box to use one. Six are built in. Put [brackets] around anything you want to fill in each time.</p>
+      <p className="text-sm text-soft">Type / in the message box to use one. Put [brackets] around anything you want to fill in each time.</p>
       <ul className="mt-2">{prompts.map((p) => (
         <li key={p.id} className="flex items-center gap-2 border-b border-line py-2">
           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{p.name}</span><span className="block truncate text-xs text-soft">{p.text}</span></span>
           <button type="button" className="link" aria-label={`Change ${p.name}`} onClick={() => setEditing(p)}>Change</button>
           <button type="button" className="link" aria-label={`Delete ${p.name}`} onClick={() => run(ws.deletePrompt(p.id))}>Delete</button>
         </li>
+      ))}</ul>
+      <h3 className="kicker mt-6">Built in</h3>
+      <ul>{STARTERS.map((p) => (
+        <li key={p.id} className="border-b border-line py-2"><span className="block truncate text-sm font-medium">{p.name}</span><span className="block truncate text-xs text-soft">{p.text}</span></li>
       ))}</ul>
       {editing && <PromptDialog prompt={editing} onClose={() => setEditing(null)} />}
     </section>

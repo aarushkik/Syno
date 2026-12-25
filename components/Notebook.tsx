@@ -49,7 +49,7 @@ export function Notebook({ project }: { project: Project }) {
               return (
                 <label key={name} title={on ? undefined : `${brandName(name)} can't be used in this project`} className={`relative inline-flex min-h-9 items-center gap-2 rounded-md border px-3 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${on ? "border-line bg-raised" : "border-dashed border-edge text-soft line-through"}`}>
                   <input type="checkbox" className="absolute inset-0 opacity-0" checked={on} onChange={(e) => run(ws.saveProject(project.id, { blockedProviders: e.target.checked ? project.blockedProviders.filter((x) => x !== name) : [...project.blockedProviders, name] }))} />
-                  <span aria-hidden className="size-2.5 rounded-full" style={{ background: on ? aiColor(name) : "transparent", boxShadow: "inset 0 0 0 2px " + (on ? "transparent" : "var(--edge)") }} />
+                  {on ? <Check size={16} strokeWidth={3} aria-hidden style={{ color: aiColor(name) }} /> : <X size={16} aria-hidden />}
                   {brandName(name)}
                 </label>
               );

@@ -9,32 +9,36 @@ import { Page } from "./Shell";
 
 export function ConnectorsPage() {
   const connected = useWs((s) => s.settings.connectors);
-  const [query, setQuery] = useState("");
   const [opening, setOpening] = useState<Connector | null>(null);
-  const words = query.trim().toLowerCase();
-  const found = CONNECTORS.filter((c) => `${c.name} ${c.about} ${c.category}`.toLowerCase().includes(words));
-  const mine = found.filter((c) => connected[c.id]);
-  const others = [...Map.groupBy(found.filter((c) => !connected[c.id]), (c) => c.category)];
+  const mine = CONNECTORS.filter((c) => connected[c.id]);
+  const others = CONNECTORS.filter((c) => !connected[c.id]);
+  const groups = [
+    { title: "Connected", help: "", list: mine },
+    { title: "Works now", help: "", list: others.filter((c) => c.kind !== "sample") },
+    { title: "Coming later", help: "Try these now with made-up sample items. No sign-in, and nothing of yours is read.", list: others.filter((c) => c.kind === "sample") },
+  ].filter((g) => g.list.length);
   const row = (c: Connector) => (
     <li key={c.id} className="flex items-center gap-3 border-b border-line py-3">
       <AppIcon id={c.id} />
       <div className="min-w-0 flex-1">
-        <p className="flex flex-wrap items-center gap-2 font-medium">{c.name}{c.kind === "sample" && <span className="badge font-normal">Sample data</span>}</p>
+        <p className="flex flex-wrap items-center gap-2 font-medium">{c.name}{c.kind === "sample" && connected[c.id] && <span className="badge font-normal">Sample data</span>}</p>
         <p className="text-sm text-soft">{connected[c.id]?.repo || c.about}</p>
       </div>
       {connected[c.id]
         ? <><span className="hidden items-center gap-1 text-sm text-accent sm:flex"><Check size={16} aria-hidden />Connected</span><button type="button" className="btn" aria-label={`Disconnect ${c.name}`} onClick={() => run(ws.disconnect(c.id))}>Disconnect</button></>
-        : <button type="button" className="btn" aria-label={`Connect ${c.name}`} onClick={() => setOpening(c)}>Connect</button>}
+        : c.kind === "sample" ? <button type="button" className="btn" aria-label={`Try a sample of ${c.name}`} onClick={() => setOpening(c)}>Try a sample</button> : <button type="button" className="btn-main" aria-label={`Connect ${c.name}`} onClick={() => setOpening(c)}>Connect</button>}
     </li>
   );
   return (
     <Page title="Connectors">
       <p className="mt-1 text-soft">Bring things from your other apps into a chat. You pick each item, and see exactly what is sent.</p>
-      <p className="mt-3 rounded-md bg-accent-soft px-4 py-3 text-sm">GitHub works now, for public projects. The others show <strong>made-up sample items</strong> until their real sign-ins are added, so nothing of yours is read.</p>
-      <input type="search" className="field mt-5" aria-label="Search connectors" placeholder="Search connectors" value={query} onChange={(e) => setQuery(e.target.value)} />
-      {mine.length > 0 && <section aria-label="Connected" className="mt-6"><h2 className="section-title">Connected</h2><ul>{mine.map(row)}</ul></section>}
-      {others.map(([category, list]) => <section key={category} aria-label={category} className="mt-6"><h2 className="section-title">{category}</h2><ul>{list.map(row)}</ul></section>)}
-      {!found.length && <p className="mt-6 text-soft">No connector matches “{query.trim()}”. Try another word.</p>}
+      {groups.map(({ title, help, list }) => (
+        <section key={title} aria-label={title} className="mt-8">
+          <h2 className="section-title">{title}</h2>
+          {help && <p className="text-sm text-soft">{help}</p>}
+          <ul className="mt-1">{list.map(row)}</ul>
+        </section>
+      ))}
       {opening && <ConnectDialog connector={opening} onClose={() => setOpening(null)} />}
     </Page>
   );
@@ -43,7 +47,7 @@ export function ConnectorsPage() {
 function ConnectDialog({ connector: c, onClose }: { connector: Connector; onClose: () => void }) {
   const [problem, setProblem] = useState("");
   return (
-    <Modal title={`Connect ${c.name}`} onClose={onClose}>
+    <Modal title={c.kind === "sample" ? `Try ${c.name}` : `Connect ${c.name}`} onClose={onClose}>
       <form noValidate onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);

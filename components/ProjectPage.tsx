@@ -50,8 +50,8 @@ export function ProjectPage({ id }: { id: string }) {
 
       <section className="mt-9">
         <label className="section-title block">Instructions
-          <span className="block text-sm font-normal text-soft">How should the AIs answer in this project?</span>
-          <textarea className="field mt-2 min-h-20 text-base font-normal [field-sizing:content]" value={project.instructions} placeholder="For example: explain things simply and show each step." onChange={(e) => run(ws.saveProject(id, { instructions: e.target.value }))} />
+          <span className="block font-sans text-sm font-normal text-soft">How should the AIs answer in this project?</span>
+          <textarea className="field mt-2 min-h-20 font-sans text-base font-normal [field-sizing:content]" value={project.instructions} placeholder="For example: explain things simply and show each step." onChange={(e) => run(ws.saveProject(id, { instructions: e.target.value }))} />
         </label>
       </section>
       {renaming && <AskName title="Rename project" label="Project name" initial={project.name} action="Rename" onClose={() => setRenaming(false)} onSave={(name) => run(ws.saveProject(id, { name }))} />}

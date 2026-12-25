@@ -104,6 +104,7 @@
   .icon-btn { @apply inline-flex size-9 shrink-0 items-center justify-center rounded-sm text-soft hover:bg-hover hover:text-ink aria-pressed:bg-accent-soft aria-pressed:text-accent disabled:opacity-40; }
   .link { @apply inline-flex min-h-8 items-center rounded-sm px-1.5 text-sm text-accent underline decoration-transparent underline-offset-4 hover:decoration-current disabled:opacity-55; }
   .field { @apply w-full rounded-md border border-edge bg-raised px-3 py-2 text-base text-ink outline-offset-[-1px] placeholder:text-soft; }
+  select.field { appearance: none; padding-right: 2.25rem; background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(-45deg, transparent 50%, var(--soft) 50%); background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat; }
   .badge { @apply inline-flex items-center gap-1 rounded-[4px] border border-line px-1.5 font-sans text-xs not-italic text-soft; }
   .section-title { @apply font-serif text-xl font-semibold; }
   .kicker { @apply font-serif text-sm font-semibold italic text-soft; }
