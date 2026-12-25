@@ -1,5 +1,5 @@
 "use client";
-import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, FolderPlus, MessageSquarePlus, PenLine, Pencil, Plug, Plus, Search, Settings, Star, StarOff, Trash2, Ellipsis } from "lucide-react";
+import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, FolderInput, FolderPlus, MessageSquarePlus, PenLine, Pencil, Plug, Plus, Search, Settings, Star, StarOff, Trash2, Ellipsis } from "lucide-react";
 import { use, useEffect, useState } from "react";
 import { chatGroups } from "@/lib/app/chat-groups";
 import type { Chat, SearchHit } from "@/lib/storage/types";
@@ -9,6 +9,7 @@ import { DevMenu } from "./DevMenu";
 import { isDemo } from "@/lib/models/details";
 import { go, run, useWs, ws } from "./hooks";
 import { AskName, Confirm } from "./Modal";
+import { MoveChat } from "./MoveChat";
 import { IconButton, Menu } from "./ui";
 
 const newChat = (projectId: string | null) => run(ws.createChat(projectId).then((c) => go(`/chat/${c.id}`)));
@@ -22,7 +23,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
   const demo = useWs((s) => s.models?.some(isDemo) ?? false);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
-  const [dialog, setDialog] = useState<{ kind: "project" | "dev" } | { kind: "rename" | "delete"; chat: Chat } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: "project" | "dev" } | { kind: "rename" | "delete" | "move"; chat: Chat } | null>(null);
   const [closed, setClosed] = useState<string[]>([]);
   const wanted = query.trim().toLowerCase();
 
@@ -49,6 +50,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
         <Menu label={`Options for ${chat.title}`} icon={Ellipsis} className="icon-btn opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100" items={[
           chat.starred ? { label: "Remove star", icon: StarOff, onSelect: () => run(ws.starChat(chat.id, false)) } : { label: "Star", icon: Star, hint: "Keep it at the top", onSelect: () => run(ws.starChat(chat.id, true)) },
           { label: "Rename", icon: Pencil, onSelect: () => setDialog({ kind: "rename", chat }) },
+          { label: "Move to a project", icon: FolderInput, disabled: !!running[chat.id], onSelect: () => setDialog({ kind: "move", chat }) },
           chat.archived ? { label: "Move out of archive", icon: ArchiveRestore, onSelect: () => run(ws.archiveChat(chat.id, false)) } : { label: "Archive", icon: Archive, onSelect: () => run(ws.archiveChat(chat.id, true)) },
           null,
           { label: "Delete", icon: Trash2, danger: true, onSelect: () => setDialog({ kind: "delete", chat }) },
@@ -138,6 +140,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
       {dialog?.kind === "project" && <AskName title="New project" label="Project name" action="Create project" onClose={() => setDialog(null)} onSave={(name) => run(ws.createProject(name).then((p) => go(`/project/${p.id}`)))} />}
       {dialog?.kind === "dev" && <DevMenu onClose={() => setDialog(null)} />}
       {dialog?.kind === "rename" && <AskName title="Rename chat" label="Chat name" initial={dialog.chat.title} action="Rename" onClose={() => setDialog(null)} onSave={(name) => run(ws.renameChat(dialog.chat.id, name))} />}
+      {dialog?.kind === "move" && <MoveChat chat={dialog.chat} onClose={() => setDialog(null)} />}
       {dialog?.kind === "delete" && <DeleteChat chat={dialog.chat} onClose={() => setDialog(null)} />}
     </nav>
   );

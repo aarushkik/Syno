@@ -136,7 +136,7 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       if (Object.keys(changes).some((key) => key !== "drafts" && key !== "usage"))
         tellOtherTabs({
           chatIds: [...new Set([...(changes.messages ?? []).map((m) => m.chatId), ...(changes.patchChats ?? []).map((c) => c.id)])],
-          scopes: [...new Set([...(changes.pins ?? []), ...(changes.files ?? []), ...(changes.notes ?? []), ...(changes.deleteNotes ?? []), ...(changes.deletePins ?? []), ...(changes.deleteFiles ?? [])].map((x) => x.scope))],
+          scopes: [...new Set([...(changes.movedFrom ?? []), ...[...(changes.pins ?? []), ...(changes.files ?? []), ...(changes.notes ?? []), ...(changes.deleteNotes ?? []), ...(changes.deletePins ?? []), ...(changes.deleteFiles ?? [])].map((x) => x.scope)])],
         });
     },
     async deleteChat(chatId) {

@@ -255,3 +255,26 @@ test("a scan, a damaged file, and an old Word file each say what is wrong", asyn
   await expect(alert).toContainText("Save it as .docx");
   await expect(page.getByRole("list", { name: "Attached files" })).toHaveCount(0);
 });
+
+test("a chat can be moved into a new project and out again, and a new chat there says what is shared", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("main input[aria-label='Add file']").setInputFiles({ name: "plan.md", mimeType: "text/markdown", buffer: Buffer.from("Water the beans.") });
+  await send(page, "Help with my beans");
+  await expect(questions(page)).toContainText("plan.md");
+  await chatMenu(page, "Move to a project");
+  const dialog = page.getByRole("dialog", { name: "Move to a project" });
+  await dialog.getByLabel("New project name").fill("Science");
+  await dialog.getByRole("button", { name: "Create and move" }).click();
+  const project = sideList(page).getByRole("region", { name: "Science" });
+  await expect(project.getByRole("link", { name: "Help with my beans" })).toBeVisible();
+  await expect(questions(page)).toContainText("plan.md");
+  await project.getByRole("button", { name: "New chat in Science" }).click();
+  await expect(page.getByText("Already shared from this project: 1 file.")).toBeVisible();
+  // Out again, from the side list.
+  await project.getByRole("link", { name: "Help with my beans" }).hover();
+  await menu(page, "Options for Help with my beans", "Move to a project");
+  await expect(dialog.getByRole("button", { name: /^Science/ })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Take it out of the project" }).click();
+  await expect(project.getByRole("link", { name: "Help with my beans" })).toHaveCount(0);
+  await expect(sideList(page).getByRole("link", { name: "Help with my beans" })).toBeVisible();
+});

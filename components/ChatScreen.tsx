@@ -1,8 +1,9 @@
 "use client";
-import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Lightbulb, PenLine, Pencil, ReceiptText, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Lightbulb, PenLine, Pencil, ReceiptText, Trash2, FolderInput } from "lucide-react";
 import { use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { download, exportChatMarkdown, safeFileName } from "@/lib/app/export";
 import { EXAMPLE_TITLE } from "@/lib/app/sample";
+import { count, listWords } from "@/lib/app/handover";
 import { attachedTo } from "@/lib/app/attached";
 import { planRequest, scopeOf, type Planned } from "@/lib/app/request";
 import { activePath, parentKey } from "@/lib/app/tree";
@@ -10,7 +11,7 @@ import { aiColor } from "@/lib/models/brands";
 import { formatCost } from "@/lib/models/cost";
 import { estimateTokens } from "@/lib/packer/tokens";
 import { AUTO } from "@/lib/router";
-import type { Message, Pin, StoredFile } from "@/lib/storage/types";
+import type { Message, Pin, Scope, StoredFile } from "@/lib/storage/types";
 import { addFiles, Composer, DemoNote } from "./Composer";
 import { followUps } from "@/lib/app/follow-ups";
 import { planSplit } from "@/lib/split";
@@ -24,6 +25,7 @@ import { MessageItem } from "./MessageItem";
 import { AskName } from "./Modal";
 import { SendPanel } from "./SendPanel";
 import { Header, Shell } from "./Shell";
+import { MoveChat } from "./MoveChat";
 import { DeleteChat } from "./Sidebar";
 import { SidePanel } from "./SidePanel";
 import { Menu } from "./ui";
@@ -41,6 +43,16 @@ function shareRead(fileId: string, planned: Planned | null): string | undefined 
 }
 const attachedNames = (files: StoredFile[], chat: { createdAt: number }, before: Message | undefined, m: Message) => attachedTo(files, chat, before, m.createdAt).map((f) => f.name).join(", ");
 
+/** In a new chat of a project: what the AIs already know, so nobody types it again. */
+function ProjectKnows({ id, scope }: { id: string; scope: Scope }) {
+  const pins = useWs((s) => s.pins[scope]) ?? NO_PINS;
+  const notes = useWs((s) => s.notes[scope]);
+  const files = useWs((s) => s.files[scope]) ?? NO_FILES;
+  const told = useWs((s) => !!s.projects.find((p) => p.id === id)?.instructions.trim());
+  const things = [...count(pins.length + (notes ?? []).filter((n) => !n.done && n.text.trim()).length, "note"), ...count(files.filter((f) => !f.private).length, "file"), ...(told ? ["your instructions"] : [])];
+  return <p className="mt-3 text-sm text-soft">{things.length ? `Already shared from this project: ${listWords(things)}. ` : "Notes and files you add to this project are shared with every chat in it. "}<a href={`#/project/${id}`} className="text-accent underline">Open the project</a></p>;
+}
+
 export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => void }) {
   const { panelOpen, togglePanel } = use(Shell);
   const chat = useWs((s) => s.chats.find((c) => c.id === id))!;
@@ -55,9 +67,10 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const draft = useWs((s) => s.drafts[id]) ?? "";
   const project = useWs((s) => s.projects.find((p) => p.id === chat.projectId));
   const [problem, setProblem] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"rename" | "delete" | "handoff" | "paste" | "apps" | "skill" | null>(null);
+  const [asking, setAsking] = useState<"rename" | "delete" | "move" | "handoff" | "paste" | "apps" | "skill" | null>(null);
 
-  useEffect(() => run(ws.openChat(id)), [id]);
+  // Another tab can move this chat to a project, and then there are other pins and files to load.
+  useEffect(() => run(ws.openChat(id)), [id, scope]);
 
   const path = useMemo(() => activePath(all, chat.choices), [all, chat.choices]);
   const versions = useMemo(() => Map.groupBy(all, parentKey), [all]);
@@ -139,6 +152,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
             <h1 className="flex min-w-0 text-base font-semibold">
               <Menu label={`Chat options for ${chat.title}`} align="start" className="flex min-w-0 max-w-full items-center gap-1 rounded-sm px-2 py-0.5 hover:bg-hover" items={[
                 { label: "Rename", icon: Pencil, onSelect: () => setAsking("rename") },
+                { label: "Move to a project", icon: FolderInput, disabled: running, onSelect: () => setAsking("move") },
                 { label: "See what gets sent", icon: ReceiptText, checked: panelOpen, onSelect: togglePanel },
                 null,
                 { label: "Hand off to another AI", icon: ArrowRightLeft, onSelect: () => setAsking("handoff") },
@@ -158,6 +172,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
               <div className="arrive py-10">
                 <h2 className="text-xl font-bold">Ask anything</h2>
                 <p className="mt-2 max-w-xl text-soft">{models?.length === 0 ? "Type a question below, then choose Handoff to ask any AI app." : "Type a question below and press Send."}</p>
+                {project && <ProjectKnows id={project.id} scope={scope} />}
               </div>
             )}
             {path.map((m, i) => {
@@ -200,6 +215,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
       {asking === "apps" && <AppPicker scope={scope} onClose={() => setAsking(null)} />}
       {asking === "paste" && <PasteDialog chatId={id} onClose={() => setAsking(null)} />}
       {asking === "rename" && <AskName title="Rename chat" label="Chat name" initial={chat.title} action="Rename" onClose={() => setAsking(null)} onSave={(name) => run(ws.renameChat(id, name))} />}
+      {asking === "move" && <MoveChat chat={chat} onClose={() => setAsking(null)} />}
       {asking === "delete" && <DeleteChat chat={chat} onClose={() => setAsking(null)} />}
     </>
   );

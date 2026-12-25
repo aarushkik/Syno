@@ -43,7 +43,7 @@ Type a question and press Enter. That is all you need. Everything else is in fou
 - **Ideas:** three suggestions for the next message after each answer. They only fill the box.
 - **Go to anything:** press Command+K or Ctrl+K to search chats, projects, and actions.
 - **What gets sent:** one sentence that says what the AI will read, and the full list below it. Leave out, always send, or pin anything.
-- **Projects:** a notebook that every AI reads (things to remember, goals, decisions, to-dos), plus files, shared by all the chats inside. Choose which AIs can read it.
+- **Projects:** a notebook that every AI reads (things to remember, goals, decisions, to-dos), plus files, shared by all the chats inside. Choose which AIs can read it. Start a chat anywhere and move it into a project later.
 - **Files:** preview, folders, older versions, "always send", and "private" (never sent to any AI).
 - **Usage:** messages, tokens, estimated cost, and a monthly spending limit that stops a message before it is sent.
 - **Files:** attach PDF, Word, PowerPoint, and text files from the very first message. They are read in the browser. Scans and pictures aren't supported yet. "Summarize this" reads the whole file. When it is too long, evenly spread parts are sent, and the app says how much.

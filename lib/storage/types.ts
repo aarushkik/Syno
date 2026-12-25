@@ -164,6 +164,8 @@ export type Changes = Partial<{
   patchChats: { id: string; change: Partial<Chat> }[];
   patchSettings: Partial<Settings>;
   deleteMessages: string[];
+  /** Places something was moved out of, so other tabs look again. */
+  movedFrom: Scope[];
   deletePins: { id: string; scope: Scope }[];
   deleteNotes: { id: string; scope: Scope }[];
   deleteFiles: { id: string; scope: Scope }[];

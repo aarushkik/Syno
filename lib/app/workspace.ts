@@ -539,6 +539,29 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
         forced: choice === "forced" ? [...drop(forced), itemId] : drop(forced),
       });
     },
+    /**
+     * Moves a chat into a project, or out of one (null). A chat's own pins, files, and notes go with it.
+     * What a project shares stays there, except pins made from this chat.
+     */
+    async moveChat(id: string, projectId: string | null) {
+      await openChat(id);
+      const chat = mustFindChat(id);
+      if (chat.projectId === projectId || state.running[id]) return;
+      const from = scopeOf(chat);
+      const to = scopeOf({ ...chat, projectId });
+      await openScope(to);
+      const own = !chat.projectId;
+      const said = new Set((state.messages[id] ?? []).map((m) => m.id));
+      const move = <T extends { scope: Scope }>(lists: Partial<Record<Scope, T[]>>, goes: (item: T) => boolean) => {
+        const moved = (lists[from] ?? []).filter(goes).map((item) => ({ ...item, scope: to }));
+        return { moved, lists: { ...lists, [from]: (lists[from] ?? []).filter((item) => !goes(item)), [to]: [...(lists[to] ?? []), ...moved] } };
+      };
+      const pins = move(state.pins, (p) => own || (!!p.messageId && said.has(p.messageId)));
+      const files = move(state.files, () => own);
+      const notes = move(state.notes, () => own);
+      set({ pins: pins.lists, files: files.lists, notes: notes.lists, chats: state.chats.map((c) => (c.id === id ? { ...c, projectId } : c)) });
+      await save({ patchChats: [{ id, change: { projectId } }], pins: pins.moved, files: files.moved, notes: notes.moved, movedFrom: [from] });
+    },
     async deleteChat(id: string) {
       forgetChats([id]);
       await storage.deleteChat(id);
