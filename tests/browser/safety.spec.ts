@@ -89,7 +89,7 @@ test("a project moves to another browser through a file", async ({ page, browser
   await menu(page, "Project options", /^Export project/);
   const path = await (await download).path();
   const other = await (await browser.newContext()).newPage();
-  await other.goto(`${page.url().split("#")[0]!}#/settings`);
+  await other.goto(`${page.url().split("#")[0]!}#/settings/data`);
   await other.locator("input[type=file]").setInputFiles({ name: "wrong.json", mimeType: "application/json", buffer: Buffer.from("{}") });
   await expect(other.getByText("isn't a Syntavi export file")).toBeVisible();
   await other.locator("input[type=file]").setInputFiles(path);

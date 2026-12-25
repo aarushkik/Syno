@@ -84,7 +84,7 @@ export function UsagePage() {
 
 function Limit({ spent, unknown }: { spent: number; unknown: number }) {
   const limit = useWs((s) => s.settings.monthlyLimit);
-  if (limit === null) return <p className="mt-6 text-sm">No spending limit is set. <a href="#/settings" className="text-accent underline">Set a monthly limit</a></p>;
+  if (limit === null) return <p className="mt-6 text-sm">No spending limit is set. <a href="#/settings/saving" className="text-accent underline">Set a monthly limit</a></p>;
   const share = limit ? Math.min(100, (spent / limit) * 100) : 100;
   const close = share >= 80;
   return (
@@ -92,7 +92,7 @@ function Limit({ spent, unknown }: { spent: number; unknown: number }) {
       <div className="flex justify-between gap-3 text-sm"><h2 className="font-semibold">Monthly spending limit</h2><span>{formatCost(spent)} of ${limit.toFixed(2)}</span></div>
       <div className="mt-1.5 h-3 overflow-hidden rounded-full bg-side" role="progressbar" aria-label="Spending limit used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)}><span className={`block h-full rounded-full ${close ? "bg-bad" : "bg-accent"}`} style={{ width: `${share}%` }} /></div>
       <p className={`mt-1.5 text-sm ${close ? "font-semibold text-bad" : "text-soft"}`}>
-        {share >= 100 ? "The limit is used up. Free models still work." : close ? "You're close to the limit. Paid messages stop when it is reached." : "Paid messages stop when this is reached. Free models keep working."} <a href="#/settings" className="text-accent underline">Change it</a>
+        {share >= 100 ? "The limit is used up. Free models still work." : close ? "You're close to the limit. Paid messages stop when it is reached." : "Paid messages stop when this is reached. Free models keep working."} <a href="#/settings/saving" className="text-accent underline">Change it</a>
         {unknown > 0 && ` ${unknown} message${unknown === 1 ? " has" : "s have"} an unknown cost and ${unknown === 1 ? "isn't" : "aren't"} included.`}
       </p>
     </section>

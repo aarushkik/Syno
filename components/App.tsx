@@ -107,7 +107,7 @@ function Screen({ hash, closePanel }: { hash: string; closePanel: () => void }) 
   const chatExists = useWs((s) => page === "chat" && s.chats.some((c) => c.id === id));
   const projectExists = useWs((s) => page === "project" && s.projects.some((p) => p.id === id));
   if (page === "usage") return <UsagePage />;
-  if (page === "settings") return <SettingsPage />;
+  if (page === "settings") return <SettingsPage section={id} />;
   if (page === "connectors") return <ConnectorsPage />;
   if (page === "style") return <StylePage />;
   if (projectExists) return <ProjectPage key={id} id={id!} />;

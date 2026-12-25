@@ -18,7 +18,7 @@ test("slash prompts: pick with the keyboard, fill in the blank, and save your ow
   await expect(page.getByRole("option", { name: /Lab check/ })).toBeVisible();
   await box.press("Escape");
   await expect(page.getByRole("option")).toHaveCount(0);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/prompts");
   await page.getByRole("button", { name: "Delete Lab check" }).click();
   await expect(page.getByText("Lab check")).toHaveCount(0);
 });

@@ -60,7 +60,8 @@ test("a spending limit stops a paid message before it is sent, and free models k
   const requests = watchRequests(page);
   await startEmptyChat(page);
   const chat = page.url();
-  await page.goto("/#/settings");
+  await page.goto("/#/usage");
+  await page.getByRole("link", { name: "Set a monthly limit" }).click();
   await page.getByRole("switch", { name: /Monthly spending limit/ }).check();
   await page.getByLabel("US dollars per month").fill("0.01");
   await page.goto(chat);

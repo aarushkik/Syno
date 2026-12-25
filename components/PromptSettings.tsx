@@ -9,7 +9,7 @@ export function PromptSettings() {
   const prompts = useWs((s) => s.settings.prompts);
   const [editing, setEditing] = useState<Partial<SavedPrompt> | null>(null);
   return (
-    <section id="set-prompts" aria-label="Prompts" className="scroll-mt-14 border-b border-line py-6">
+    <section aria-label="Prompts" className="py-6">
       <div className="flex items-center justify-between gap-2"><h2 className="section-title">Prompts</h2><button type="button" className="btn" onClick={() => setEditing({})}>Add prompt</button></div>
       <p className="text-sm text-soft">Type / in the message box to use one. Six are built in. Put [brackets] around anything you want to fill in each time.</p>
       <ul className="mt-2">{prompts.map((p) => (

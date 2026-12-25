@@ -66,7 +66,7 @@ test("with “Pick for me”, another AI finishes by itself, says why, and it ca
   await page.screenshot({ path: "test-results/takeover.png" });
   expect(requests).toHaveLength(2);
   expect(requests[1]!.modelId).not.toBe(requests[0]!.modelId);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/ais");
   await page.getByRole("switch", { name: /^Let another AI finish/ }).uncheck();
   await page.goto("/#/");
   await failNext(page, "model_down");

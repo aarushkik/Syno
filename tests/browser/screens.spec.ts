@@ -25,6 +25,7 @@ test("settings are used and remembered", async ({ page }) => {
   await page.goto("/#/settings");
   await page.getByRole("radio", { name: "Short" }).check();
   await page.getByRole("radio", { name: "Dark" }).check();
+  await page.getByRole("link", { name: "AIs", exact: true }).click();
   await pickModel(page, "Claude");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   // Wait until the browser has written the last choice.
@@ -36,7 +37,11 @@ test("settings are used and remembered", async ({ page }) => {
     };
   }))).toBe("demo/thinker");
   await page.reload();
+  // The same tab is still open, and Back returns to the one before.
+  await expect(page.getByRole("link", { name: "AIs", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
   await expect(page.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Short" })).toBeChecked();
   await page.getByRole("button", { name: "New chat", exact: true }).click();
   await expect(modelButton(page)).toHaveAccessibleName("All models, using Claude");
   await send(page, "hi");
@@ -55,7 +60,7 @@ test("usage counts messages and marks estimates", async ({ page }) => {
 
 test("delete all data needs a confirmation and brings back the welcome", async ({ page }) => {
   await startEmptyChat(page);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/data");
   await page.getByRole("button", { name: "Delete all data" }).click();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();

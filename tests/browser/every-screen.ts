@@ -76,7 +76,7 @@ export async function everyScreen(page: Page, phone: boolean, check: Check) {
   await page.waitForTimeout(250);
   await check("file");
   await page.getByRole("button", { name: "Done" }).click();
-  for (const [hash, heading] of [["settings", "Settings"], ["usage", "Usage"], ["connectors", "Connectors"], ["style", "Write like me"]] as const) {
+  for (const [hash, heading] of [["settings", "Settings"], ["settings/ais", "Settings"], ["settings/saving", "Settings"], ["settings/prompts", "Settings"], ["settings/data", "Settings"], ["usage", "Usage"], ["connectors", "Connectors"], ["style", "Write like me"]] as const) {
     await page.evaluate((h) => { location.hash = `/${h}`; }, hash);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
     await page.waitForTimeout(100);
