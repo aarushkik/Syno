@@ -32,7 +32,7 @@ test("a prompt with several tasks is split across models, joined, and labeled", 
 test("the example on the start page splits into three, and each AI knows the topic", async ({ page }) => {
   const requests = watchRequests(page);
   await page.goto("/");
-  await page.getByRole("button", { name: /^Explain photosynthesis, then/ }).click();
+  await page.getByRole("button", { name: "Three tasks at once" }).click();
   await expect(page.getByRole("region", { name: "Split plan" }).getByRole("heading")).toHaveText("3 tasks for 3 AIs. Uses 3 messages.");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const parts = answers(page).getByRole("region", { name: /^Part \d/ });
@@ -55,7 +55,8 @@ test("splitting can be turned off, and stays off", async ({ page }) => {
   await page.getByRole("button", { name: "Send as one" }).click();
   await expect(page.getByText("This looks like 3 tasks.")).toBeVisible();
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(answers(page)).toContainText("demo answer");
+  await expect(answers(page).getByRole("button", { name: "Regenerate" })).toBeVisible();
+  await expect(answers(page)).toContainText("Sample");
   expect(requests).toHaveLength(1);
 });
 
@@ -76,7 +77,8 @@ test("a failed part can be tried again without repeating the others", async ({ p
   const part = answers(page).getByRole("region", { name: /^Part 3/ });
   await expect(part).toContainText("isn't working right now");
   await part.getByRole("button", { name: "Try this part again" }).click();
-  await expect(part).toContainText("demo answer");
+  await expect(part).toContainText("White hush on the pines");
+  await expect(part).toContainText("Sample");
   await expect(answers(page).getByText("Incomplete")).toHaveCount(0);
   expect(requests).toHaveLength(4);
 });

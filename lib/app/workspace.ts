@@ -166,6 +166,8 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     }
   };
 
+  /** Nobody should have to know the models to start, so Auto chooses unless a person picked one. */
+  const firstModel = () => state.models?.find((m) => m.id === state.settings.defaultModelId)?.id ?? (state.models?.length ? AUTO : "");
   const lockName = (chatId: string) => `syntavi-answer-${chatId}`;
   /** Runs work that adds messages, unless another tab is already adding some to this chat. */
   const withLock = async (chatId: string, work: () => Promise<string | null>): Promise<string | null> => {
@@ -507,12 +509,25 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     openChat,
     openScope,
 
+    /** Opens the empty chat that is already there, or makes one, so pressing New chat twice doesn't leave two. */
+    async newChat(projectId: string | null): Promise<Chat> {
+      const plain = state.chats.filter((c) => c.projectId === projectId && c.title === NEW_CHAT_TITLE && !c.archived && !c.starred && c.skill === "auto" && c.style === "auto");
+      for (const { id } of plain) {
+        await openChat(id);
+        const chat = findChat(id);
+        const own = `chat:${id}` as const;
+        if (chat && state.messages[id]?.length === 0 && !state.drafts[id] && !state.files[own]?.length && !state.pins[own]?.length && !state.running[id]) {
+          await patchChat(id, { modelId: firstModel() });
+          return findChat(id)!;
+        }
+      }
+      return this.createChat(projectId);
+    },
     async createChat(projectId: string | null): Promise<Chat> {
-      const now = Date.now();
-      const models = state.models ?? [];
-      const wanted = state.settings.defaultModelId;
-      // Nobody should have to know the models to start, so Auto chooses unless a person picked one.
-      const modelId = models.find((m) => m.id === wanted)?.id ?? (models.length ? AUTO : "");
+      if (projectId) await openScope(`project:${projectId}`);
+      // Later than every file the project already has, so none of them looks like it was added for this chat.
+      const now = Math.max(Date.now(), ...(projectId ? state.files[`project:${projectId}`] ?? [] : []).map((f) => f.createdAt + 0.001));
+      const modelId = firstModel();
       const chat: Chat = { id: newId(), projectId, title: NEW_CHAT_TITLE, modelId, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto", starred: false };
       await save({ chats: [chat] });
       set({ chats: [...state.chats, chat], messages: { ...state.messages, [chat.id]: [] }, drafts: { ...state.drafts, [chat.id]: "" } });
@@ -528,6 +543,17 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     showVersion(chatId: string, messageId: string) {
       const message = state.messages[chatId]?.find((m) => m.id === messageId);
       return message ? patchChat(chatId, { choices: { ...mustFindChat(chatId).choices, [parentKey(message)]: message.id } }) : Promise.resolve();
+    },
+    /** Brings a message into view, choosing the versions that lead to it. */
+    showMessage(chatId: string, messageId: string) {
+      const messages = state.messages[chatId] ?? [];
+      const choices = { ...mustFindChat(chatId).choices };
+      const seen = new Set<string>();
+      for (let m = messages.find((x) => x.id === messageId); m && !seen.has(m.id); m = messages.find((x) => x.id === m!.parentId)) {
+        seen.add(m.id);
+        choices[parentKey(m)] = m.id;
+      }
+      return patchChat(chatId, { choices });
     },
     setModel: (id: string, modelId: string) => patchChat(id, { modelId }),
     /** Removes an item from requests, forces it in, or (null) goes back to automatic. */

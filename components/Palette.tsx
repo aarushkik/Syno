@@ -1,12 +1,13 @@
 "use client";
 import { ArrowDownToLine, ChartNoAxesColumn, FileSearch, Folder, MessageSquare, MessageSquarePlus, Moon, PenLine, Plug, Settings, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SearchHit } from "@/lib/storage/types";
 import { go, run, useWs, ws } from "./hooks";
+import { hitPath, Snippet } from "./Snippet";
 import { Modal } from "./Modal";
 import { arrowKeys } from "./ui";
 
-type Entry = { key: string; group: string; label: string; hint?: string | undefined; icon: LucideIcon; act: () => void };
+type Entry = { key: string; group: string; label: string; hint?: ReactNode; icon: LucideIcon; act: () => void };
 
 /** Quick search for everything, opened with Command+K or Ctrl+K. */
 export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn: () => void }) {
@@ -29,13 +30,13 @@ export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn
 
   const dark = () => document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
   const actions: Entry[] = [
-    { key: "new", group: "Do", label: "New chat", icon: MessageSquarePlus, act: () => run(ws.createChat(null).then((c) => go(`/chat/${c.id}`))) },
-    { key: "bring", group: "Do", label: "Bring in from Claude or another AI", icon: ArrowDownToLine, act: onBringIn },
-    { key: "theme", group: "Do", label: "Switch light and dark", icon: Moon, act: () => run(ws.updateSettings({ theme: dark() ? "light" : "dark" })) },
-    { key: "connectors", group: "Do", label: "Open connectors", icon: Plug, act: () => go("/connectors") },
-    { key: "style", group: "Do", label: "Open Write like me", icon: PenLine, act: () => go("/style") },
-    { key: "usage", group: "Do", label: "Open usage", icon: ChartNoAxesColumn, act: () => go("/usage") },
-    { key: "settings", group: "Do", label: "Open settings", icon: Settings, act: () => go("/settings") },
+    { key: "new", group: "Actions", label: "New chat", icon: MessageSquarePlus, act: () => run(ws.newChat(null).then((c) => go(`/chat/${c.id}`))) },
+    { key: "bring", group: "Actions", label: "Bring in from Claude or another AI", icon: ArrowDownToLine, act: onBringIn },
+    { key: "theme", group: "Actions", label: "Switch light and dark", icon: Moon, act: () => run(ws.updateSettings({ theme: dark() ? "light" : "dark" })) },
+    { key: "connectors", group: "Actions", label: "Open connectors", icon: Plug, act: () => go("/connectors") },
+    { key: "style", group: "Actions", label: "Open Write like me", icon: PenLine, act: () => go("/style") },
+    { key: "usage", group: "Actions", label: "Open usage", icon: ChartNoAxesColumn, act: () => go("/usage") },
+    { key: "settings", group: "Actions", label: "Open settings", icon: Settings, act: () => go("/settings") },
   ];
   const recent = chats.toSorted((a, b) => b.updatedAt - a.updatedAt);
   const titled = recent.filter((c) => matches(c.title));
@@ -45,7 +46,7 @@ export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn
     ...projects.filter((p) => matches(p.name)).slice(0, 5).map((p) => ({ key: p.id, group: "Projects", label: p.name, icon: Folder, act: () => go(`/project/${p.id}`) })),
     ...(words.length ? hits.filter((h) => !titled.some((c) => c.id === h.chatId)).slice(0, 6).flatMap((h) => {
       const chat = chats.find((c) => c.id === h.chatId);
-      return chat ? [{ key: `hit-${h.chatId}`, group: "Inside chats", label: chat.title, hint: h.snippet, icon: FileSearch, act: () => go(`/chat/${chat.id}`) }] : [];
+      return chat ? [{ key: `hit-${h.chatId}`, group: "Inside chats", label: chat.title, hint: <Snippet text={h.snippet} found={h.found} />, icon: FileSearch, act: () => go(hitPath(h)) }] : [];
     }) : []),
   ];
   return (
@@ -58,7 +59,7 @@ export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn
             <section key={group} aria-label={group}>
               <h3 className="px-2.5 pb-1 pt-3 text-xs font-bold text-soft">{group}</h3>
               {items.map((e) => (
-                <button key={e.key} type="button" data-entry className="flex min-h-10 w-full items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover" onClick={() => { onClose(); e.act(); }}>
+                <button key={e.key} type="button" data-entry className={`flex min-h-10 w-full items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover ${e === entries[0] ? "bg-hover" : ""}`} onClick={() => { onClose(); e.act(); }}>
                   <e.icon size={16} aria-hidden className="shrink-0 text-soft" /><span className="min-w-0 flex-1"><span className="block truncate">{e.label}</span>{e.hint && <span className="block truncate text-xs text-soft">{e.hint}</span>}</span>
                 </button>
               ))}

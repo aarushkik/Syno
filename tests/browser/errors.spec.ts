@@ -60,7 +60,7 @@ test("with “Pick for me”, another AI finishes by itself, says why, and it ca
   await send(page, "Explain black holes simply");
   await expect(answers(page)).toHaveCount(1);
   await expect(answers(page)).toContainText("2/2");
-  await expect(answers(page)).toContainText("didn't write it", { timeout: 15_000 });
+  await expect(answers(page)).toContainText("Sample", { timeout: 15_000 });
   await expect(page.getByRole("separator", { name: /^Switched to/ })).toContainText(/ran out of messages for today\. \w+ got your question\./);
   await expect(page.getByRole("alert").filter({ hasText: "used all" })).toHaveCount(0);
   await page.screenshot({ path: "test-results/takeover.png" });

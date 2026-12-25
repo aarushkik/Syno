@@ -1,5 +1,7 @@
-import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/figtree";
 import "@fontsource-variable/atkinson-hyperlegible-mono";
+import "@fontsource-variable/literata/opsz.css";
+import "@fontsource-variable/literata/opsz-italic.css";
 import "katex/dist/katex.min.css";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";

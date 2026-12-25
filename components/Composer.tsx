@@ -49,11 +49,11 @@ type Props = {
   /** Finished when the files are ready to send. */ onFiles?: (files: File[]) => Promise<unknown>;
   onApps?: () => void;
   /** Files waiting to go with this message. */ attached?: Attached[]; onDetach?: (id: string) => void;
-  warning?: ReactNode; blocked?: boolean; note?: ReactNode; tools?: ReactNode; /** More choices for the + menu. */ extra?: MenuItem[]; /** Shown at the top of the box. */ above?: ReactNode; /** How many messages sending uses. */ uses?: number; splitBetween?: string[] | undefined;
+  warning?: ReactNode; blocked?: boolean; note?: ReactNode; /** Quick starts, under the box. */ tray?: ReactNode; tools?: ReactNode; /** More choices for the + menu. */ extra?: MenuItem[]; /** Shown at the top of the box. */ above?: ReactNode; /** How many messages sending uses. */ uses?: number; splitBetween?: string[] | undefined;
 };
 
 /** The message box. */
-export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, onApps, attached = [], onDetach, warning, blocked, note, tools, extra = [], above, uses = 1, splitBetween }: Props) {
+export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, onApps, attached = [], onDetach, warning, blocked, note, tray, tools, extra = [], above, uses = 1, splitBetween }: Props) {
   const models = useWs((s) => s.models);
   const [over, setOver] = useState(false);
   const [reading, setReading] = useState(0);
@@ -90,13 +90,14 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
   }, [value]);
   const send = () => { if (canSend && !running) onSend(); };
   return (
-    <form className="mx-auto w-full max-w-3xl" onSubmit={(e) => { e.preventDefault(); send(); }}>
+    <form className="mx-auto w-full max-w-[50rem]" onSubmit={(e) => { e.preventDefault(); send(); }}>
       <div role="alert" className="text-sm text-bad">{warning && <div className="px-1 pb-2">{warning}</div>}</div>
       {noAi && <p className="px-1 pb-2 text-sm">No AI is connected here. Type your question, then open the chat's menu to hand it off to another AI and paste the answer back.</p>}
-      {!noAi && <AiSwitcher value={modelId} onPick={onModel} blockedProviders={blockedProviders} splitBetween={splitBetween} />}
-      <div className={`rounded-lg border-2 bg-raised shadow-float ${over ? "border-accent bg-accent-soft" : current ? "" : "border-line focus-within:border-accent"}`} style={current && !over ? { borderColor: aiColor(current.provider, current.name) } : undefined}
+      <div className="rounded-[18px] border border-line bg-side p-1.5 pb-0 shadow-float">
+      <div className={`rounded-lg border-[1.5px] bg-raised ${over ? "border-accent bg-accent-soft" : current ? "" : "border-edge focus-within:border-accent"}`} style={current && !over ? { borderColor: aiColor(current.provider, current.name) } : undefined}
         onDragOver={(e) => { if (onFiles && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { if (!onFiles) return; setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); take([...e.dataTransfer.files]); } }}>
+        {!noAi && <AiSwitcher value={modelId} onPick={onModel} blockedProviders={blockedProviders} splitBetween={splitBetween} />}
         {prompts && <PromptMenu id={listId} prompts={prompts} active={active} onPick={usePrompt} />}
         {above}
         <p role="status" className="px-4 pt-3 text-sm text-soft empty:hidden">{reading > 0 && `Reading ${reading === 1 ? "your file" : `${reading} files`}…`}</p>
@@ -111,7 +112,7 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
             ))}
           </ul>
         )}
-        <textarea ref={box} aria-controls={prompts ? listId : undefined} aria-activedescendant={prompts?.length ? `${listId}-${active}` : undefined} className="block max-h-[40dvh] min-h-14 w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-base outline-none [field-sizing:content] placeholder:text-soft" placeholder={current ? `Ask ${brandName(current.provider)}` : "Ask anything"} aria-label="Message" value={value} autoFocus
+        <textarea ref={box} aria-controls={prompts ? listId : undefined} aria-activedescendant={prompts?.length ? `${listId}-${active}` : undefined} className="block max-h-[40dvh] min-h-14 w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-[17px] outline-none [field-sizing:content] placeholder:text-soft" placeholder={current ? `Ask ${brandName(current.provider)}` : "Ask anything"} aria-label="Message" value={value} autoFocus
           onChange={(e) => { setActive(0); onChange(e.target.value); }}
           onKeyDown={(e) => {
             if (prompts && !e.nativeEvent.isComposing) {
@@ -138,11 +139,13 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
           {!noAi && uses < 2 && tools}
           <span className="flex-1" />
           {running
-            ? <button type="button" aria-label="Stop" title="Stop" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-bad text-bad hover:bg-bad-soft" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden /></button>
-            : <button aria-label="Send" title={uses > 1 ? `Send as ${uses} messages` : "Send"} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent hover:brightness-110 disabled:bg-hover disabled:text-soft" disabled={!canSend}><ArrowUp size={20} aria-hidden /></button>}
+            ? <button type="button" aria-label="Stop" title="Stop" className="inline-flex size-[38px] shrink-0 items-center justify-center rounded-md border border-bad text-bad hover:bg-bad-soft" onClick={onStop}><Square size={14} fill="currentColor" aria-hidden /></button>
+            : <button aria-label="Send" title={uses > 1 ? `Send as ${uses} messages` : "Send"} className="inline-flex size-[38px] shrink-0 items-center justify-center rounded-md bg-accent text-on-accent enabled:hover:brightness-110 disabled:bg-hover disabled:text-soft" disabled={!canSend}><ArrowUp size={20} aria-hidden /></button>}
         </div>
       </div>
-      <div className="min-h-7 px-1 pt-1.5 text-center text-xs text-soft">{note}</div>
+      {tray}
+      <div className="min-h-7 px-1 py-1.5 text-center text-xs text-soft">{note}</div>
+      </div>
     </form>
   );
 }
@@ -150,5 +153,5 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
 /** Says when answers are invented, so nobody mistakes the demo for a real AI. */
 export function DemoNote() {
   const demo = useWs((s) => s.models?.some(isDemo) ?? false);
-  return demo ? <strong className="font-semibold text-ink">Preview: these are sample answers, not really from ChatGPT, Claude, or Gemini.</strong> : <>AI can make mistakes. Check anything important.</>;
+  return demo ? <>Preview: sample answers, not from the real AIs.</> : <>AI can make mistakes. Check anything important.</>;
 }

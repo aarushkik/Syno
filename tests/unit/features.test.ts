@@ -161,7 +161,9 @@ describe("usage and spending limit", () => {
     const chat = await ws.createChat(null);
     await ws.send(chat.id, "one");
     await ws.send(chat.id, "two");
-    const usage = await storage.loadUsage();
+    // Both can be sent in the same millisecond, so the time can't tell them apart. The second one always sends more.
+    const usage = (await storage.loadUsage()).sort((x, y) => x.sentTokens - y.sentTokens);
+    expect(usage).toHaveLength(2);
     expect(usage[0]!.repeatedTokens).toBe(0);
     expect(usage[1]!.repeatedTokens).toBeGreaterThan(20);
   });

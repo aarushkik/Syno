@@ -1,7 +1,7 @@
 "use client";
-import { ArrowRight } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { createExample, createSampleProject } from "@/lib/app/sample";
+import { aiColor } from "@/lib/models/brands";
 import { AUTO } from "@/lib/router";
 import { planSplit } from "@/lib/split";
 import type { Chat } from "@/lib/storage/types";
@@ -15,7 +15,11 @@ import { SplitBar } from "./SplitBar";
 
 /** Stands in for the chat that is made when you send, to preview a split. */
 const BLANK: Chat = { id: "new", projectId: null, title: "", modelId: AUTO, createdAt: 0, updatedAt: 0, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto", starred: false };
-const EXAMPLES = ["Explain black holes simply", "Explain photosynthesis, then write a haiku about it, and make a quiz"];
+const EXAMPLES = [["Black holes", " simply explained", "Explain black holes simply"], ["Three tasks", " at once", "Explain photosynthesis, then write a haiku about it, and make a quiz"]] as const;
+
+const ROW = "flex min-h-[46px] w-full items-center justify-between gap-4 border-t border-line px-1 py-2 text-left hover:bg-hover";
+
+const START = "inline-flex min-h-9 items-center gap-2 rounded-md border border-line bg-raised px-3 text-sm font-medium max-sm:px-2 max-sm:text-xs enabled:hover:border-edge disabled:opacity-50";
 
 /** Where everyone starts: one box to type in. */
 export function Home({ firstTime }: { firstTime: boolean }) {
@@ -55,39 +59,36 @@ export function Home({ firstTime }: { firstTime: boolean }) {
     setFiles((now) => [...now, ...good]);
     setProblem(problems.join(" "));
   };
-  const example = !noAi && (
-    <button type="button" className="mx-auto mt-6 flex max-w-lg items-center gap-3 rounded-lg px-4 py-2.5 text-left text-sm hover:bg-hover" onClick={() => run(createExample(ws).then((id) => go(`/chat/${id}`)))}>
-      <span aria-hidden className="h-10 w-[3px] shrink-0 rounded-full" style={{ background: "linear-gradient(var(--ai-orange), var(--ai-green), var(--ai-blue))" }} />
-      <span className="min-w-0"><span className="block font-semibold">See an example</span><span className="text-soft">Claude plans a project, ChatGPT runs out partway, and Gemini finishes it.</span></span>
-      <ArrowRight size={18} aria-hidden className="shrink-0 text-accent" />
-    </button>
+  const lit = (splitOn && plan ? plan.parts.flatMap((p) => (p.planned.model ? [p.planned.model] : [])) : models?.filter((m) => m.id === modelId) ?? []).map((m) => aiColor(m.provider, m.name));
+  const starts = !noAi && (
+    <div className="flex flex-wrap gap-1.5 pt-1.5" role="group" aria-label="Examples">
+      {EXAMPLES.map(([name, more, prompt]) => <button key={name} type="button" className={START} disabled={!!text} title={prompt} onClick={() => { setText(prompt); document.querySelector<HTMLElement>("[aria-label=Message]")?.focus(); }}><span>{name}<span className="max-sm:hidden">{more}</span></span></button>)}
+      <button type="button" className={START} title="Claude plans a project, ChatGPT runs out partway, and Gemini finishes it" onClick={() => run(createExample(ws).then((id) => go(`/chat/${id}`)))}>
+        <span aria-hidden className="flex gap-0.5">{["orange", "green", "blue"].map((c) => <span key={c} className="h-3.5 w-[3px] rounded-full" style={{ background: `var(--ai-${c})` }} />)}</span>See an example
+      </button>
+    </div>
   );
   return (
     <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
       <Header />
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
-        <div className="arrive m-auto w-full max-w-2xl py-8">
-          <Braid />
-          <h1 className="text-center text-2xl font-bold">{firstTime ? "One chat, all your AIs" : "What are you working on?"}</h1>
-          {firstTime && <p className="mx-auto mt-2 max-w-md text-center text-lg text-soft text-balance">Start with one AI and switch anytime. The next one picks up where the last one stopped.</p>}
+        <div className="arrive mx-auto w-full max-w-2xl pb-10 pt-2 sm:pt-[5vh]">
+          <Braid active={lit} />
+          <h1 className="font-serif text-3xl font-semibold tracking-[-0.025em] max-sm:text-[2.125rem]">{firstTime ? "One chat, all your AIs" : "What are you working on?"}</h1>
+          {firstTime && <p className="mt-3 max-w-lg text-lg text-soft text-balance">Start with one AI and switch anytime. The next one picks up where the last one stopped.</p>}
           <div className="mt-6">
-            <Composer value={text} onChange={setText} modelId={modelId} onModel={setPicked} onSend={() => run(start(true))} onFiles={attach} attached={files} onDetach={(id) => setFiles((now) => now.filter((f) => f.id !== id))} warning={problem} note={noAi ? null : <DemoNote />} uses={splitOn && parts ? parts : 1} splitBetween={splitOn ? plan?.parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : [])) : undefined}
+            <Composer value={text} onChange={setText} modelId={modelId} onModel={setPicked} onSend={() => run(start(true))} tray={starts} onFiles={attach} attached={files} onDetach={(id) => setFiles((now) => now.filter((f) => f.id !== id))} warning={problem} note={noAi ? null : <DemoNote />} uses={splitOn && parts ? parts : 1} splitBetween={splitOn ? plan?.parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : [])) : undefined}
               above={plan && <SplitBar plan={plan} on={splitOn} picks={picks} onPick={(part, id) => setPicks((now) => { const { [part]: _, ...rest } = now; return id ? { ...rest, [part]: id } : rest; })} />} />
           </div>
           {noAi && <div className="flex justify-center"><button className="btn" disabled={!text.trim()} onClick={() => run(start(false))}>Start a chat to hand off</button></div>}
-          {firstTime ? !text && (
-            <>
-              <div className="mt-4 flex flex-wrap justify-center gap-2" role="group" aria-label="Examples">
-                {EXAMPLES.map((e) => <button key={e} type="button" className="rounded-full border border-line px-3.5 py-1.5 text-sm text-soft hover:border-edge hover:bg-hover hover:text-ink" onClick={() => { setText(e); document.querySelector<HTMLElement>("[aria-label=Message]")?.focus(); }}>{e}</button>)}
-              </div>
-              {example}
-              <p className="mt-8 text-center text-xs text-soft">Chats are saved only in this browser. With real AIs, your messages go to the companies that run them. <a className="text-accent underline" href="/privacy">Privacy</a> · <button type="button" className="text-accent underline" onClick={() => run(createSampleProject(ws).then((id) => go(`/chat/${id}`)))}>Try the sample project</button></p>
-            </>
-          ) : recent.length > 0 && !text && (
-            <section aria-label="Recent chats" className="mt-8">
-              <h2 className="px-1 text-xs font-bold text-soft">Recent</h2>
-              <ul className="mt-1">{recent.map((c) => <li key={c.id}><a href={`#/chat/${c.id}`} className="flex min-h-10 items-center rounded-sm px-1 py-1.5 text-sm hover:bg-hover"><span className="truncate">{c.title}</span></a></li>)}</ul>
-              {example}
+          {firstTime ? (
+            <div className={text ? "invisible" : ""}>
+              <p className="mt-5 text-xs text-soft">Chats are saved only in this browser. With real AIs, your messages go to the companies that run them. <a className="text-accent underline" href="/privacy">Privacy</a> · <button type="button" className="text-accent underline" onClick={() => run(createSampleProject(ws).then((id) => go(`/chat/${id}`)))}>Try the sample project</button></p>
+            </div>
+          ) : recent.length > 0 && (
+            <section aria-label="Recent chats" className={`mt-8 ${text ? "invisible" : ""}`}>
+              <h2 className="kicker pb-1">Recent</h2>
+              <ul>{recent.map((c) => <li key={c.id}><a href={`#/chat/${c.id}`} className={ROW}><span className="truncate">{c.title}</span></a></li>)}</ul>
             </section>
           )}
         </div>

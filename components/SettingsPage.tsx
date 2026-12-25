@@ -11,10 +11,10 @@ import { Confirm } from "./Modal";
 import { PromptSettings } from "./PromptSettings";
 import { ModelPicker } from "./ModelPicker";
 import { Page, Shell } from "./Shell";
-import { Segmented, Toggle } from "./ui";
+import { Segmented, SettingRow, Toggle } from "./ui";
 
 const TABS = [["general", "General"], ["ais", "AIs"], ["saving", "Saving"], ["prompts", "Prompts"], ["data", "Data"]] as const;
-const LEVEL_HELP = { light: "Up to about 24,000 tokens per message. Remembers the most.", balanced: "Up to about 12,000 tokens per message.", max: "Up to about 6,000 tokens per message. Sends the least." };
+const LEVEL_HELP = { off: "Off: it gets the whole chat when it has room. Long chats use up limits faster and cost more.", light: "Up to about 24,000 tokens per message.", balanced: "Up to about 12,000 tokens per message.", max: "Up to about 6,000 tokens per message. Sends the least." };
 const PREFERENCE_HELP = { economy: "Uses the lightest model that can do the job.", balanced: "Stronger models for harder tasks, lighter ones for easy tasks.", quality: "Leans toward the strongest allowed model." };
 
 /** One short tab at a time. Each has its own address, so other pages can link to the right one. */
@@ -35,32 +35,26 @@ export function SettingsPage({ section }: { section: string | undefined }) {
 
   return (
     <Page title="Settings">
-      <nav aria-label="Settings sections" className="sticky top-0 z-10 mt-5 flex flex-wrap gap-x-1 border-b border-line bg-page">
-        {TABS.map(([id, name]) => <a key={id} href={`#/settings/${id}`} aria-current={tab === id ? "page" : undefined} className={`-mb-px flex min-h-11 items-center border-b-[3px] px-3 text-sm max-sm:px-2 ${tab === id ? "border-accent font-semibold" : "border-transparent text-soft hover:text-ink"}`}>{name}</a>)}
+      <nav aria-label="Settings sections" className="mt-5 flex flex-wrap gap-x-1 border-b border-line">
+        {TABS.map(([id, name]) => <a key={id} href={`#/settings/${id}`} aria-current={tab === id ? "page" : undefined} className={`-mb-px flex min-h-11 items-center border-b-[3px] px-3 text-sm max-sm:px-2 ${tab === id ? "border-ink font-medium" : "border-transparent font-medium text-soft hover:text-ink"}`}>{name}</a>)}
       </nav>
       {tab === "general" && (
         <section aria-label="General" className="py-6">
-        <h2 className="section-title mb-3">Look</h2>
-        <Segmented label="Theme" value={settings.theme} onChange={(theme) => change({ theme })} options={[["system", "Same as my device"], ["light", "Light"], ["dark", "Dark"]]} />
-        <div className="mt-3"><Toggle label="Holiday look" help="A Santa hat and light snow, from December 1 to January 1." checked={settings.festive} onChange={(festive) => change({ festive })} /></div>
-        <h2 className="section-title mt-8">Answer length</h2>
-        <p className="text-sm text-soft">How long answers should be, for every AI.</p>
-        <div className="mt-1.5"><Segmented label="Answer length" value={settings.answerLength} onChange={(answerLength) => change({ answerLength })} options={[["short", "Short"], ["normal", "Normal"], ["detailed", "Detailed"]]} /></div>
+        <SettingRow label="Look"><Segmented label="Theme" value={settings.theme} onChange={(theme) => change({ theme })} options={[["system", "Same as my device"], ["light", "Light"], ["dark", "Dark"]]} /></SettingRow>
+        <SettingRow label="Answer length" help="For every AI."><Segmented label="Answer length" value={settings.answerLength} onChange={(answerLength) => change({ answerLength })} options={[["short", "Short"], ["normal", "Normal"], ["detailed", "Detailed"]]} /></SettingRow>
+        <Toggle label="Holiday look" help="A Santa hat and light snow, from December 1 to January 1." checked={settings.festive} onChange={(festive) => change({ festive })} />
         </section>
       )}
       {tab === "ais" && (
         <section aria-label="AIs" className="py-6">
-        <h2 className="section-title">Who answers</h2>
         {models.length > 0 ? (
           <>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="font-medium">AI for new chats</span><ModelPicker value={models.some((m) => m.id === settings.defaultModelId) ? settings.defaultModelId! : AUTO} onPick={(defaultModelId) => change({ defaultModelId })} /></div>
-            <p className="mt-4 font-medium">What “Pick for me” aims for</p>
-            <div className="mt-1.5"><Segmented label="What “Pick for me” aims for" value={settings.autoPreference} onChange={(autoPreference) => change({ autoPreference })} options={[["economy", "Economy"], ["balanced", "Balanced"], ["quality", "Quality"]]} /></div>
-            <p className="mt-1.5 text-sm text-soft">{PREFERENCE_HELP[settings.autoPreference]}</p>
-            <div className="mt-3"><Toggle label="Let “Pick for me” use paid models" help="Off: it only picks free models." checked={settings.autoPaid} onChange={(autoPaid) => change({ autoPaid })} /></div>
+            <SettingRow label="AI for new chats"><ModelPicker value={models.some((m) => m.id === settings.defaultModelId) ? settings.defaultModelId! : AUTO} onPick={(defaultModelId) => change({ defaultModelId })} /></SettingRow>
+            <SettingRow label="What “Pick for me” aims for" help={PREFERENCE_HELP[settings.autoPreference]}><Segmented label="What “Pick for me” aims for" value={settings.autoPreference} onChange={(autoPreference) => change({ autoPreference })} options={[["economy", "Economy"], ["balanced", "Balanced"], ["quality", "Quality"]]} /></SettingRow>
+            <Toggle label="Let “Pick for me” use paid models" help="Off: it only picks free models." checked={settings.autoPaid} onChange={(autoPaid) => change({ autoPaid })} />
             <Toggle label="Let another AI finish" help="With “Pick for me”: if an AI runs out or breaks, a different one answers instead. Uses 1 more message. Never used when an AI says no." checked={settings.takeOver} onChange={(takeOver) => change({ takeOver })} />
             <Toggle label="Split prompts with several tasks" help="Each task goes to the model that suits it, and uses its own message. You see the plan before sending." checked={settings.split} onChange={(split) => change({ split })} />
-            <p className="mt-3 font-medium">Connected now</p>
+            <h2 className="section-title mt-8">Connected now</h2>
             <ul className="mt-1 text-sm">{providers.map((name) => <li key={name} className="flex justify-between border-b border-line py-2"><span className="flex items-center gap-2"><AiDot provider={name} />{brandName(name)}</span><span className="text-soft">{models.filter((m) => m.provider === name).length} models</span></li>)}</ul>
             <p className="mt-2 text-sm text-soft">{status?.connected === false ? "The AI connection says it isn't ready." : "Paying for an AI app usually doesn't cover using that AI here. Companies charge separately for that."}</p>
           </>
@@ -69,14 +63,10 @@ export function SettingsPage({ section }: { section: string | undefined }) {
       )}
       {tab === "saving" && (
         <section aria-label="Saving" className="py-6">
-        <h2 className="section-title">Token saving</h2>
-        <p className="text-sm text-soft">How much of a long chat goes to the AI. Short chats are always sent whole.</p>
-        <div className="mt-2"><Segmented label="Saving level" value={settings.level} onChange={(level) => change({ level })} options={[["light", "Light"], ["balanced", "Balanced"], ["max", "Max"]]} /></div>
-        <p className="mt-1.5 text-sm text-soft">{LEVEL_HELP[settings.level]}</p>
-        <h2 className="section-title mt-8">Spending</h2>
+        <SettingRow label="Token saving" help={`How much of a long chat goes to the AI. ${LEVEL_HELP[settings.level]}`}><Segmented label="Saving level" value={settings.level} onChange={(level) => change({ level })} options={[["off", "Off"], ["light", "Light"], ["balanced", "Balanced"], ["max", "Max"]]} /></SettingRow>
         <Toggle label="Monthly spending limit" help="Stops paid messages before they could pass the limit." checked={settings.monthlyLimit !== null} onChange={(on) => change({ monthlyLimit: on ? 5 : null })} />
         {settings.monthlyLimit !== null && (
-          <label className="mt-1 flex items-center gap-2 text-sm">US dollars per month
+          <label className="mt-3 flex items-center gap-2 text-sm">US dollars per month
             <input type="number" min={0} step={1} inputMode="decimal" className="field w-28" defaultValue={settings.monthlyLimit} onChange={(e) => { const n = e.target.valueAsNumber; if (Number.isFinite(n) && n >= 0) change({ monthlyLimit: n }); }} />
           </label>
         )}
@@ -93,9 +83,11 @@ export function SettingsPage({ section }: { section: string | undefined }) {
           <button className="btn" onClick={() => ws.exportAll().then((data) => { download("syntavi-export.json", JSON.stringify(data, null, 2), "application/json"); setNote("Exported."); }, () => setNote("The export didn't work. Reload the page and try again."))}>Export all data</button>
           <ImportButton />
           <button className="btn" onClick={bringIn}>Bring in from Claude or ChatGPT</button>
-          <button className="btn-bad" onClick={() => setDeleting(true)}>Delete all data</button>
         </div>
         <p role="status" className="mt-2 text-sm">{note}</p>
+        <h2 className="section-title mt-10">Start over</h2>
+        <p className="text-sm text-soft">Deletes every chat, project, and setting in this browser. Export first if you want a copy.</p>
+        <button className="btn-bad mt-3" onClick={() => setDeleting(true)}>Delete all data</button>
         </section>
       )}
       {deleting && <Confirm title="Delete everything?" text="All chats, projects, pins, files, usage, and settings in this browser will be gone for good. Export first if you want a copy." action="Delete everything" onClose={() => setDeleting(false)}

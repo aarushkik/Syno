@@ -30,7 +30,7 @@ export function Notebook({ project }: { project: Project }) {
   const companies = [...new Set([...(models ?? []).map((m) => m.provider), ...project.blockedProviders])];
   const readers = companies.filter((name) => !project.blockedProviders.includes(name)).map((name) => aiColor(name));
   // The line shows who reads it: one stretch of color for each AI that may.
-  const thread = readers.length > 1 ? `linear-gradient(${readers.join(", ")})` : readers[0] ?? "var(--line)";
+  const thread = readers.length > 1 ? `linear-gradient(${readers.map((c, i) => `${c} ${(i / readers.length) * 100}% ${((i + 1) / readers.length) * 100}%`).join(", ")})` : readers[0] ?? "var(--line)";
   const row = "group flex min-h-11 items-start gap-2.5 border-b border-line py-1.5";
   const mark = "mt-2 flex size-5 shrink-0 items-center justify-center text-soft";
   const tag = "mt-2 shrink-0 text-xs text-soft max-sm:hidden";
@@ -39,7 +39,7 @@ export function Notebook({ project }: { project: Project }) {
     <section aria-label="Notebook" className="mt-9">
       <h2 className="section-title">Notebook</h2>
       <p className="text-sm text-soft">Every AI you allow reads this with every message, so you never have to repeat it.</p>
-      <div className="thread mt-3" style={{ "--thread": thread } as CSSProperties}>
+      <div className="notebook mt-3" style={{ "--thread": thread } as CSSProperties}>
         {companies.length > 0 && (
           <fieldset className="mb-2 flex flex-wrap items-center gap-1.5">
             <legend className="sr-only">Who can read this project</legend>
@@ -47,9 +47,9 @@ export function Notebook({ project }: { project: Project }) {
             {companies.map((name) => {
               const on = !project.blockedProviders.includes(name);
               return (
-                <label key={name} title={on ? undefined : `${brandName(name)} can't be used in this project`} className={`relative inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${on ? "border-line bg-raised" : "border-dashed border-edge text-soft line-through"}`}>
+                <label key={name} title={on ? undefined : `${brandName(name)} can't be used in this project`} className={`relative inline-flex min-h-9 items-center gap-2 rounded-md border px-3 text-sm font-semibold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${on ? "border-line bg-raised" : "border-dashed border-edge text-soft line-through"}`}>
                   <input type="checkbox" className="absolute inset-0 opacity-0" checked={on} onChange={(e) => run(ws.saveProject(project.id, { blockedProviders: e.target.checked ? project.blockedProviders.filter((x) => x !== name) : [...project.blockedProviders, name] }))} />
-                  <span aria-hidden className="size-2.5 rounded-full" style={{ background: on ? aiColor(name) : "transparent", boxShadow: "inset 0 0 0 2px " + (on ? "transparent" : "var(--edge)") }} />
+                  {on ? <Check size={16} strokeWidth={3} aria-hidden style={{ color: aiColor(name) }} /> : <X size={16} aria-hidden />}
                   {brandName(name)}
                 </label>
               );

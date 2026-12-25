@@ -28,7 +28,7 @@ test("Auto mode says which model it will use and why, and favorites move to the 
   await startEmptyChat(page);
   await modelButton(page).click();
   const picker = page.getByRole("dialog", { name: "Choose a model" });
-  await expect(picker.getByRole("heading")).toHaveText(["OpenAI", "Anthropic", "Google"]);
+  for (const company of ["OpenAI", "Anthropic", "Google"]) await expect(picker.getByRole("region", { name: company })).toBeVisible();
   await picker.getByRole("button", { name: "Add Gemini to favorites" }).click();
   await expect(picker.getByRole("heading").first()).toHaveText("Favorites");
   await picker.getByLabel("Search models").fill("stronger claude");
@@ -135,7 +135,7 @@ test("a suggested next message works with a different AI, because the earlier ch
   await page.getByRole("button", { name: "Quiz me on this" }).click();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(answers(page).last()).toContainText("the edge of a black hole");
-  await expect(answers(page).last()).toContainText("Gemini didn't write it");
+  await expect(answers(page).last().getByRole("heading", { level: 2 })).toHaveText(/Gemini\s*Sample/);
 });
 
 test("every AI's button is on the screen on a phone", async ({ page }) => {
@@ -179,7 +179,6 @@ test("the AIs are always in view, and one click switches between them", async ({
     await expect(ais.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
     await send(page, "Explain black holes simply");
     await expect(answers(page).last().getByRole("heading", { level: 2 })).toContainText(name);
-    await expect(answers(page).last()).toContainText(`${name} didn't write it`);
     await expect(answers(page).last()).toContainText("Sample");
     expect(requests.at(-1)!.modelId).toBe(id);
   }
@@ -277,4 +276,45 @@ test("a chat can be moved into a new project and out again, and a new chat there
   await dialog.getByRole("button", { name: "Take it out of the project" }).click();
   await expect(project.getByRole("link", { name: "Help with my beans" })).toHaveCount(0);
   await expect(sideList(page).getByRole("link", { name: "Help with my beans" })).toBeVisible();
+});
+
+test("after scrolling up, one button goes back to the newest message", async ({ page }) => {
+  await page.goto("/");
+  for (const [i, text] of ["Explain black holes simply", "Quiz me on black holes", "Explain black holes again"].entries()) {
+    await send(page, text);
+    await expect(answers(page)).toHaveCount(i + 1);
+    await expect(answers(page).last().getByRole("button", { name: "More actions" })).toBeVisible();
+  }
+  const messages = page.getByRole("region", { name: "Messages" });
+  const newest = page.getByRole("button", { name: "Go to the newest message" });
+  const fromEnd = () => messages.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+  await expect(newest).toBeHidden();
+  await messages.evaluate((el) => { el.scrollTop = 0; });
+  await expect(newest).toBeVisible();
+  await newest.press("Enter");
+  await expect.poll(fromEnd).toBeLessThan(5);
+  await expect(newest).toBeHidden();
+  await expect(messages).toBeFocused();
+});
+
+test("Settings is always in view in the side list", async ({ page }) => {
+  await page.goto("/");
+  await sideList(page).getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(sideList(page).getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+});
+
+test("token saving can be turned off, says what that means, and stays off", async ({ page }) => {
+  await page.goto("/#/settings/saving");
+  const levels = page.getByRole("group", { name: "Saving level" }).or(page.getByRole("radiogroup", { name: "Saving level" }));
+  await levels.getByText("Off", { exact: true }).click();
+  await expect(page.getByText(/whole chat.*cost more/)).toBeVisible();
+  // Saving takes a few milliseconds, and a person can't reload that fast.
+  await page.waitForTimeout(250);
+  await page.reload();
+  await expect(page.getByText(/whole chat.*cost more/)).toBeVisible();
+  await startEmptyChat(page);
+  await page.getByLabel("Message", { exact: true }).fill("hello");
+  // The limit is now what the model can hold, not a saving level's.
+  await expect.poll(async () => Number(/of ([\d,]+) tokens/.exec(await panel(page).innerText())?.[1]?.replaceAll(",", ""))).toBeGreaterThan(24_000);
 });

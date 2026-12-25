@@ -35,11 +35,11 @@ export function ProjectPage({ id }: { id: string }) {
       <section aria-label="Chats in this project" className="mt-6">
         <div className="flex items-center justify-between gap-2">
           <h2 className="section-title">Chats</h2>
-          <button className="btn-main" onClick={() => run(ws.createChat(id).then((c) => go(`/chat/${c.id}`)))}><MessageSquarePlus size={18} aria-hidden />New chat in this project</button>
+          <button className="btn-main" onClick={() => run(ws.newChat(id).then((c) => go(`/chat/${c.id}`)))}><MessageSquarePlus size={18} aria-hidden />New chat in this project</button>
         </div>
         {mine.length ? (
           <ul className="mt-2">{mine.map((c) => (
-            <li key={c.id}><a href={`#/chat/${c.id}`} className="flex min-h-11 items-center justify-between gap-3 border-b border-line px-1 py-2 hover:bg-hover"><span className="truncate">{c.title}</span><span className="shrink-0 text-xs text-soft">{new Date(c.updatedAt).toLocaleDateString()}</span></a></li>
+            <li key={c.id}><a href={`#/chat/${c.id}`} className="flex min-h-11 items-center justify-between gap-3 border-b border-line px-1 py-2 hover:bg-hover"><span className="truncate">{c.title}</span><span className="shrink-0 text-xs text-soft">{new Date(c.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span></a></li>
           ))}</ul>
         ) : <p className="mt-1 text-sm text-soft">No chats yet. Start one to use the notebook and files below.</p>}
       </section>
@@ -50,8 +50,8 @@ export function ProjectPage({ id }: { id: string }) {
 
       <section className="mt-9">
         <label className="section-title block">Instructions
-          <span className="block text-sm font-normal text-soft">How should the AIs answer in this project?</span>
-          <textarea className="field mt-2 min-h-20 text-base font-normal [field-sizing:content]" value={project.instructions} placeholder="For example: explain things simply and show each step." onChange={(e) => run(ws.saveProject(id, { instructions: e.target.value }))} />
+          <span className="block font-sans text-sm font-normal text-soft">How should the AIs answer in this project?</span>
+          <textarea className="field mt-2 min-h-20 font-sans text-base font-normal [field-sizing:content]" value={project.instructions} placeholder="For example: explain things simply and show each step." onChange={(e) => run(ws.saveProject(id, { instructions: e.target.value }))} />
         </label>
       </section>
       {renaming && <AskName title="Rename project" label="Project name" initial={project.name} action="Rename" onClose={() => setRenaming(false)} onSave={(name) => run(ws.saveProject(id, { name }))} />}

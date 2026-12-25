@@ -23,7 +23,7 @@ export function CopyButton({ text, label = "Copy" }: { text: string | (() => str
         setState("Couldn't copy");
       }
       setTimeout(() => setState(""), 1_500);
-    }}><Icon size={16} aria-hidden /><span aria-live="polite">{state}</span></button>
+    }}><Icon size={16} aria-hidden /><span aria-live="polite" className="empty:hidden">{state}</span></button>
   );
 }
 

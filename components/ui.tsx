@@ -36,7 +36,7 @@ export function usePopover(align: "start" | "end" = "start") {
       const { offsetWidth: w, offsetHeight: h } = el;
       const below = innerHeight - t.bottom - gap - edge, above = t.top - gap - edge;
       const down = below >= h || below >= above;
-      el.style.maxHeight = `${Math.max(120, Math.min(480, down ? below : above))}px`;
+      el.style.maxHeight = `${Math.max(120, Math.min(560, down ? below : above))}px`;
       el.style.left = `${Math.max(edge, Math.min(innerWidth - w - edge, align === "end" ? t.right - w : t.left))}px`;
       el.style.top = down ? `${t.bottom + gap}px` : "auto";
       el.style.bottom = down ? "auto" : `${innerHeight - t.top + gap}px`;
@@ -106,9 +106,9 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>
-      <div className="inline-flex max-w-full flex-wrap rounded-md border border-line bg-side p-1">
+      <div className="inline-flex max-w-full flex-wrap overflow-hidden rounded-md border border-edge bg-raised">
         {options.map(([option, text]) => (
-          <label key={option} className="relative flex min-h-9 items-center rounded-sm px-3.5 text-sm font-medium text-soft hover:text-ink has-checked:bg-raised has-checked:text-ink has-checked:shadow-[0_0_0_1px_var(--line)] has-focus-visible:outline-2 has-focus-visible:outline-accent">
+          <label key={option} className="relative flex min-h-9 items-center px-4 text-sm font-medium text-soft not-first:border-l not-first:border-line hover:text-ink has-checked:bg-accent has-checked:font-semibold has-checked:text-on-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-[-4px] has-focus-visible:outline-edge">
             <input type="radio" name={name} className="absolute inset-0 opacity-0" checked={value === option} onChange={() => onChange(option)} />
             {text}
           </label>
@@ -118,10 +118,20 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   );
 }
 
+/** A setting with its name and explanation on the left and its choices on the right. They stack when there is no room. */
+export function SettingRow({ label, help, children }: { label: string; help?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line py-3.5">
+      <div className="min-w-0 flex-1 basis-64"><p className="font-medium">{label}</p>{help && <p className="text-sm text-soft">{help}</p>}</div>
+      {children}
+    </div>
+  );
+}
+
 /** A setting with its name and explanation on the left and an on/off switch on the right. */
 export function Toggle({ label, help, checked, onChange }: { label: string; help?: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
-    <label className="flex items-center justify-between gap-4 py-2">
+    <label className="flex items-center justify-between gap-6 border-b border-line py-3.5">
       <span><span className="font-medium">{label}</span>{help && <span className="block text-sm text-soft">{help}</span>}</span>
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)}
         className="relative h-6 w-11 shrink-0 appearance-none rounded-full border border-edge bg-side before:absolute before:left-0.5 before:top-0.5 before:size-[1.125rem] before:rounded-full before:bg-edge before:transition-transform checked:border-accent checked:bg-accent checked:before:translate-x-5 checked:before:bg-on-accent" />

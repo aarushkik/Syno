@@ -12,7 +12,7 @@ const POINTER_REACH = 90;
 const CALM_MS = 2_000;
 
 /**
- * Light snow in front of the page. It drifts away from the pointer, and fades while you type or an answer
+ * Light snow behind the words, and fainter inside a chat. It drifts away from the pointer, and fades while you type or an answer
  * arrives, so it never competes with reading. It never blocks clicks, stops in hidden tabs, and isn't
  * shown to people who ask their device for less motion.
  */
@@ -48,7 +48,7 @@ export function Snow() {
       const seconds = Math.min(0.1, (now - last) / 1000);
       last = now;
       const calm = now < busyUntil || Object.keys(ws.get().running).length > 0;
-      strength += ((calm ? 0.25 : 1) - strength) * Math.min(1, seconds * 2.5);
+      strength += ((calm ? 0.25 : location.hash.startsWith("#/chat") ? 0.35 : 1) - strength) * Math.min(1, seconds * 2.5);
       if (canvas.dataset.calm !== String(calm)) canvas.dataset.calm = String(calm);
       // Asking for the color makes the browser recheck the page, so only look now and then.
       if (now > colorUntil) {
@@ -112,5 +112,5 @@ export function Snow() {
       still.removeEventListener("change", start);
     };
   }, [festive]);
-  return festive ? <canvas ref={ref} aria-hidden data-testid="snow" className="pointer-events-none fixed inset-0 z-20 size-full text-[var(--snow)]" /> : null;
+  return festive ? <canvas ref={ref} aria-hidden data-testid="snow" className="pointer-events-none fixed inset-0 -z-10 size-full text-[var(--snow)]" /> : null;
 }

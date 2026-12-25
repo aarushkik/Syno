@@ -94,6 +94,7 @@ export function rankFor(state: State, chat: Chat, text: string, history: Message
     // With a spending limit on, a model whose price isn't known can't be used.
     resting: models.filter((m) => (state.resting[m.id] ?? 0) > now || (state.settings.monthlyLimit !== null && !m.free && !detailsOf(m))).map((m) => m.id),
     historyTokens: history.reduce((n, m) => n + estimateTokens(m.content), 0),
+    sendAll: state.settings.level === "off",
     lastModelId: history.findLast((m) => m.modelId)?.modelId ?? null,
   });
 }

@@ -52,12 +52,12 @@ Type a question and press Enter. That is all you need. Everything else is in fou
 
 ## How it saves tokens
 
-Short chats are sent whole. When a chat passes the limit (the saving level in Settings), it sends:
+Short chats are sent whole. When a chat passes the limit (the saving level in Settings, where you can also turn saving off), it sends:
 
 1. Your instructions, notes, pins, and new message, word for word.
 2. The last few messages.
 3. Older messages and file parts that share words with your question.
-4. A short summary of the rest, made on your device from your own sentences.
+4. A short summary of the rest, made on your device from your own sentences, plus any plan from an AI that you said yes to.
 
 No AI is used to choose, split, join, or summarize. One message is one AI request, with two exceptions. A split prompt uses one per task, and the app says so first. And with "Pick for me", if an AI runs out or breaks, one other AI answers instead. You can turn both off in Settings. The start of each request stays the same from message to message, because many companies charge less for a repeated start. The saved chat is never changed.
 
@@ -118,6 +118,6 @@ On the project page, open the **…** menu and choose **Export project**. In the
 ## Good to know
 
 - There are no accounts, and none are needed. Everything is saved in this browser only, and clearing its site data deletes it.
-- Token numbers are estimates (characters divided by 4). Japanese or Chinese text can be several times bigger than shown.
+- Token numbers are estimates: about 4 characters for one token in English, 2 in alphabets like Russian or Arabic, and 1 in Chinese, Japanese, and Korean. Each AI counts a little differently.
 - Costs are estimates. Also set a limit on the AI company's own website.
 - The demo's message count starts over when the server restarts.

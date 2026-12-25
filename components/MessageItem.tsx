@@ -2,7 +2,8 @@
 import { Bookmark, ChevronLeft, ChevronRight, Columns2, Ellipsis, FileText, GitBranch, Info, Pencil, Pin as PinIcon, RefreshCw, Volume2 } from "lucide-react";
 import { memo, useDeferredValue, useEffect, useRef, useState, type CSSProperties } from "react";
 import { errorHelp, otherModels } from "@/lib/app/errors";
-import { handoverText, listWords } from "@/lib/app/handover";
+import { handoverText } from "@/lib/app/handover";
+import { forReading } from "@/lib/app/reading";
 import type { ModelInfo } from "@/lib/contract";
 import { formatCost } from "@/lib/models/cost";
 import { estimateTokens } from "@/lib/packer/tokens";
@@ -99,24 +100,27 @@ export const MessageItem = memo(function MessageItem(p: Props) {
   return (
     <>
       {(switched || handover?.because) && (
-        <div role="separator" aria-label={`Switched to ${message.modelName}.${handover ? ` ${handoverText(handover, message.modelName!)}` : ""}`} className="thread pb-6 pt-1 text-sm" style={{ "--thread": message.parts ? "var(--line)" : `linear-gradient(${threadBefore}, ${thread})` } as CSSProperties}>
-          <p className="font-semibold">{message.parts ? "Shared between several AIs" : `${message.modelName} took over`}</p>
-          {handover && <p className="text-soft">{handoverText(handover, message.modelName!)}</p>}
+        <div role="separator" aria-label={`Switched to ${message.modelName}.${handover ? ` ${handoverText(handover, message.modelName!)}` : ""}`} className="thread pb-6" style={{ "--thread": message.parts ? "var(--line)" : `linear-gradient(${threadBefore} 20%, ${thread} 80%)` } as CSSProperties}>
+          <span aria-hidden className="thread-knot" />
+          <div className="border-y border-line py-3.5">
+            <p className="font-serif text-xl font-semibold italic">{message.parts ? "Shared between several AIs" : `${message.modelName} took over`}</p>
+            {handover && <p className="text-sm text-soft">{handoverText(handover, message.modelName!)}</p>}
+          </div>
         </div>
       )}
-      <div className="thread pb-6" style={line}>
-      <article aria-label={user ? "You" : message.modelName} data-role={role} className={`${fresh ? "arrive" : ""} ${user ? "ml-auto flex w-fit max-w-[88%] flex-col items-end" : ""}`}>
-        {user ? <h2 className="sr-only">You</h2> : (
-          <h2 className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold">
+      <div className={`thread ${user ? "pb-10" : "pb-7"}`} style={line}>
+      <article aria-label={user ? "You" : message.modelName} data-role={role} data-message={message.id} tabIndex={-1} className={`scroll-mt-6 rounded-md outline-none ${fresh ? "appear" : ""}`}>
+        {user ? <h2 className="who mine font-medium italic text-soft"><span aria-hidden className="thread-node mine" />You</h2> : (
+          <h2 className="who" style={{ color: message.parts ? undefined : thread }}>
             {!message.parts && <span aria-hidden className="thread-node" />}
-            {message.parts ? listWords([...new Set(message.parts.map((part) => part.modelName))]) : message.modelName}
-            {message.modelId?.startsWith("demo/") && <span className="badge font-normal">Sample</span>}
+            {message.parts ? `${new Set(message.parts.map((part) => part.modelName)).size} AIs` : message.modelName}
+            {!message.parts && message.modelId?.startsWith("demo/") && <span className="badge font-normal">Sample</span>}
             {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
           </h2>
         )}
         {files && <p className="mb-1.5 flex max-w-full items-center gap-1.5 text-sm text-soft"><FileText size={15} aria-hidden className="shrink-0" /><span className="sr-only">With </span><span className="truncate">{files}</span></p>}
         {message.parts ? <div ref={body} className="wrap-anywhere"><PartsView message={message} models={models} busy={busy} last={last} onRetry={(part, modelId) => p.onRetryPart(message.id, part, modelId)} /></div>
-          : content ? <div ref={body} className={user ? "w-fit whitespace-pre-wrap rounded-lg bg-accent-soft px-4 py-2.5 wrap-anywhere" : "prose wrap-anywhere"}>{user ? content : <Markdown text={shown} />}</div>
+          : content ? <div ref={body} className={user ? `question whitespace-pre-wrap wrap-anywhere ${content.length > 280 ? "long" : ""}` : "prose wrap-anywhere"}>{user ? content : <Markdown text={forReading(shown, streaming)} />}</div>
           : streaming ? <p className="waiting flex items-center gap-1 py-2 text-soft" aria-label="Waiting for the answer"><span className="size-2 rounded-full bg-accent" /><span className="size-2 rounded-full bg-accent" /><span className="size-2 rounded-full bg-accent" /></p>
           : !error && <p className="text-soft">Stopped before any text arrived.</p>}
 
@@ -136,7 +140,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
           </div>
         )}
         {!streaming && (
-          <div className={`mt-1 flex flex-wrap items-center ${user ? "" : "-ml-2"}`}>
+          <div className={`-ml-2 flex flex-wrap items-center ${user ? "absolute" : "mt-1"} ${last || selected || versions.length > 1 ? "" : "quiet"}`}>
             {pager}
             {content && <CopyButton text={content} />}
             {user && <IconButton label="Edit" icon={Pencil} size={16} disabled={busy} onClick={() => setEditing(true)} />}
@@ -149,7 +153,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
             )}
             {selected && <button type="button" className="icon-btn w-auto gap-1.5 px-2 text-xs" onMouseDown={(e) => e.preventDefault()} onClick={pin}><PinIcon size={16} aria-hidden />Pin selected text</button>}
             {content && (
-              <Menu label="More actions" icon={Ellipsis} align={user ? "end" : "start"} items={[
+              <Menu label="More actions" icon={Ellipsis} align="start" items={[
                 { label: "Pin", icon: PinIcon, hint: "Every model will remember it", onSelect: pin },
                 ...(!user && reader.can ? [{ label: reader.reading ? "Stop reading" : "Read aloud", icon: Volume2, onSelect: reader.toggle }] : []),
                 ...(user ? [{ label: "Save as prompt", icon: Bookmark, onSelect: () => setSaving(true) }] : []),
@@ -189,7 +193,7 @@ function Details({ message }: { message: Message }) {
   if (message.skill) rows.push(["Skill used", message.skill]);
   if (message.autoReason) rows.push(["Why this model", message.autoReason]);
   return (
-    <div ref={box} className="arrive mt-1 w-full scroll-mb-6 rounded-md border border-line bg-raised p-3 text-left text-sm">
+    <div ref={box} className="arrive mt-1 w-full scroll-mb-32 rounded-md border border-line bg-raised p-3 text-left text-sm">
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">{rows.map(([name, value]) => <div key={name} className="contents"><dt className="text-soft">{name}</dt><dd>{value}</dd></div>)}</dl>
       {!!sources?.length && (
         <div className="mt-2 border-t border-line pt-2">

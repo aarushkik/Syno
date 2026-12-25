@@ -38,6 +38,8 @@ type Options = {
   /** Models that failed a moment ago. */
   resting: string[];
   historyTokens: number;
+  /** Token saving is off, so the whole chat should fit. */
+  sendAll?: boolean;
   lastModelId: string | null;
 };
 
@@ -50,6 +52,7 @@ export function rankModels(o: Options): { model: ModelInfo; reason: string; scor
   const wanted = Math.min(3, Math.max(1, level + shift));
   // Only what surely has to be sent counts here. The packer trims the rest.
   const needed = estimateTokens(o.text) + Math.min(o.historyTokens, 2_000) + 500;
+  const everything = estimateTokens(o.text) + o.historyTokens + 500;
   return o.models
     .filter((m) => (m.free || o.allowPaid) && !o.blockedProviders.includes(m.provider) && !o.resting.includes(m.id) && m.contextTokens * 0.9 > needed)
     .map((model) => {
@@ -57,7 +60,9 @@ export function rankModels(o: Options): { model: ModelInfo; reason: string; scor
       const strength = details?.strength ?? 2;
       const price = model.free ? 0 : details ? details.inputPrice + details.outputPrice : 40;
       const skilled = task !== "simple" && task !== "general" && !!details?.goodAt.includes(task);
-      const score = -Math.max(0, wanted - strength) * 10 - Math.max(0, strength - wanted) * 3
+      const short = o.sendAll ? Math.max(0, 1 - (model.contextTokens * 0.9) / everything) : 0;
+      // Having room for the whole chat matters more than everything else here.
+      const score = (short ? -100 - 100 * short : 0) - Math.max(0, wanted - strength) * 10 - Math.max(0, strength - wanted) * 3
         - Math.min(price, 60) * (o.preference === "quality" ? 0.04 : o.preference === "economy" ? 0.2 : 0.1)
         + (skilled ? 4 : 0) + (model.id === o.lastModelId ? 1.5 : 0);
       const why = [
