@@ -1,6 +1,6 @@
 # Launch checks
 
-Checked fresh on 2026-12-24, on the branch `launch-features`: types, 302 unit tests, 77 browser tests, and the production build all pass. The main groups of browser tests also ran in the engines behind Safari and Firefox.
+Checked fresh on 2026-12-24, on the branch `launch-features`: types, 311 unit tests, 79 browser tests, and the production build all pass. The main groups of browser tests also ran in the engines behind Safari and Firefox.
 
 **The website half works with the demo AI. It isn't ready for the public yet**, because of what is under "Not done".
 
@@ -15,6 +15,7 @@ Numbers are from the product requirements document. Browser tests are in `tests/
 | 03 Markdown, code, tables, math, copy, export | Pass | `features.spec.ts`, `math.test.ts` |
 | 04 Model list by company, search, favorites, blocked companies | Pass | `features.spec.ts`, `features.test.ts` |
 | 05 Auto mode ("Pick for me"), basic | Pass | `router.test.ts`, `features.spec.ts` |
+| 06 Another AI finishes when one runs out or breaks, once, with permission | Pass | `takeover.test.ts`, `errors.spec.ts` |
 | 07 Projects and files: archive, folders, versions, private, sources | Pass | `features.test.ts`, `features.spec.ts` |
 | 09 Only relevant text is sent, older messages are summarized | Pass | `packer.test.ts`, `summary.test.ts`, [COMPARISON.md](COMPARISON.md) |
 | 10 Token counts, and a steady start that companies can cache | Pass | `packer.test.ts`, `cost.test.ts` |

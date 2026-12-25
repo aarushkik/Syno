@@ -71,6 +71,10 @@ export function arrowKeys(root: RefObject<HTMLElement | null>, selector: string)
 export function Menu({ label, icon, items, align = "end", children, className = "icon-btn", disabled }: { label: string; icon?: LucideIcon; items: MenuItem[]; align?: "start" | "end"; children?: ReactNode; className?: string; disabled?: boolean }) {
   const { id, trigger, pop, open, close } = usePopover(align);
   const Icon = icon;
+  // Choices that become possible while the menu is open wait until next time. Otherwise the others would slide under the mouse mid-click.
+  const [offered, setOffered] = useState<Set<string> | null>(null);
+  if (open && !offered) setOffered(new Set(items.flatMap((item) => (item ? [item.label] : []))));
+  if (!open && offered) setOffered(null);
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => pop.current?.querySelector<HTMLElement>("[role^=menuitem]:not(:disabled)")?.focus());
@@ -83,7 +87,7 @@ export function Menu({ label, icon, items, align = "end", children, className = 
         {children}
       </button>
       <div ref={pop} id={id} popover="auto" role="menu" aria-label={label} className="pop w-max min-w-52 max-w-[calc(100vw-16px)] overflow-y-auto p-1.5" onKeyDown={arrowKeys(pop, "[role^=menuitem]:not(:disabled)")}>
-        {open && items.map((item, i) => item ? (
+        {open && items.filter((item) => !item || !offered || offered.has(item.label)).map((item, i) => item ? (
           <button key={i} type="button" role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={item.checked} disabled={item.disabled} onClick={() => { close(); item.onSelect(); }}
             className={`flex min-h-9 w-full items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-sm hover:bg-hover focus-visible:bg-hover focus-visible:outline-0 disabled:opacity-50 ${item.danger ? "text-bad" : ""}`}>
             {item.icon && <item.icon size={16} aria-hidden className={item.danger ? "" : "text-soft"} />}

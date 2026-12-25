@@ -50,6 +50,7 @@ export function SettingsPage() {
             <div className="mt-1.5"><Segmented label="What “Pick for me” aims for" value={settings.autoPreference} onChange={(autoPreference) => change({ autoPreference })} options={[["economy", "Economy"], ["balanced", "Balanced"], ["quality", "Quality"]]} /></div>
             <p className="mt-1.5 text-sm text-soft">{PREFERENCE_HELP[settings.autoPreference]}</p>
             <div className="mt-3"><Toggle label="Let “Pick for me” use paid models" help="Off: it only picks free models." checked={settings.autoPaid} onChange={(autoPaid) => change({ autoPaid })} /></div>
+            <Toggle label="Let another AI finish" help="With “Pick for me”: if an AI runs out or breaks, a different one answers instead. Uses 1 more message. Never used when an AI says no." checked={settings.takeOver} onChange={(takeOver) => change({ takeOver })} />
             <Toggle label="Split prompts with several tasks" help="Each task goes to the model that suits it, and uses its own message. You see the plan before sending." checked={settings.split} onChange={(split) => change({ split })} />
             <p className="mt-3 font-medium">Connected now</p>
             <ul className="mt-1 text-sm">{providers.map((name) => <li key={name} className="flex justify-between border-b border-line py-2"><span>{name}</span><span className="text-soft">{models.filter((m) => m.provider === name).length} models</span></li>)}</ul>

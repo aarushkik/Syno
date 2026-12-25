@@ -1,4 +1,4 @@
-import type { ChatRequest, ModelInfo, Status } from "@/lib/contract";
+import type { ChatErrorCode, ChatRequest, ModelInfo, Status } from "@/lib/contract";
 import type { NoteKind } from "@/lib/packer/types";
 import type { Api } from "@/lib/client/api";
 import type { AnswerPart, Chat, Message, Note, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "@/lib/storage/types";
@@ -11,7 +11,7 @@ import type { StyleChoice } from "@/lib/style";
 import { AUTO } from "@/lib/router";
 import { fileProblem } from "./file-rules";
 import { mergeParts, planPart, planSplit } from "@/lib/split";
-import { answerTokens, planRequest, scopeOf, type Planned } from "./request";
+import { answerTokens, planRequest, rankFor, scopeOf, type Planned } from "./request";
 import { handoverFor } from "./handover";
 import { activePath, parentKey } from "./tree";
 import { pickSkill } from "@/lib/skills";
@@ -44,7 +44,7 @@ export type State = {
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultModelId: null, level: "balanced", answerLength: "normal", theme: "system", welcomed: false,
-  favorites: [], autoPreference: "balanced", autoPaid: false, monthlyLimit: null, sidebarOpen: true, panelOpen: false, festive: true, split: true, connectors: {}, style: null, prompts: [],
+  favorites: [], autoPreference: "balanced", autoPaid: false, takeOver: true, monthlyLimit: null, sidebarOpen: true, panelOpen: false, festive: true, split: true, connectors: {}, style: null, prompts: [],
 };
 export const NEW_CHAT_TITLE = "New chat";
 
@@ -66,6 +66,8 @@ const joined = (parts: AnswerPart[]): Partial<Message> => ({ parts, content: mer
 
 const KEEP_VERSIONS = 10;
 const REST_MS = 5 * 60_000;
+/** Problems that a different AI may not have. Never "refused": another AI isn't a way around a no. */
+const WORTH_ANOTHER_AI = new Set<ChatErrorCode>(["daily_limit", "rate_limit", "model_down", "too_long"]);
 
 /** Where a request goes in the chat. */
 type Plan = (path: Message[], all: Message[]) => {
@@ -227,12 +229,34 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
     const controller = new AbortController();
     runs.set(chatId, controller);
     try {
-      return await withLock(chatId, () => answerInto(controller, chatId, ...rest));
+      return await withLock(chatId, async () => {
+        const problem = await answerInto(controller, chatId, ...rest);
+        const [, , modelId, picks] = rest;
+        if (!problem && !modelId && !picks && !controller.signal.aborted) await finishElsewhere(controller, chatId);
+        return problem;
+      });
     } finally {
       runs.delete(chatId);
       set({ running: without(state.running, chatId) as State["running"] });
       void refreshStatus();
     }
+  };
+
+  /** When the app is picking and an AI stops, one other AI finishes the answer. What the first one wrote is kept as a version. */
+  const finishElsewhere = async (controller: AbortController, chatId: string) => {
+    const chat = findChat(chatId);
+    const path = pathOf(chatId);
+    const cut = path.at(-1);
+    const question = path.at(-2);
+    if (!chat || chat.modelId !== AUTO || !state.settings.takeOver || !cut?.error || !question || !WORTH_ANOTHER_AI.has(cut.error.code)) return;
+    const { code } = cut.error;
+    const failed = state.models?.find((m) => m.id === cut.modelId);
+    const history = path.slice(0, -2);
+    const able = rankFor(state, chat, question.content, history).map((r) => r.model)
+      .filter((m) => m.id !== cut.modelId && (code !== "too_long" || m.contextTokens > (failed?.contextTokens ?? 0)));
+    // One company's models often share a limit or an outage.
+    const next = able.find((m) => m.provider !== failed?.provider) ?? able[0];
+    if (next) await answerInto(controller, chatId, question.content, () => ({ history, question: question.id, drop: cut.content ? [] : [cut.id] }), next.id);
   };
 
   type Ready = Extract<Planned, { ok: true }>;

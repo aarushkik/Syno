@@ -61,11 +61,12 @@ describe("Auto mode in a chat", () => {
     expect(path(ws, chat.id)[1]!.autoReason).toMatch(/simple/i);
     expect(chatOf(ws, chat.id).modelId).toBe("auto");
   });
-  it("one message is still one request when the model fails, and the next one avoids that model", async () => {
+  it("with taking over turned off, one message is still one request when the model fails, and the next one avoids that model", async () => {
     const { ws, net, requests } = await setup();
     const chat = await ws.createChat(null);
     await ws.setModel(chat.id, "auto");
     net.script = failing("model_down");
+    await ws.updateSettings({ takeOver: false });
     await ws.send(chat.id, "hi");
     expect(requests).toHaveLength(1);
     net.script = answer();

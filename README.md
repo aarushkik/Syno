@@ -30,7 +30,7 @@ Type a question and press Enter. That is all you need. Everything else is in fou
 
 - **Chat:** streaming, stop, retry, Markdown, code, tables, math, copy, export, archive, search.
 - **Versions:** edit a question or regenerate an answer, and flip between versions with the arrows. Nothing is overwritten.
-- **Models:** a list grouped by company, with search and favorites. **Pick for me** chooses an AI for each message with plain rules: easy questions go to a lighter one, hard ones to a stronger one. It says which one it chose.
+- **Models:** a list grouped by company, with search and favorites. **Pick for me** chooses an AI for each message with plain rules: easy questions go to a lighter one, hard ones to a stronger one. It says which one it chose. If that one runs out or breaks, a different one finishes the answer.
 - **The thread:** a line down every chat in the color of the AI that has the work. When another AI takes over, the chat says why and what it was given. "See an example" on the start page shows it.
 - **Split prompts:** a prompt with several tasks is divided, each task goes to the model that suits it, and the answers are joined. You see the plan, the models, and the number of messages before sending.
 - **Bring in from Claude:** paste a prompt or a copied chat, open a Claude or ChatGPT export file, or use the [browser button](extension/README.md).
@@ -58,7 +58,7 @@ Short chats are sent whole. When a chat passes the limit (the saving level in Se
 3. Older messages and file parts that share words with your question.
 4. A short summary of the rest, made on your device from your own sentences.
 
-No AI is used to choose, split, join, or summarize. One message is one AI request, unless a prompt is split: then it is one per task, and the app says so first. The start of each request stays the same from message to message, because many companies charge less for a repeated start. The saved chat is never changed.
+No AI is used to choose, split, join, or summarize. One message is one AI request, with two exceptions. A split prompt uses one per task, and the app says so first. And with "Pick for me", if an AI runs out or breaks, one other AI answers instead. You can turn both off in Settings. The start of each request stays the same from message to message, because many companies charge less for a repeated start. The saved chat is never changed.
 
 It matches words, not meanings, so it can miss things. [COMPARISON.md](COMPARISON.md) has the measured savings and every miss. Pin anything that must not be missed.
 

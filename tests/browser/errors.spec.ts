@@ -53,6 +53,28 @@ test("a half-finished answer is kept, and continuing with another model doesn't 
   await expect(answers(page)).toContainText("Incomplete");
 });
 
+test("with “Pick for me”, another AI finishes by itself, says why, and it can be turned off", async ({ page }) => {
+  const requests = watchRequests(page);
+  await page.goto("/");
+  await failNext(page, "daily_limit", true);
+  await send(page, "Explain black holes simply");
+  await expect(answers(page)).toHaveCount(1);
+  await expect(answers(page)).toContainText("2/2");
+  await expect(answers(page)).toContainText("didn't write it", { timeout: 15_000 });
+  await expect(page.getByRole("separator", { name: /^Switched to/ })).toContainText(/ran out of messages for today\. \w+ got your question\./);
+  await expect(page.getByRole("alert").filter({ hasText: "used all" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/takeover.png" });
+  expect(requests).toHaveLength(2);
+  expect(requests[1]!.modelId).not.toBe(requests[0]!.modelId);
+  await page.goto("/#/settings");
+  await page.getByRole("switch", { name: /^Let another AI finish/ }).uncheck();
+  await page.goto("/#/");
+  await failNext(page, "model_down");
+  await send(page, "Explain black holes simply");
+  await expect(answers(page).getByRole("alert")).toContainText("isn't working right now");
+  expect(requests).toHaveLength(3);
+});
+
 test("stop keeps the partial answer", async ({ page }) => {
   await startEmptyChat(page);
   await send(page, "Explain black holes simply", false);

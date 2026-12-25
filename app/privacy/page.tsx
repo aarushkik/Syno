@@ -24,7 +24,7 @@ export default async function Privacy() {
         </ul>
         <h2>What leaves the browser</h2>
         <ul>
-          <li><strong>When you press Send, Try again, or Continue:</strong> the text shown in “What gets sent” goes to this site&apos;s server. {none ? "No AI is connected right now, so sending is turned off." : demo ? "Right now this is a preview with sample answers. Your text isn't passed to OpenAI, Anthropic, Google, or anyone else." : "The server passes it to the company that runs the model you picked. That company has its own privacy rules."} The site is built not to save or log your text.</li>
+          <li><strong>When you press Send, Try again, or Continue:</strong> the text shown in “What gets sent” goes to this site&apos;s server. {none ? "No AI is connected right now, so sending is turned off." : demo ? "Right now this is a preview with sample answers. Your text isn't passed to OpenAI, Anthropic, Google, or anyone else." : "The server passes it to the company that runs the model you picked. With “Pick for me”, the site picks the model, and another company may finish the answer if the first one stops. You can turn that off in Settings. That company has its own privacy rules."} The site is built not to save or log your text.</li>
           <li><strong>When you use the GitHub connector:</strong> your browser asks GitHub for the public project you named, so GitHub can see that. The other connectors only show made-up samples for now, and contact nobody.</li>
           <li><strong>When you use Handoff:</strong> nothing is sent by this site. The text is copied, and goes wherever you paste it.</li>
           <li><strong>When you open the site:</strong> whoever hosts it can see normal visit details, like your internet address.</li>

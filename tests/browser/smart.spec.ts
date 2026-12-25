@@ -64,6 +64,28 @@ test("a skill is noticed while typing, shown in the panel, sent once, and can be
   expect(JSON.stringify(requests[1])).not.toContain("Skill for this message");
 });
 
+test("an open menu never moves its items, even when a new choice becomes possible", async ({ page }) => {
+  // Browsers load their voices late. "Read aloud" used to push the other items down under the mouse.
+  await page.addInitScript(() => {
+    const voices: object[] = [];
+    const speech = Object.assign(new EventTarget(), { getVoices: () => voices, speak() {}, cancel() {}, speaking: false });
+    Object.defineProperty(window, "speechSynthesis", { value: speech, configurable: true });
+    Object.assign(window, { voicesArrive: () => { voices.push({ name: "Test", lang: "en-US", localService: true, default: true }); speech.dispatchEvent(new Event("voiceschanged")); } });
+  });
+  await startEmptyChat(page);
+  await send(page, "hello");
+  const more = answers(page).getByRole("button", { name: "More actions" });
+  await more.click();
+  const items = page.getByRole("menuitem");
+  await expect(items).toHaveText([/^Pin/, /^Branch/, /^Details/]);
+  await page.evaluate(() => (window as unknown as { voicesArrive(): void }).voicesArrive());
+  await page.waitForTimeout(200);
+  await expect(items).toHaveText([/^Pin/, /^Branch/, /^Details/]);
+  await page.keyboard.press("Escape");
+  await more.click();
+  await expect(items).toHaveText([/^Pin/, /^Read aloud/, /^Branch/, /^Details/]);
+});
+
 test("compare two answers side by side and continue with either", async ({ page }) => {
   const requests = watchRequests(page);
   await startEmptyChat(page);

@@ -132,6 +132,8 @@ export type Settings = {
   autoPreference: Preference;
   /** Whether Auto mode may choose models that cost money. */
   autoPaid: boolean;
+  /** Whether another AI may finish an answer by itself when one stops. Only while the app is picking. */
+  takeOver: boolean;
   /** US dollars per month. Null means no limit. */
   monthlyLimit: number | null;
   sidebarOpen: boolean;
