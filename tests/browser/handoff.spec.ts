@@ -75,3 +75,30 @@ test("on a phone, Copy and its confirmation are in view without scrolling", asyn
   await expect(page.getByText("Copied. Paste it")).toBeInViewport({ ratio: 1 });
   await expect(copy).toBeInViewport({ ratio: 1 });
 });
+
+test("after copying, one click opens the other AI, and one more brings its answer back", async ({ page }) => {
+  await startEmptyChat(page);
+  await send(page, "Explain black holes simply");
+  await expect(answers(page)).toHaveCount(1);
+  await menu(page, /^Chat options for/, /^Hand off to another AI/);
+  const dialog = page.getByRole("dialog", { name: "Hand off to another AI" });
+  await expect(dialog.getByRole("link")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Copy" }).click();
+  for (const [name, address] of [["ChatGPT", "https://chatgpt.com/"], ["Claude", "https://claude.ai/new"], ["Gemini", "https://gemini.google.com/app"]] as const) {
+    const link = dialog.getByRole("link", { name: `Open ${name}` });
+    // Only the address: nothing from the chat may be in it.
+    await expect(link).toHaveAttribute("href", address);
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("rel", /noreferrer/);
+  }
+  // Remembers which AI was opened, without visiting the real site in a test.
+  await page.context().route(/claude\.ai/, (route) => route.fulfill({ body: "stand-in page", contentType: "text/html" }));
+  const [opened] = await Promise.all([page.waitForEvent("popup"), dialog.getByRole("link", { name: "Open Claude" }).click()]);
+  await opened.close();
+  await dialog.getByRole("button", { name: "Paste its answer back" }).click();
+  await expect(page.getByLabel("Which AI")).toHaveValue("Claude");
+  await expect(page.getByLabel("Its answer")).toBeFocused();
+  await page.getByLabel("Its answer").fill("Gravity so strong that light stays in.");
+  await page.getByRole("button", { name: "Save answer" }).click();
+  await expect(page.getByRole("article", { name: "Claude" })).toContainText("light stays in");
+});

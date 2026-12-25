@@ -69,6 +69,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const project = useWs((s) => s.projects.find((p) => p.id === chat.projectId));
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState<"rename" | "delete" | "move" | "handoff" | "paste" | "apps" | "skill" | null>(null);
+  const [pasteFrom, setPasteFrom] = useState("");
 
   // Another tab can move this chat to a project, and then there are other pins and files to load.
   useEffect(() => run(ws.openChat(id)), [id, scope]);
@@ -248,10 +249,10 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
       <SidePanel side="right" label="What gets sent" open={panelOpen} onClose={closePanel}>
         <SendPanel chat={chat} scope={scope} planned={shown} parts={splitting?.parts.map((p) => p.title) ?? []} part={shownPart} onPart={setShownPart} soFar={path.length ? `This chat so far: ${about(tokens)} tokens, ${cost === null ? "cost unknown" : formatCost(cost)}` : null} noAi={models?.length === 0} onClose={togglePanel} />
       </SidePanel>
-      {asking === "handoff" && <HandoffDialog chat={chat} onClose={() => setAsking(null)} />}
+      {asking === "handoff" && <HandoffDialog chat={chat} onClose={() => setAsking(null)} onPasteBack={running ? undefined : (name) => { setPasteFrom(name); setAsking("paste"); }} />}
       {asking === "skill" && <SkillDialog value={chat.skill} onPick={(skill) => run(ws.setSkill(id, skill))} onClose={() => setAsking(null)} />}
       {asking === "apps" && <AppPicker scope={scope} onClose={() => setAsking(null)} />}
-      {asking === "paste" && <PasteDialog chatId={id} onClose={() => setAsking(null)} />}
+      {asking === "paste" && <PasteDialog chatId={id} aiName={pasteFrom} onClose={() => { setAsking(null); setPasteFrom(""); }} />}
       {asking === "rename" && <AskName title="Rename chat" label="Chat name" initial={chat.title} action="Rename" onClose={() => setAsking(null)} onSave={(name) => run(ws.renameChat(id, name))} />}
       {asking === "move" && <MoveChat chat={chat} onClose={() => setAsking(null)} />}
       {asking === "delete" && <DeleteChat chat={chat} onClose={() => setAsking(null)} />}

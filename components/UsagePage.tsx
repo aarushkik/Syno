@@ -29,7 +29,7 @@ export function UsagePage() {
   const month = summarizeUsage(records, monthStart(now));
   const today = summarizeUsage(records, dayStart(now));
   const total = month.sent + month.leftOut;
-  const share = total ? (month.sent / total) * 100 : 0;
+  const saved = total ? (month.leftOut / total) * 100 : 0;
   const nameOf = (r: UsageRecord) => by === "model" ? `${r.modelName}, ${r.provider}`
     : by === "project" ? (r.projectId ? projects.find((p) => p.id === r.projectId)?.name ?? "Deleted project" : "No project")
     : chats.find((c) => c.id === r.chatId)?.title ?? "Deleted chat";
@@ -50,13 +50,13 @@ export function UsagePage() {
       <section aria-label="Token saving" className="mt-10">
         <h2 className="section-title">Tokens saved this month</h2>
         {month.leftOut > 0 ? (
-          <div className="mt-3 flex h-10 gap-0.5 overflow-hidden rounded-md bg-side" role="img" aria-label={`${about(share)}% of the text was sent.`}>
-            <span className="bg-accent" style={{ width: `${share}%` }} />
+          <div className="mt-3 h-3 overflow-hidden rounded-full bg-side" role="img" aria-label={`${about(saved)}% was left out.`}>
+            <span className="block h-full rounded-full bg-accent" style={{ width: `${saved}%` }} />
           </div>
         ) : <p className="text-sm text-soft">Nothing left out yet. This grows with long chats and files.</p>}
         <dl className="mt-2 flex flex-wrap justify-between gap-4 text-sm">
-          <div><dt className="text-soft">Sent to models</dt><dd className="text-lg font-bold">{about(month.sent)}</dd></div>
-          <div className="sm:text-right"><dt className="text-soft">Left out, compared with sending everything</dt><dd className="text-lg font-bold">{about(month.leftOut)}</dd></div>
+          <div><dt className="text-soft">Left out, compared with sending everything</dt><dd className="text-lg font-bold">{about(month.leftOut)}</dd></div>
+          <div className="sm:text-right"><dt className="text-soft">Sent to models</dt><dd className="text-lg font-bold">{about(month.sent)}</dd></div>
         </dl>
         <p className="mt-3 text-sm">
           {month.repeated > 0 && `About ${month.repeated.toLocaleString("en-US")} of the tokens sent were the same start as the message before. Many companies store that part and charge less for it. `}{preview ? "" : month.reported ? `Companies reported ${month.reportedInput.toLocaleString("en-US")} tokens in and ${month.reportedOutput.toLocaleString("en-US")} out, for ${month.reported} of ${month.requests} messages.` : "No company has reported its own numbers yet."}
@@ -111,6 +111,8 @@ function Days({ records, now }: { records: UsageRecord[]; now: number }) {
     end.setDate(end.getDate() + 1);
     return { date: start, ...summarizeUsage(records.filter((r) => r.at < end.getTime()), start.getTime()) };
   });
+  // One or two bars don't show anything the numbers above don't.
+  if (days.filter((d) => d.requests).length < 3) return null;
   const most = Math.max(...days.map((d) => d.requests), 1);
   const label = (d: Date) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const shown = days[active ?? DAYS - 1]!;
