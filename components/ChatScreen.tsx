@@ -178,7 +178,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
         <div className="px-3 sm:px-4">
           <Composer value={draft} onChange={(text) => run(ws.setDraft(id, text))} onSend={() => { follow.current = true; void act(splitting ? ws.sendSplit(id, draft, picks) : ws.send(id, draft)); }}
             modelId={chat.modelId} onModel={(modelId) => { setProblem(null); run(ws.setModel(id, modelId)); }} blockedProviders={project?.blockedProviders}
-            running={running} onStop={() => ws.stop(id)} onFiles={(files) => void act(addFiles(scope, files).then((p) => p || null))}
+            running={running} onStop={() => ws.stop(id)} onFiles={(files) => act(addFiles(scope, files).then((p) => p || null))}
             tools={<><SkillChip text={draft} value={chat.skill} onOff={() => run(ws.setSkill(id, "off"))} /><StyleChip text={draft} value={chat.style} onOff={() => run(ws.setStyle(id, "off"))} /></>}
             extra={[
               { label: "Choose a skill", icon: Lightbulb, onSelect: () => setAsking("skill") },

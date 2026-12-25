@@ -735,7 +735,10 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const problem = fileProblem(name, text);
       if (problem) throw new Error(problem);
       await openScope(scope);
-      const file: StoredFile = { id: newId(), scope, name, text, size: new TextEncoder().encode(text).length, blockedModels: [], createdAt: Date.now(), folder: "", pinned: false, private: false, version: 1, history: [] };
+      // Files added in the same millisecond would come back in random order, so each is a hair later than the one before.
+      const latest = Math.max(0, ...(state.files[scope] ?? []).map((f) => f.createdAt));
+      const createdAt = Math.max(Date.now(), latest + 0.001);
+      const file: StoredFile = { id: newId(), scope, name, text, size: new TextEncoder().encode(text).length, blockedModels: [], createdAt, folder: "", pinned: false, private: false, version: 1, history: [] };
       await save({ files: [file] });
       set({ files: { ...state.files, [scope]: [...(state.files[scope] ?? []), file] } });
       return file;

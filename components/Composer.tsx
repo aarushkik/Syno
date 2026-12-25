@@ -1,7 +1,8 @@
 "use client";
 import { ArrowDownToLine, ArrowUp, Bookmark, FileText, Paperclip, Plug, Plus, Square, X } from "lucide-react";
 import { use, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { FILE_TYPES, MAX_FILE_BYTES } from "@/lib/app/file-rules";
+import { DOCUMENT_TYPES, FILE_TYPES } from "@/lib/app/file-rules";
+import { readFile } from "@/lib/files/read";
 import type { Scope } from "@/lib/storage/types";
 import { isDemo } from "@/lib/models/details";
 import { useWs, ws } from "./hooks";
@@ -11,12 +12,6 @@ import { PromptMenu } from "./PromptMenu";
 import { aiColor, brandName } from "@/lib/models/brands";
 import { AiSwitcher } from "./AiSwitcher";
 import { IconButton, Menu, type MenuItem } from "./ui";
-
-/** Reads one picked file as text. Throws a message to show if it is too big. */
-export async function readFile(file: File): Promise<string> {
-  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is bigger than 1 MB. Split it into smaller files.`);
-  return file.text();
-}
 
 /** Adds picked files to a project or chat. Returns the problems, if any. */
 export async function addFiles(scope: Scope, files: Iterable<File>): Promise<string> {
@@ -36,7 +31,7 @@ export function FileInput({ onFiles, multiple = true, label = "Add file", childr
   return (
     <>
       {children(() => input.current?.click())}
-      <input ref={input} type="file" multiple={multiple} hidden aria-label={label} accept={FILE_TYPES.map((t) => `.${t}`).join(",")} onChange={(e) => {
+      <input ref={input} type="file" multiple={multiple} hidden aria-label={label} accept={[...DOCUMENT_TYPES, ...FILE_TYPES].map((t) => `.${t}`).join(",")} onChange={(e) => {
         const picked = [...(e.target.files ?? [])];
         e.target.value = "";
         if (picked.length) onFiles(picked);
@@ -51,7 +46,7 @@ type Props = {
   value: string; onChange: (text: string) => void; onSend: () => void;
   modelId: string; onModel: (id: string) => void; blockedProviders?: string[];
   running?: boolean; onStop?: () => void;
-  onFiles?: (files: File[]) => void;
+  /** Finished when the files are ready to send. */ onFiles?: (files: File[]) => Promise<unknown>;
   onApps?: () => void;
   /** Files waiting to go with this message. */ attached?: Attached[]; onDetach?: (id: string) => void;
   warning?: ReactNode; blocked?: boolean; note?: ReactNode; tools?: ReactNode; /** More choices for the + menu. */ extra?: MenuItem[]; /** Shown at the top of the box. */ above?: ReactNode; /** How many messages sending uses. */ uses?: number; splitBetween?: string[] | undefined;
@@ -61,9 +56,16 @@ type Props = {
 export function Composer({ value, onChange, onSend, modelId, onModel, blockedProviders, running, onStop, onFiles, onApps, attached = [], onDetach, warning, blocked, note, tools, extra = [], above, uses = 1, splitBetween }: Props) {
   const models = useWs((s) => s.models);
   const [over, setOver] = useState(false);
+  const [reading, setReading] = useState(0);
+  // A big PDF takes a moment. Sending waits for it, so a file is never left behind.
+  const take = (files: File[]) => {
+    if (!onFiles) return;
+    setReading((n) => n + files.length);
+    void onFiles(files).finally(() => setReading((n) => n - files.length));
+  };
   const noAi = models?.length === 0;
   const current = splitBetween?.length ? undefined : models?.find((m) => m.id === modelId);
-  const canSend = !!value.trim() && !blocked && !!models?.length;
+  const canSend = !!value.trim() && !blocked && !reading && !!models?.length;
   const { bringIn } = use(Shell);
   const mine = useWs((s) => s.settings.prompts);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -94,9 +96,10 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
       {!noAi && <AiSwitcher value={modelId} onPick={onModel} blockedProviders={blockedProviders} splitBetween={splitBetween} />}
       <div className={`rounded-lg border-2 bg-raised shadow-float ${over ? "border-accent bg-accent-soft" : current ? "" : "border-line focus-within:border-accent"}`} style={current && !over ? { borderColor: aiColor(current.provider, current.name) } : undefined}
         onDragOver={(e) => { if (onFiles && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
-        onDrop={(e) => { if (!onFiles) return; setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); onFiles([...e.dataTransfer.files]); } }}>
+        onDrop={(e) => { if (!onFiles) return; setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); take([...e.dataTransfer.files]); } }}>
         {prompts && <PromptMenu id={listId} prompts={prompts} active={active} onPick={usePrompt} />}
         {above}
+        <p role="status" className="px-4 pt-3 text-sm text-soft empty:hidden">{reading > 0 && `Reading ${reading === 1 ? "your file" : `${reading} files`}…`}</p>
         {attached.length > 0 && (
           <ul aria-label="Attached files" className="flex max-h-[20dvh] flex-wrap gap-2 overflow-y-auto px-3 pt-3">
             {attached.map((f) => (
@@ -123,9 +126,9 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
             send();
           }} />
         <div className="flex items-center gap-1 p-2">
-          <FileInput onFiles={onFiles ?? (() => {})}>{(open) => (
+          <FileInput onFiles={take}>{(open) => (
             <Menu label="Add" icon={Plus} align="start" items={[
-              ...(onFiles ? [{ label: "Upload a file", icon: Paperclip, onSelect: open }] : []),
+              ...(onFiles ? [{ label: "Upload a file", hint: "PDF, Word, PowerPoint, or text", icon: Paperclip, onSelect: open }] : []),
               ...(onApps ? [{ label: "Add from your apps", icon: Plug, onSelect: onApps }] : []),
               { label: "Use a saved prompt", icon: Bookmark, onSelect: () => { onChange("/"); requestAnimationFrame(() => box.current?.focus()); } },
               { label: "Bring in from Claude", icon: ArrowDownToLine, onSelect: bringIn },

@@ -2,7 +2,8 @@
 import { Ban, Ellipsis, Eye, FileText, Lock, MinusCircle, Pin, PinOff, Plug, RefreshCw, Trash2, Undo2, Unlock, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Chat, Scope, StoredFile } from "@/lib/storage/types";
-import { addFiles, FileInput, readFile } from "./Composer";
+import { readFile } from "@/lib/files/read";
+import { addFiles, FileInput } from "./Composer";
 import { AppPicker } from "./AppPicker";
 import { run, useWs, ws } from "./hooks";
 import { Confirm, Modal } from "./Modal";
@@ -40,7 +41,7 @@ export function FileList({ scope, chat }: { scope: Scope; chat?: Chat }) {
         {!chat && <span className="flex gap-2"><button type="button" className="btn" onClick={() => setPicking(true)}><Plug size={16} aria-hidden />From apps</button><FileInput onFiles={(picked) => void addFiles(scope, picked).then(setProblem)}>{(open) => <button type="button" className="btn" onClick={open}><Upload size={16} aria-hidden />Add file</button>}</FileInput></span>}
       </div>
       <p role="alert" className="text-sm text-bad">{problem}</p>
-      {!files.length && <p className="mt-1 text-sm text-soft">No files yet. Choose Add file. Text, Markdown, CSV, JSON, and code files up to 1 MB work.</p>}
+      {!files.length && <p className="mt-1 text-sm text-soft">No files yet. Choose Add file. PDF, Word, PowerPoint, and text files work.</p>}
       <FileInput label="Replace file" multiple={false} onFiles={(picked) => void replace(picked)}>
         {(pick) => folders.map(([folder, list]) => (
           <div key={folder}>

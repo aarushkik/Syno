@@ -46,7 +46,7 @@ Type a question and press Enter. That is all you need. Everything else is in fou
 - **Projects:** a notebook that every AI reads (things to remember, goals, decisions, to-dos), plus files, shared by all the chats inside. Choose which AIs can read it.
 - **Files:** preview, folders, older versions, "always send", and "private" (never sent to any AI).
 - **Usage:** messages, tokens, estimated cost, and a monthly spending limit that stops a message before it is sent.
-- **Files:** attach text files from the very first message. "Summarize this" reads the whole file. When it is too long, evenly spread parts are sent, and the app says how much.
+- **Files:** attach PDF, Word, PowerPoint, and text files from the very first message. They are read in the browser. Scans and pictures aren't supported yet. "Summarize this" reads the whole file. When it is too long, evenly spread parts are sent, and the app says how much.
 - **Holiday look:** a Santa hat and light snow from December 1 to January 1. Turn it off in Settings.
 - **Handoff:** copy a chat as text for any other AI app, then paste its answer back.
 

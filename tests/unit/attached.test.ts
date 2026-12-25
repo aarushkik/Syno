@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { attachedTo, filesToReadWhole } from "@/lib/app/attached";
 import type { StoredFile } from "@/lib/storage/types";
 import { setup, textOf } from "./helpers";
@@ -40,5 +40,16 @@ describe("sending with a file", () => {
     await ws.addFile(`chat:${chat.id}`, "essay.txt", essay);
     await ws.send(chat.id, "check my spelling please");
     expect(textOf(requests[0])).toContain("Paragraph 1499:");
+  });
+  it("files added in the same moment keep their order after the site is opened again", async () => {
+    const { ws, name } = await setup();
+    const chat = await ws.createChat(null);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    const names = Array.from({ length: 12 }, (_, i) => `part-${i}.txt`);
+    for (const n of names) await ws.addFile(`chat:${chat.id}`, n, n);
+    vi.restoreAllMocks();
+    const again = await setup(name);
+    await again.ws.openChat(chat.id);
+    expect(again.ws.get().files[`chat:${chat.id}`]!.map((f) => f.name)).toEqual(names);
   });
 });

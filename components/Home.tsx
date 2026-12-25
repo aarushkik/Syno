@@ -7,7 +7,8 @@ import { planSplit } from "@/lib/split";
 import type { Chat } from "@/lib/storage/types";
 import { Braid } from "./Braid";
 import { fileProblem } from "@/lib/app/file-rules";
-import { Composer, DemoNote, readFile } from "./Composer";
+import { readFile } from "@/lib/files/read";
+import { Composer, DemoNote } from "./Composer";
 import { go, run, useWs, ws } from "./hooks";
 import { Header } from "./Shell";
 import { SplitBar } from "./SplitBar";
@@ -70,7 +71,7 @@ export function Home({ firstTime }: { firstTime: boolean }) {
           <h1 className="text-center text-2xl font-bold">{firstTime ? "One chat, all your AIs" : "What are you working on?"}</h1>
           {firstTime && <p className="mx-auto mt-2 max-w-md text-center text-lg text-soft text-balance">Start with one AI and switch anytime. The next one picks up where the last one stopped.</p>}
           <div className="mt-6">
-            <Composer value={text} onChange={setText} modelId={modelId} onModel={setPicked} onSend={() => run(start(true))} onFiles={(picked) => run(attach(picked))} attached={files} onDetach={(id) => setFiles((now) => now.filter((f) => f.id !== id))} warning={problem} note={noAi ? null : <DemoNote />} uses={splitOn && parts ? parts : 1} splitBetween={splitOn ? plan?.parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : [])) : undefined}
+            <Composer value={text} onChange={setText} modelId={modelId} onModel={setPicked} onSend={() => run(start(true))} onFiles={attach} attached={files} onDetach={(id) => setFiles((now) => now.filter((f) => f.id !== id))} warning={problem} note={noAi ? null : <DemoNote />} uses={splitOn && parts ? parts : 1} splitBetween={splitOn ? plan?.parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : [])) : undefined}
               above={plan && <SplitBar plan={plan} on={splitOn} picks={picks} onPick={(part, id) => setPicks((now) => { const { [part]: _, ...rest } = now; return id ? { ...rest, [part]: id } : rest; })} />} />
           </div>
           {noAi && <div className="flex justify-center"><button className="btn" disabled={!text.trim()} onClick={() => run(start(false))}>Start a chat to hand off</button></div>}

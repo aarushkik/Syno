@@ -196,7 +196,7 @@ test("a file can be attached on the start page, is shown with the message, and i
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("menuitem", { name: "Upload a file" }).click();
   await (await chooser).setFiles([file("notes.md", "The test is on January 8."), file("wrong.txt", "not this one"), file("essay.pdf", "x")]);
-  await expect(page.getByRole("alert").filter({ hasText: "essay.pdf can't be read yet" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "essay.pdf couldn't be read" })).toBeVisible();
   const chips = page.getByRole("list", { name: "Attached files" });
   await expect(chips.getByRole("listitem")).toHaveText(["notes.md", "wrong.txt"]);
   await chips.getByRole("button", { name: "Remove wrong.txt" }).click();
@@ -213,4 +213,45 @@ test("a file can be attached on the start page, is shown with the message, and i
   await expect.poll(() => requests.length).toBe(2);
   expect(textOf(requests[1])).toContain("Line 0 ");
   expect(textOf(requests[1])).toContain("Line 1499 ");
+});
+
+test("PDF and Word files are read in the browser, and nothing is uploaded", async ({ page }) => {
+  const requests = watchRequests(page);
+  const loaded: string[] = [];
+  const posted: string[] = [];
+  page.on("request", (r) => { loaded.push(r.url()); if (r.method() !== "GET") posted.push(r.url()); });
+  await page.goto("/");
+  const input = page.locator("main input[aria-label='Add file']");
+  const chips = page.getByRole("list", { name: "Attached files" });
+  await input.setInputFiles("tests/fixtures/essay.docx");
+  await expect(chips).toContainText("essay.docx");
+  // The PDF reader is big, so it isn't loaded until there is a PDF.
+  expect(loaded.filter((u) => /pdf/i.test(u))).toEqual([]);
+  await input.setInputFiles("tests/fixtures/biology.pdf");
+  await expect(chips.getByRole("listitem")).toHaveText(["essay.docx", "biology.pdf"]);
+  expect(posted).toEqual([]);
+  expect(loaded.every((u) => u.startsWith("blob:") || new URL(u).origin === new URL(page.url()).origin)).toBe(true);
+  await send(page, "Summarize these");
+  await expect.poll(() => requests.length).toBe(1);
+  const sent = textOf(requests[0]);
+  expect(sent).toContain("The Silk Road");
+  expect(sent).toContain("[Page 1]\nBiology chapter 5");
+  expect(sent).toContain("[Page 2]\nTest day");
+  expect(sent).toContain("The test is on Friday, January 8.");
+  await page.reload();
+  await expect(questions(page)).toContainText("essay.docx, biology.pdf");
+});
+
+test("a scan, a damaged file, and an old Word file each say what is wrong", async ({ page }) => {
+  await page.goto("/");
+  const input = page.locator("main input[aria-label='Add file']");
+  const bad = (name: string) => ({ name, mimeType: "application/octet-stream", buffer: Buffer.from("not really a document") });
+  const alert = page.getByRole("alert").filter({ hasText: /\S/ });
+  await input.setInputFiles("tests/fixtures/scan.pdf");
+  await expect(alert).toContainText("scan.pdf has no text in it");
+  await input.setInputFiles([bad("broken.pdf"), bad("broken.docx"), bad("old.doc")]);
+  await expect(alert).toContainText("broken.pdf couldn't be read");
+  await expect(alert).toContainText("broken.docx couldn't be read");
+  await expect(alert).toContainText("Save it as .docx");
+  await expect(page.getByRole("list", { name: "Attached files" })).toHaveCount(0);
 });
