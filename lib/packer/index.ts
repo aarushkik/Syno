@@ -139,7 +139,7 @@ export function pack(input: PackInput): PackResult {
     if (rest.trimmed && rest.ok && (summary || removed.has("summary")))
       report.push({
         id: "summary", kind: "summary", label: "Summary of older messages", preview: preview(summary.split("\n\n").slice(1).join(" ")), tokens: estimateTokens(summary), sent: !!summary, required: false,
-        choice: summary ? null : "removed", reason: summary ? "Made on this device from your own sentences. It uses no AI message." : "You removed it.",
+        choice: summary ? null : "removed", reason: summary ? "Made on this device from your own sentences and the plans you said yes to. It uses no AI message." : "You removed it.",
       });
 
     let hidden = 0;
@@ -341,7 +341,7 @@ export function pack(input: PackInput): PackResult {
     if (kept.has(e.message.id) || copies.has(e.message.id) || recalled.has(e)) continue;
     if (!tryKeep(e, target, "Recent, and there was room.")) break;
   }
-  const lines = summaryRoom ? summarize(available.filter((e) => !kept.has(e.message.id) && !copies.has(e.message.id)).map((e) => e.message), summaryRoom) : [];
+  const lines = summaryRoom ? summarize(available.map((e) => e.message), summaryRoom, (id) => !kept.has(id) && !copies.has(id)) : [];
   useSummary(lines);
   const last = entries.at(-1);
   return done(last ? { modelId: model.id, level, boundaryId: last.message.id, keptIds: entries.filter((e) => kept.has(e.message.id)).map((e) => e.message.id), summary: lines } : null);

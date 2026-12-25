@@ -57,7 +57,7 @@ Short chats are sent whole. When a chat passes the limit (the saving level in Se
 1. Your instructions, notes, pins, and new message, word for word.
 2. The last few messages.
 3. Older messages and file parts that share words with your question.
-4. A short summary of the rest, made on your device from your own sentences.
+4. A short summary of the rest, made on your device from your own sentences, plus any plan from an AI that you said yes to.
 
 No AI is used to choose, split, join, or summarize. One message is one AI request, with two exceptions. A split prompt uses one per task, and the app says so first. And with "Pick for me", if an AI runs out or breaks, one other AI answers instead. You can turn both off in Settings. The start of each request stays the same from message to message, because many companies charge less for a repeated start. The saved chat is never changed.
 

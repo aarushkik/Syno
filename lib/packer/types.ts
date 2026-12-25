@@ -8,9 +8,9 @@ export type NoteKind = "goal" | "decision" | "todo";
 export type PackNote = { id: string; kind: NoteKind; text: string };
 export type PackFile = { id: string; name: string; text: string; blockedModels: string[] };
 
-export type SummaryKind = "goal" | "rule" | "decision" | "fact" | "open" | "done" | "topic";
+export type SummaryKind = "goal" | "rule" | "agreed" | "decision" | "fact" | "open" | "done" | "topic";
 /** One sentence copied from an older message, and which message it came from. */
-export type SummaryLine = { kind: SummaryKind; text: string; messageId: string };
+export type SummaryLine = { kind: SummaryKind; text: string; messageId: string; /** The AI answer the text is from, for a plan the person said yes to. */ answerId?: string };
 
 /** Remembers which older messages were chosen, so the start of the request stays the same. */
 export type PackState = {
