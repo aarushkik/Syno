@@ -3,6 +3,8 @@ import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, 
 import { use, useEffect, useState } from "react";
 import { chatGroups } from "@/lib/app/chat-groups";
 import type { Chat, SearchHit } from "@/lib/storage/types";
+import { searchWords } from "@/lib/app/search";
+import { hitPath, Snippet } from "./Snippet";
 import { Logo } from "./Logo";
 import { MessagesLeft, Shell } from "./Shell";
 import { DevMenu } from "./DevMenu";
@@ -39,12 +41,12 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
   }, [wanted]);
 
   const sorted = chats.toSorted((a, b) => b.updatedAt - a.updatedAt);
-  const chatRow = (chat: Chat, snippet?: string) => {
-    const here = hash === `#/chat/${chat.id}`;
+  const chatRow = (chat: Chat, hit?: SearchHit) => {
+    const here = hash.split("?")[0] === `#/chat/${chat.id}`;
     return (
       <li key={chat.id} className={`group flex items-center rounded-sm ${here ? "here bg-hover" : "hover:bg-hover"}`}>
-        <a href={`#/chat/${chat.id}`} aria-current={here ? "page" : undefined} className={`${row} ${here ? "font-semibold" : ""}`}>
-          <span className="min-w-0 flex-1"><span className="block truncate">{chat.title}</span>{snippet && <span className="block truncate text-xs font-normal text-soft">{snippet}</span>}</span>
+        <a href={`#${hit ? hitPath(hit) : `/chat/${chat.id}`}`} aria-current={here ? "page" : undefined} className={`${row} ${here ? "font-semibold" : ""}`}>
+          <span className="min-w-0 flex-1"><span className="block truncate">{chat.title}</span>{hit?.snippet && <span className="line-clamp-2 text-xs font-normal text-soft"><Snippet text={hit.snippet} found={hit.found} /></span>}</span>
           {running[chat.id] && <span className="size-2 shrink-0 animate-pulse rounded-full bg-accent" role="img" aria-label="Answering" />}
         </a>
         <Menu label={`Options for ${chat.title}`} icon={Ellipsis} className="icon-btn opacity-0 focus-visible:opacity-100 aria-expanded:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100" items={[
@@ -58,10 +60,10 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
       </li>
     );
   };
-  const found = sorted.flatMap((chat) => {
-    const hit = hits.find((h) => h.chatId === chat.id);
-    return hit || chat.title.toLowerCase().includes(wanted) ? [chatRow(chat, hit?.snippet)] : [];
-  });
+  // Titles match at once. The rest arrives a moment later, best first.
+  const words = searchWords(wanted);
+  const titled = words.length ? sorted.filter((c) => words.every((w) => c.title.toLowerCase().includes(w)) && !hits.some((h) => h.chatId === c.id)) : [];
+  const found = [...titled.map((c) => chatRow(c)), ...hits.flatMap((hit) => { const chat = chats.find((c) => c.id === hit.chatId); return chat ? [chatRow(chat, hit)] : []; })];
   const open = projects.filter((p) => !p.archived);
   const openIds = new Set(open.map((p) => p.id));
   const starred = sorted.filter((c) => c.starred && !c.archived);

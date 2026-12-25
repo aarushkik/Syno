@@ -1,3 +1,4 @@
+import { searchChats } from "@/lib/app/search";
 import { linkMessages } from "@/lib/app/tree";
 import { committed } from "@/lib/models/cost";
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
@@ -154,17 +155,10 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       tellOtherTabs({ chatIds: [], scopes: [] });
     },
     async searchMessages(text) {
-      const needle = text.trim().toLowerCase();
-      if (!needle) return [];
-      const hits = new Map<string, string>();
-      let cursor = await (await open()).transaction("messages").store.openCursor();
-      while (cursor) {
-        const { chatId, content } = cursor.value;
-        const at = content.toLowerCase().indexOf(needle);
-        if (at >= 0 && !hits.has(chatId)) hits.set(chatId, content.slice(Math.max(0, at - 30), at + needle.length + 50).replace(/\s+/g, " "));
-        cursor = await cursor.continue();
-      }
-      return [...hits].map(([chatId, snippet]) => ({ chatId, snippet }));
+      if (!text.trim()) return [];
+      const tx = (await open()).transaction(["chats", "messages"]);
+      const [chats, messages] = await Promise.all([tx.objectStore("chats").getAll(), tx.objectStore("messages").getAll()]);
+      return searchChats(text, chats, messages);
     },
     async exportAll() {
       const db = await open();

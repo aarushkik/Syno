@@ -174,7 +174,8 @@ export type Changes = Partial<{
 /** What another tab changed. The lists of projects and chats, and the settings, may always have changed. */
 export type Touched = { chatIds: string[]; scopes: Scope[]; everything?: boolean };
 
-export type SearchHit = { chatId: string; snippet: string };
+/** A chat that matches a search, the message that fits best, and the words in it that matched. */
+export type SearchHit = { chatId: string; messageId: string | undefined; found: string[]; snippet: string };
 
 /** Where everything is saved. Swap the browser version for another by implementing this. */
 export interface Storage {

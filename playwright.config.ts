@@ -19,6 +19,7 @@ const all = [
   { name: "features", port: 3120 },
   { name: "nodemo", port: 3118 },
   { name: "safety", port: 3116 },
+  { name: "search", port: 3129 },
 ];
 
 // GROUPS=chat,split runs only those, and starts only their servers.

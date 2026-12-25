@@ -544,6 +544,17 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const message = state.messages[chatId]?.find((m) => m.id === messageId);
       return message ? patchChat(chatId, { choices: { ...mustFindChat(chatId).choices, [parentKey(message)]: message.id } }) : Promise.resolve();
     },
+    /** Brings a message into view, choosing the versions that lead to it. */
+    showMessage(chatId: string, messageId: string) {
+      const messages = state.messages[chatId] ?? [];
+      const choices = { ...mustFindChat(chatId).choices };
+      const seen = new Set<string>();
+      for (let m = messages.find((x) => x.id === messageId); m && !seen.has(m.id); m = messages.find((x) => x.id === m!.parentId)) {
+        seen.add(m.id);
+        choices[parentKey(m)] = m.id;
+      }
+      return patchChat(chatId, { choices });
+    },
     setModel: (id: string, modelId: string) => patchChat(id, { modelId }),
     /** Removes an item from requests, forces it in, or (null) goes back to automatic. */
     setChoice(chatId: string, itemId: string, choice: "removed" | "forced" | null) {

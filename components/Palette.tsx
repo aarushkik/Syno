@@ -1,12 +1,13 @@
 "use client";
 import { ArrowDownToLine, ChartNoAxesColumn, FileSearch, Folder, MessageSquare, MessageSquarePlus, Moon, PenLine, Plug, Settings, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SearchHit } from "@/lib/storage/types";
 import { go, run, useWs, ws } from "./hooks";
+import { hitPath, Snippet } from "./Snippet";
 import { Modal } from "./Modal";
 import { arrowKeys } from "./ui";
 
-type Entry = { key: string; group: string; label: string; hint?: string | undefined; icon: LucideIcon; act: () => void };
+type Entry = { key: string; group: string; label: string; hint?: ReactNode; icon: LucideIcon; act: () => void };
 
 /** Quick search for everything, opened with Command+K or Ctrl+K. */
 export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn: () => void }) {
@@ -45,7 +46,7 @@ export function Palette({ onClose, onBringIn }: { onClose: () => void; onBringIn
     ...projects.filter((p) => matches(p.name)).slice(0, 5).map((p) => ({ key: p.id, group: "Projects", label: p.name, icon: Folder, act: () => go(`/project/${p.id}`) })),
     ...(words.length ? hits.filter((h) => !titled.some((c) => c.id === h.chatId)).slice(0, 6).flatMap((h) => {
       const chat = chats.find((c) => c.id === h.chatId);
-      return chat ? [{ key: `hit-${h.chatId}`, group: "Inside chats", label: chat.title, hint: h.snippet, icon: FileSearch, act: () => go(`/chat/${chat.id}`) }] : [];
+      return chat ? [{ key: `hit-${h.chatId}`, group: "Inside chats", label: chat.title, hint: <Snippet text={h.snippet} found={h.found} />, icon: FileSearch, act: () => go(hitPath(h)) }] : [];
     }) : []),
   ];
   return (

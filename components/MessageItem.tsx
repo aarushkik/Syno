@@ -109,12 +109,12 @@ export const MessageItem = memo(function MessageItem(p: Props) {
         </div>
       )}
       <div className={`thread ${user ? "pb-10" : "pb-7"}`} style={line}>
-      <article aria-label={user ? "You" : message.modelName} data-role={role} className={fresh ? "appear" : ""}>
+      <article aria-label={user ? "You" : message.modelName} data-role={role} data-message={message.id} tabIndex={-1} className={`scroll-mt-6 rounded-md outline-none ${fresh ? "appear" : ""}`}>
         {user ? <h2 className="who mine font-medium italic text-soft"><span aria-hidden className="thread-node mine" />You</h2> : (
           <h2 className="who" style={{ color: message.parts ? undefined : thread }}>
             {!message.parts && <span aria-hidden className="thread-node" />}
             {message.parts ? `${new Set(message.parts.map((part) => part.modelName)).size} AIs` : message.modelName}
-            {message.modelId?.startsWith("demo/") && <span className="badge font-normal">Sample</span>}
+            {!message.parts && message.modelId?.startsWith("demo/") && <span className="badge font-normal">Sample</span>}
             {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
           </h2>
         )}

@@ -21,7 +21,7 @@ import { AppPicker } from "./AppPicker";
 import { wantsStyle } from "@/lib/style";
 import { SkillChip, SkillDialog, StyleChip } from "./Chips";
 import { HandoffDialog, PasteDialog } from "./Handoff";
-import { about, go, run, useWs, ws } from "./hooks";
+import { about, go, run, useHash, useWs, ws } from "./hooks";
 import { MessageItem } from "./MessageItem";
 import { AskName } from "./Modal";
 import { SendPanel } from "./SendPanel";
@@ -127,6 +127,26 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
     const el = scroller.current;
     if (el && follow.current) el.scrollTop = el.scrollHeight;
   }, [path, loaded, ideas.length]);
+
+  // A search result opens the chat at the message that was found.
+  const wantedMessage = new URLSearchParams(useHash().split("?")[1]).get("m");
+  const tried = useRef("");
+  useEffect(() => {
+    if (!loaded || !wantedMessage) return;
+    follow.current = false;
+    if (tried.current !== wantedMessage && all.some((m) => m.id === wantedMessage) && !path.some((m) => m.id === wantedMessage)) {
+      tried.current = wantedMessage;
+      return run(ws.showMessage(id, wantedMessage));
+    }
+    tried.current = "";
+    // Taken out of the address, so choosing the same result again works, and Reload doesn't jump back.
+    history.replaceState(null, "", `#/chat/${id}`);
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-message="${CSS.escape(wantedMessage)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: "start" });
+    el.focus({ preventScroll: true });
+    el.animate([{ backgroundColor: "var(--accent-soft)" }, { backgroundColor: "transparent" }], { duration: 1_800, easing: "ease-in" });
+  }, [wantedMessage, loaded, path, all, id]);
 
   const lastAsk = path.findLastIndex((m) => m.role === "user");
   const tokens = useMemo(() => path.reduce((n, m) => n + estimateTokens(m.content), 0), [path]);
