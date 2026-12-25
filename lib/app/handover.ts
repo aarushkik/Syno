@@ -22,10 +22,24 @@ export function handoverFor({ modelId, modelName, questionId, history, all, repo
   };
 }
 
-const count = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? "" : "s"}`] : []);
+/** "2 pins", or nothing for zero. */
+export const count = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? "" : "s"}`] : []);
+
+export const listWords = (words: string[]) => (words.length > 2 ? `${words.slice(0, -1).join(", ")}, and ${words.at(-1)}` : words.join(" and "));
+
+/** One sentence about a request: what the AI will read. */
+export function readsText(name: string, report: PackReportItem[]): string {
+  const sent = report.filter((i) => i.sent);
+  const of = (kind: PackReportItem["kind"]) => sent.filter((i) => i.kind === kind).length;
+  const words = [
+    ...(of("project") ? ["the project's instructions"] : []), ...count(of("pin"), "pin"), ...count(of("note"), "note"), ...(of("summary") ? ["a short summary"] : []),
+    ...count(of("message"), "earlier message"), ...count(new Set(sent.flatMap((i) => i.fileId ?? [])).size, "file"),
+  ];
+  return words.length ? `${name} will read your message, plus ${listWords(words)}.` : `${name} will read only your message.`;
+}
 
 export function handoverText({ from, because, messages, pins, files, summary }: Handover, to: string): string {
   const got = [...count(messages, "earlier message"), ...count(pins, "pin"), ...count(files, "file"), ...(summary ? ["a short summary of the rest"] : [])];
-  const list = got.length > 2 ? `${got.slice(0, -1).join(", ")}, and ${got.at(-1)}` : got.join(" and ");
+  const list = listWords(got);
   return `${because ? `${from} ${WHY[because]}. ` : ""}${to} got ${list || "your question"}.`;
 }

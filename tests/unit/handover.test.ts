@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chatGroups } from "@/lib/app/chat-groups";
-import { handoverText } from "@/lib/app/handover";
+import { handoverText, readsText } from "@/lib/app/handover";
 import { createExample, EXAMPLE_TITLE } from "@/lib/app/sample";
 import { activePath } from "@/lib/app/tree";
 import { aiColor } from "@/lib/models/brands";
@@ -57,6 +57,15 @@ describe("handing a chat over to another AI", () => {
     expect(handoverText({ from: "ChatGPT", because: "daily_limit", messages: 4, pins: 1, files: 0 }, "Gemini")).toBe("ChatGPT ran out of messages for today. Gemini got 4 earlier messages and 1 pin.");
     expect(handoverText({ from: "ChatGPT", messages: 1, pins: 0, files: 2, summary: true }, "Claude")).toBe("Claude got 1 earlier message, 2 files, and a short summary of the rest.");
     expect(handoverText({ from: "ChatGPT", messages: 0, pins: 0, files: 0 }, "Claude")).toBe("Claude got your question.");
+  });
+});
+
+describe("what the AI will read, in one sentence", () => {
+  const item = (kind: string, more = {}) => ({ id: crypto.randomUUID(), kind, sent: true, ...more }) as never;
+  it("counts only what is really sent, and a file once however many parts it has", () => {
+    expect(readsText("Claude", [item("system"), item("new")])).toBe("Claude will read only your message.");
+    expect(readsText("Claude", [item("pin"), item("message"), item("message"), item("message", { sent: false })])).toBe("Claude will read your message, plus 1 pin and 2 earlier messages.");
+    expect(readsText("Gemini", [item("project"), item("note"), item("summary"), item("file", { fileId: "f" }), item("file", { fileId: "f" })])).toBe("Gemini will read your message, plus the project's instructions, 1 note, a short summary, and 1 file.");
   });
 });
 

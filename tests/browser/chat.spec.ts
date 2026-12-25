@@ -6,7 +6,7 @@ test("the panel follows typing and matches what is really sent", async ({ page }
   await startEmptyChat(page);
   await send(page, "Keep this one");
   await send(page, "Drop this one");
-  await panel(page).getByRole("button", { name: "Remove You: Drop this one" }).click();
+  await menu(page, "Choices for You: Drop this one", /^Don't send/);
   await expect(panel(page).locator("li[data-kind=message][data-sent=false]")).toContainText("You removed it.");
   await page.getByLabel("Message", { exact: true }).fill("Live typing");
   await expect(panel(page).locator("[data-kind=new]")).toContainText("Live typing");
@@ -85,7 +85,7 @@ test("a long chat is trimmed, but an old fact is found again from similar words"
   await startEmptyChat(page);
   await send(page, "My locker combination is 24-7-31.");
   await messageMenu(questions(page).first(), /^Pin/);
-  await panel(page).getByRole("button", { name: /^Unpin/ }).click();
+  await menu(page, /^Choices for Pin/, "Unpin");
   for (let i = 0; i < 12; i++) await send(page, `Tell me about topic ${i}`);
   await page.getByLabel("Message", { exact: true }).fill("What were the combinations for my lockers?");
   await expect(panel(page).getByText("Staying here")).toBeVisible();

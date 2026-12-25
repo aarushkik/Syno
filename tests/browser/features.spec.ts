@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, chatMenu, menu, messageMenu, modelButton, panel, pickModel, questions, send, sideList, startEmptyChat, watchRequests } from "./helpers";
+import { answers, chatMenu, menu, messageMenu, modelButton, openPanel, panel, pickModel, questions, send, sideList, startEmptyChat, watchRequests } from "./helpers";
 
 test("edit a question, flip between versions, and regenerate with another model", async ({ page }) => {
   const requests = watchRequests(page);
@@ -156,6 +156,9 @@ test("the example shows the work moving between AIs, and why, and can be continu
   await expect(answers(page).last()).toContainText("but does the color");
   await answers(page).last().getByRole("button", { name: "Next version" }).click();
   // Going on from it really sends the earlier chat to the next AI.
+  await openPanel(page);
+  await expect(panel(page)).toContainText("plus 1 pin and 6 earlier messages.");
+  await expect(panel(page).getByRole("region", { name: "From this chat" })).toContainText("ClaudeQuestion to test: Does");
   await pickModel(page, "Claude");
   await send(page, "Which color will win?");
   await expect(page.getByRole("separator", { name: /Switched to Claude/ })).toContainText("Claude got 6 earlier messages and 1 pin.");
