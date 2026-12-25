@@ -277,3 +277,29 @@ test("a chat can be moved into a new project and out again, and a new chat there
   await expect(project.getByRole("link", { name: "Help with my beans" })).toHaveCount(0);
   await expect(sideList(page).getByRole("link", { name: "Help with my beans" })).toBeVisible();
 });
+
+test("after scrolling up, one button goes back to the newest message", async ({ page }) => {
+  await page.goto("/");
+  for (const [i, text] of ["Explain black holes simply", "Quiz me on black holes", "Explain black holes again"].entries()) {
+    await send(page, text);
+    await expect(answers(page)).toHaveCount(i + 1);
+    await expect(answers(page).last().getByRole("button", { name: "More actions" })).toBeVisible();
+  }
+  const messages = page.getByRole("region", { name: "Messages" });
+  const newest = page.getByRole("button", { name: "Go to the newest message" });
+  const fromEnd = () => messages.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
+  await expect(newest).toBeHidden();
+  await messages.evaluate((el) => { el.scrollTop = 0; });
+  await expect(newest).toBeVisible();
+  await newest.press("Enter");
+  await expect.poll(fromEnd).toBeLessThan(5);
+  await expect(newest).toBeHidden();
+  await expect(messages).toBeFocused();
+});
+
+test("Settings is always in view in the side list", async ({ page }) => {
+  await page.goto("/");
+  await sideList(page).getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await expect(sideList(page).getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+});

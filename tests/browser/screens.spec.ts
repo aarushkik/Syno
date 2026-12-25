@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, modelButton, more, openPanel, panel, pickModel, send, startEmptyChat, watchRequests } from "./helpers";
+import { answers, modelButton, more, openPanel, panel, pickModel, send, sideList, startEmptyChat, watchRequests } from "./helpers";
 
 const noSidewaysScroll = async (page: import("@playwright/test").Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -97,7 +97,7 @@ test("fits a 360px phone, with both side panels sliding in", async ({ page }) =>
   await page.keyboard.press("Escape");
   await expect(panel(page)).not.toBeVisible();
   await page.getByRole("button", { name: "Show side list" }).click();
-  await more(page, "Settings");
+  await sideList(page).getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await noSidewaysScroll(page);
   await page.goto("/#/usage");

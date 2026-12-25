@@ -45,7 +45,7 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
     const here = hash.split("?")[0] === `#/chat/${chat.id}`;
     return (
       <li key={chat.id} className={`group flex items-center rounded-sm ${here ? "here bg-hover" : "hover:bg-hover"}`}>
-        <a href={`#${hit ? hitPath(hit) : `/chat/${chat.id}`}`} aria-current={here ? "page" : undefined} className={`${row} ${here ? "font-semibold" : ""}`}>
+        <a href={`#${hit ? hitPath(hit) : `/chat/${chat.id}`}`} title={chat.title} aria-current={here ? "page" : undefined} className={`${row} ${here ? "font-semibold" : ""}`}>
           <span className="min-w-0 flex-1"><span className="block truncate">{chat.title}</span>{hit?.snippet && <span className="line-clamp-2 text-xs font-normal text-soft"><Snippet text={hit.snippet} found={hit.found} /></span>}</span>
           {running[chat.id] && <span className="size-2 shrink-0 animate-pulse rounded-full bg-accent" role="img" aria-label="Answering" />}
         </a>
@@ -131,14 +131,16 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
       </div>
       <div className="border-t border-line p-2">
         <MessagesLeft />
-        <Menu label="More" align="start" className={`${row} mt-1 w-full hover:bg-hover`} items={[
+        <div className="mt-1 flex items-center">
+        <Menu label="More" align="start" className={`${row} hover:bg-hover`} items={[
           { label: "Go to anything", icon: Search, hint: "Command+K or Ctrl+K", onSelect: find },
           { label: "Connectors", icon: Plug, onSelect: () => go("/connectors") },
           { label: "Write like me", icon: PenLine, onSelect: () => go("/style") },
           { label: "Usage", icon: ChartNoAxesColumn, onSelect: () => go("/usage") },
-          { label: "Settings", icon: Settings, onSelect: () => go("/settings") },
           ...(devMenu ? [null, { label: "Test errors", icon: Bug, onSelect: () => setDialog({ kind: "dev" }) }] : []),
         ]}><Ellipsis size={18} aria-hidden className="text-soft" />More</Menu>
+          <a href="#/settings" aria-label="Settings" title="Settings" aria-current={hash.startsWith("#/settings") ? "page" : undefined} className="icon-btn aria-[current]:bg-hover"><Settings size={18} aria-hidden /></a>
+        </div>
       </div>
     </nav>
       {/* Outside the list, so they use the page's colors. */}

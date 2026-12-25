@@ -1,5 +1,5 @@
 "use client";
-import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Lightbulb, MessageSquarePlus, PenLine, Pencil, ReceiptText, Trash2, FolderInput } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Lightbulb, MessageSquarePlus, PenLine, Pencil, ReceiptText, Trash2, FolderInput } from "lucide-react";
 import { use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { download, exportChatMarkdown, safeFileName } from "@/lib/app/export";
 import { EXAMPLE_TITLE } from "@/lib/app/sample";
@@ -123,9 +123,20 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
 
   // Stay at the bottom while an answer arrives, unless the reader scrolled up.
   const scroller = useRef<HTMLDivElement>(null);
+  const [away, setAway] = useState(false);
+  const measure = () => {
+    const el = scroller.current;
+    if (!el) return;
+    const left = el.scrollHeight - el.scrollTop - el.clientHeight;
+    follow.current = left < 60;
+    setAway(left > 240);
+  };
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (el && follow.current) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    if (follow.current) el.scrollTop = el.scrollHeight;
+    // An answer can grow below someone who is reading further up.
+    setAway(el.scrollHeight - el.scrollTop - el.clientHeight > 240);
   }, [path, loaded, ideas.length]);
 
   // A search result opens the chat at the message that was found.
@@ -188,7 +199,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
           <IconButton label="Start a new chat" icon={MessageSquarePlus} className="lg:hidden" onClick={() => run(ws.newChat(null).then((c) => go(`/chat/${c.id}`)))} />
         </Header>
         <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-8 pt-6 [mask-image:linear-gradient(to_top,transparent,#000_24px)]" tabIndex={0} role="region" aria-label="Messages"
-          onScroll={(e) => { const el = e.currentTarget; follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60; }}>
+          onScroll={measure}>
           <div className={`chat-column mx-auto max-w-[50rem] ${loaded && !path.length ? "flex min-h-full flex-col justify-center" : ""}`}>
             {loaded && !path.length && (
               <div className="arrive mx-auto w-full max-w-2xl">
@@ -213,7 +224,11 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
           </div>
         </div>
         <p role="status" className="sr-only">{running ? "The AI is answering." : path.at(-1)?.role === "assistant" ? "The answer has ended." : ""}</p>
-        <div className="px-2 pb-2 sm:px-4 sm:pb-3">
+        <div className="relative px-2 pb-2 sm:px-4 sm:pb-3">
+          {away && (
+            <IconButton label="Go to the newest message" icon={ArrowDown} className="arrive absolute bottom-full right-[max(1rem,calc(50%-24rem))] z-10 mb-3 size-10 rounded-full border border-line bg-raised text-ink shadow-md"
+              onClick={() => { const el = scroller.current!; el.scrollTop = el.scrollHeight; el.focus({ preventScroll: true }); }} />
+          )}
           <Composer value={draft} onChange={(text) => run(ws.setDraft(id, text))} onSend={() => { follow.current = true; void act(splitting ? ws.sendSplit(id, draft, picks) : ws.send(id, draft)); }}
             modelId={chat.modelId} onModel={(modelId) => { setProblem(null); run(ws.setModel(id, modelId)); }} blockedProviders={project?.blockedProviders}
             running={running} onStop={() => ws.stop(id)} onFiles={(files) => act(addFiles(scope, files).then((p) => p || null))}
