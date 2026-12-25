@@ -1,6 +1,7 @@
 import type { ChatRequest } from "@/lib/contract";
 
-export type SavingLevel = "light" | "balanced" | "max";
+/** "off" sends everything the model has room for. */
+export type SavingLevel = "off" | "light" | "balanced" | "max";
 
 export type PackMessage = { id: string; role: "user" | "assistant"; content: string; incomplete?: boolean };
 export type PackPin = { id: string; text: string };

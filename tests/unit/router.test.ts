@@ -25,6 +25,21 @@ describe("what kind of task is it", () => {
   });
 });
 
+describe("Auto mode with token saving off", () => {
+  const sizes = [info("a/small", true, 30_000), info("b/mid", true, 120_000)];
+  it("prefers an AI with room for the whole chat, but only then", () => {
+    expect(first("fix this typo", { models: sizes, historyTokens: 50_000 })).toBe("a/small");
+    expect(first("fix this typo", { models: sizes, historyTokens: 50_000, sendAll: true })).toBe("b/mid");
+    expect(first("fix this typo", { models: sizes, historyTokens: 500, sendAll: true })).toBe("a/small");
+  });
+  it("picks the one with the most room when none can hold it all", () => {
+    expect(first("fix this typo", { models: sizes, historyTokens: 900_000, sendAll: true })).toBe("b/mid");
+  });
+  it("never picks a paid model without permission, even for its room", () => {
+    expect(first("fix this typo", { models: [...sizes, info("a/big", false, 2_000_000)], historyTokens: 900_000, sendAll: true, allowPaid: false })).toBe("b/mid");
+  });
+});
+
 describe("Auto mode", () => {
   it("uses a small model for easy tasks and a strong one for hard tasks", () => {
     expect(first("fix this typo")).toBe("a/small");

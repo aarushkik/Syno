@@ -303,3 +303,18 @@ test("Settings is always in view in the side list", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await expect(sideList(page).getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
 });
+
+test("token saving can be turned off, says what that means, and stays off", async ({ page }) => {
+  await page.goto("/#/settings/saving");
+  const levels = page.getByRole("group", { name: "Saving level" }).or(page.getByRole("radiogroup", { name: "Saving level" }));
+  await levels.getByText("Off", { exact: true }).click();
+  await expect(page.getByText(/whole chat.*cost more/)).toBeVisible();
+  // Saving takes a few milliseconds, and a person can't reload that fast.
+  await page.waitForTimeout(250);
+  await page.reload();
+  await expect(page.getByText(/whole chat.*cost more/)).toBeVisible();
+  await startEmptyChat(page);
+  await page.getByLabel("Message", { exact: true }).fill("hello");
+  // The limit is now what the model can hold, not a saving level's.
+  await expect.poll(async () => Number(/of ([\d,]+) tokens/.exec(await panel(page).innerText())?.[1]?.replaceAll(",", ""))).toBeGreaterThan(24_000);
+});

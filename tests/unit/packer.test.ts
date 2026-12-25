@@ -342,3 +342,27 @@ describe("reading a whole file", () => {
     expect(found(pack(input({ files: [{ ...long, blockedModels: ["big"] }], wholeFiles: ["f"] })))).toEqual([]);
   });
 });
+
+describe("token saving turned off", () => {
+  const long = Array.from({ length: 80 }, (_, i) => ({ id: `long${i}`, role: i % 2 ? "assistant" as const : "user" as const, content: `Entry ${i}: ${"river stone window garden paper ".repeat(60)}` }));
+  const off = (over: Partial<PackInput> = {}) => pack({
+    systemInstructions: "S", projectInstructions: "", pins: [], notes: [], files: [], newMessage: "hello", messages: long,
+    model: { id: "m", name: "M", contextTokens: 200_000 }, maxOutputTokens: 1000, level: "off", removed: [], forced: [], previous: null, ...over,
+  });
+  it("sends the whole chat, word for word, when the model has room", () => {
+    const r = off();
+    expect(r.trimmed).toBe(false);
+    expect(r.sentTokens).toBeGreaterThan(24_000);
+    for (const m of long) expect(r.messages.map((x) => x.content)).toContain(m.content);
+    expect(off({ level: "light" }).trimmed).toBe(true);
+  });
+  it("still leaves things out rather than going over what the model can hold", () => {
+    const r = off({ model: { id: "s", name: "Small", contextTokens: 16_000 } });
+    expect(r.ok).toBe(true);
+    expect(r.trimmed).toBe(true);
+    expect(r.sentTokens).toBeLessThanOrEqual((16_000 - 1000) * 0.9);
+  });
+  it("still leaves out what was removed by hand", () => {
+    expect(off({ removed: ["long3"] }).messages.some((m) => m.content.startsWith("Entry 3:"))).toBe(false);
+  });
+});

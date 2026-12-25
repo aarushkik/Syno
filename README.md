@@ -52,7 +52,7 @@ Type a question and press Enter. That is all you need. Everything else is in fou
 
 ## How it saves tokens
 
-Short chats are sent whole. When a chat passes the limit (the saving level in Settings), it sends:
+Short chats are sent whole. When a chat passes the limit (the saving level in Settings, where you can also turn saving off), it sends:
 
 1. Your instructions, notes, pins, and new message, word for word.
 2. The last few messages.

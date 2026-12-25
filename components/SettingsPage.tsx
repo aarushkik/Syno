@@ -14,7 +14,7 @@ import { Page, Shell } from "./Shell";
 import { Segmented, SettingRow, Toggle } from "./ui";
 
 const TABS = [["general", "General"], ["ais", "AIs"], ["saving", "Saving"], ["prompts", "Prompts"], ["data", "Data"]] as const;
-const LEVEL_HELP = { light: "Up to about 24,000 tokens per message. Remembers the most.", balanced: "Up to about 12,000 tokens per message.", max: "Up to about 6,000 tokens per message. Sends the least." };
+const LEVEL_HELP = { off: "Off: it gets the whole chat when it has room. Long chats use up limits faster and cost more.", light: "Up to about 24,000 tokens per message.", balanced: "Up to about 12,000 tokens per message.", max: "Up to about 6,000 tokens per message. Sends the least." };
 const PREFERENCE_HELP = { economy: "Uses the lightest model that can do the job.", balanced: "Stronger models for harder tasks, lighter ones for easy tasks.", quality: "Leans toward the strongest allowed model." };
 
 /** One short tab at a time. Each has its own address, so other pages can link to the right one. */
@@ -63,7 +63,7 @@ export function SettingsPage({ section }: { section: string | undefined }) {
       )}
       {tab === "saving" && (
         <section aria-label="Saving" className="py-6">
-        <SettingRow label="Token saving" help={`How much of a long chat goes to the AI. ${LEVEL_HELP[settings.level]}`}><Segmented label="Saving level" value={settings.level} onChange={(level) => change({ level })} options={[["light", "Light"], ["balanced", "Balanced"], ["max", "Max"]]} /></SettingRow>
+        <SettingRow label="Token saving" help={`How much of a long chat goes to the AI. ${LEVEL_HELP[settings.level]}`}><Segmented label="Saving level" value={settings.level} onChange={(level) => change({ level })} options={[["off", "Off"], ["light", "Light"], ["balanced", "Balanced"], ["max", "Max"]]} /></SettingRow>
         <Toggle label="Monthly spending limit" help="Stops paid messages before they could pass the limit." checked={settings.monthlyLimit !== null} onChange={(on) => change({ monthlyLimit: on ? 5 : null })} />
         {settings.monthlyLimit !== null && (
           <label className="mt-3 flex items-center gap-2 text-sm">US dollars per month
