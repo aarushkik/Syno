@@ -91,7 +91,9 @@ export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeP
       const inputTokens = request.messages.reduce((sum, m) => sum + estimateTokens(m.content), 0);
       if (inputTokens + request.maxOutputTokens > model.contextTokens) return yield fail("too_long");
 
-      const words = sampleAnswer(model.name, request.messages.findLast((m) => m.role === "user")?.content ?? "").match(/\s*\S+/g) ?? [];
+      const asked = request.messages.findLastIndex((m) => m.role === "user");
+      const earlier = request.messages.slice(0, Math.max(0, asked)).filter((m) => m.role !== "system");
+      const words = sampleAnswer(model.name, request.messages[asked]?.content ?? "", earlier).match(/\s*\S+/g) ?? [];
       for (const [i, word] of words.entries()) {
         if (failure && i === 8) return yield fail(failure.code);
         await sleep(delayMs, signal);

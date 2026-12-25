@@ -40,12 +40,33 @@ const TOPICS: [RegExp, Record<Family, string>][] = [
   }],
 ];
 
+type Said = { role: string; content: string };
+/** Answers to the suggested next messages. They only make sense if the earlier chat is known. */
+const FOLLOW_UPS: [topic: RegExp, next: RegExp, answer: string | ((before: string) => string)][] = [
+  [/black holes?/i, /more simply/i, "A black hole is a spot in space that pulls so hard that nothing gets back out. Not even light, which is why it looks black."],
+  [/black holes?/i, /example/i, "Imagine squeezing the whole Earth down to the size of a marble. It would weigh the same, but gravity right next to it would be so strong that light couldn't leave. That marble would be a black hole."],
+  [/black holes?/i, /quiz me/i, "**Question 1:** What is the edge of a black hole called, the point where nothing can turn back?\n\nA. The singularity\nB. The event horizon\nC. The accretion disk"],
+  [/\bweek\b/i, /first/i, "Write down everything due this week. It takes five minutes, and you can't choose what matters until you see it all."],
+  [/\bweek\b/i, /half the time/i, "The short version of your week:\n\n1. Pick **one** big task, not three.\n2. Do it on the first two free days.\n3. Put every small task into one block on Thursday."],
+  [/\bweek\b/i, /go wrong/i, "Two things usually break a week plan:\n\n- **Too much on one day.** Leave a free hour each day.\n- **A surprise deadline.** Keep one evening empty to catch up."],
+  [/world war|ww ?2/i, /hint/i, (before) => (/code name/i.test(before) ? "It means someone who rules over other lords." : "Its capital city is Warsaw.")],
+  [/world war|ww ?2/i, /harder/i, "**Harder question:** Which 1941 agreement let the United States send supplies to the Allies before it joined the war?"],
+  [/world war|ww ?2/i, /review/i, "Review these three first:\n\n1. How the war began in 1939\n2. The turning points: Midway, Stalingrad, and D-Day\n3. How it ended in Europe and in the Pacific"],
+];
+
 const familyOf = (name: string): Family => (/claude/i.test(name) ? "claude" : /gemini/i.test(name) ? "gemini" : "chatgpt");
 
-/** The answer the preview shows for a question. */
-export function sampleAnswer(name: string, question: string): string {
-  const found = TOPICS.find(([about]) => about.test(question))?.[1][familyOf(name)];
-  if (!found) return `This is a **demo answer**, not a real one. When ${name} is connected, its reply to your question will show up here.`;
+function followUp(question: string, earlier: Said[]): string | undefined {
+  // The most recent question about a known topic is what "it" means.
+  const topic = earlier.findLast((m) => m.role === "user" && FOLLOW_UPS.some(([about]) => about.test(m.content)))?.content;
+  const answer = topic && FOLLOW_UPS.find(([about, next]) => about.test(topic) && next.test(question))?.[2];
+  return typeof answer === "function" ? answer(earlier.findLast((m) => m.role === "assistant")?.content ?? "") : answer;
+}
+
+/** The answer the preview shows for a question, given what was said before it. */
+export function sampleAnswer(name: string, question: string, earlier: Said[] = []): string {
+  const found = TOPICS.find(([about]) => about.test(question))?.[1][familyOf(name)] ?? followUp(question, earlier);
+  if (!found) return `This is a **demo answer**, not a real one. When ${name} is connected, its reply to your question will show up here.${earlier.length ? ` Earlier messages from this chat were sent along, so ${name} would know what you're talking about.` : ""}`;
   // Lines of a poem need two spaces at the end to stay separate.
   return `${found.replace(/([^\n|])\n(?=[^\n|\d-])/g, "$1  \n")}\n\n*This is a demo answer, written as an example. ${name} didn't write it.*`;
 }

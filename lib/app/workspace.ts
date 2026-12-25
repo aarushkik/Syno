@@ -12,6 +12,7 @@ import { AUTO } from "@/lib/router";
 import { fileProblem } from "./file-rules";
 import { mergeParts, planPart, planSplit } from "@/lib/split";
 import { answerTokens, planRequest, scopeOf, type Planned } from "./request";
+import { handoverFor } from "./handover";
 import { activePath, parentKey } from "./tree";
 import { pickSkill } from "@/lib/skills";
 import { costOf, monthStart, repeatedStart } from "@/lib/models/cost";
@@ -355,6 +356,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       const questionId = typeof question === "string" ? question : question.id;
       const skill = pickSkill(text, chat.skill);
       const sources = sourcesOf(packed.report, state.files[scopeOf(chat)] ?? []);
+      const handover = split ? null : handoverFor({ modelId: model.id, modelName: model.name, questionId, history, all: before, report: packed.report, files: sources.length });
       const reply: Message = {
         id: newId(), chatId, order: order + 1, role: "assistant", content: "", createdAt: now, status: "streaming", modelId: model.id, modelName: model.name, parentId: questionId,
         ...(split
@@ -363,7 +365,7 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
               parts: split.parts.map(({ title, text, shared, planned }) => ({ title, text, shared, modelId: planned.model!.id, modelName: planned.model!.name, content: "", status: "streaming" as const })),
               split: { sentTokens: split.sentTokens, oneModelTokens: split.oneModelTokens, everyModelTokens: split.everyModelTokens, models: split.models },
             }
-          : { ...(autoReason ? { autoReason } : {}), ...(skill ? { skill: skill.name } : {}), ...(sources.length ? { sources } : {}) }),
+          : { ...(handover ? { handover } : {}), ...(autoReason ? { autoReason } : {}), ...(skill ? { skill: skill.name } : {}), ...(sources.length ? { sources } : {}) }),
       };
       const added = [...(userMessage ? [userMessage] : []), reply];
       const after = [...before.filter((m) => !drop.includes(m.id)), ...added];
@@ -794,6 +796,16 @@ export function createWorkspace(storage: Storage, api: Api, locks: Locks) {
       await save({ chats, messages });
       set({ chats: [...state.chats, ...chats] });
       return chats.map((c) => c.id);
+    },
+    /** Saves a finished chat with its pins. Makes no AI request. Returns its id. */
+    async addChat(title: string, list: Omit<Message, "chatId" | "order" | "createdAt">[], pins: { text: string; messageId: string }[]): Promise<string> {
+      const now = Date.now();
+      const id = newId();
+      const scope: Scope = `chat:${id}`;
+      const chat: Chat = { id, projectId: null, title, modelId: AUTO, createdAt: now, updatedAt: now, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto", starred: false };
+      await save({ chats: [chat], messages: list.map((m, order) => ({ ...m, chatId: id, order, createdAt: now })), pins: pins.map((p) => ({ ...p, id: newId(), scope, createdAt: now })) });
+      set({ chats: [...state.chats, chat] });
+      return id;
     },
     async deleteAll() {
       for (const controller of runs.values()) controller.abort();

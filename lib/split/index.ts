@@ -112,7 +112,7 @@ export function planSplit(state: State, chat: Chat, text: string, history: Messa
   const parts = cut.map((part, i) => {
     const model = picks[i] ?? chosen.get(i);
     const planned: Planned = model ? planPart(state, chat, part, history, model, cut.length)
-      : { ok: false, problem: "Auto has no model to choose for one of the parts. Pick one, or send the prompt whole." };
+      : { ok: false, problem: "There is no AI to pick for one of the parts. Choose one, or send the prompt whole." };
     return { ...part, planned };
   });
   const models = new Set(parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : [])));

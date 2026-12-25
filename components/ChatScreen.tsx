@@ -2,8 +2,10 @@
 import { Archive, ArchiveRestore, ArrowRightLeft, ChevronDown, ClipboardPaste, Download, Lightbulb, PenLine, Pencil, ReceiptText, Trash2 } from "lucide-react";
 import { use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { download, exportChatMarkdown, safeFileName } from "@/lib/app/export";
+import { EXAMPLE_TITLE } from "@/lib/app/sample";
 import { planRequest, scopeOf } from "@/lib/app/request";
 import { activePath, parentKey } from "@/lib/app/tree";
+import { aiColor } from "@/lib/models/brands";
 import { formatCost } from "@/lib/models/cost";
 import { estimateTokens } from "@/lib/packer/tokens";
 import { AUTO } from "@/lib/router";
@@ -80,7 +82,8 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
     setProblem(null);
     setProblem(await action);
   }, []);
-  const follow = useRef(true);
+  // The example is a story, so it opens at its beginning.
+  const follow = useRef(chat.title !== EXAMPLE_TITLE);
   const onRetry = useCallback((modelId?: string) => { follow.current = true; void act(ws.retry(id, modelId)); }, [act, id]);
   const onRegenerate = useCallback((answerId: string, modelId?: string) => { follow.current = true; void act(ws.regenerate(id, answerId, modelId)); }, [act, id]);
   const onEdit = useCallback((messageId: string, text: string) => { follow.current = true; void act(ws.edit(id, messageId, text)); }, [act, id]);
@@ -104,6 +107,15 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const costs = all.flatMap((m) => (m.usage ? [m.usage.cost] : []));
   const cost = costs.some((c) => c === null) ? null : costs.reduce<number>((n, c) => n + (c ?? 0), 0);
   let modelBefore: string | undefined;
+  /** The line's color next to an answer. A split answer shows each AI it used. */
+  const colorOf = (m: Message) => {
+    const one = (id?: string, name?: string) => aiColor(models?.find((x) => x.id === id)?.provider, name);
+    if (!m.parts) return one(m.modelId, m.modelName);
+    const all = m.parts.map((p) => one(p.modelId, p.modelName));
+    return `linear-gradient(${all.map((c, i) => `${c} ${(i / all.length) * 100}% ${((i + 1) / all.length) * 100}%`).join(", ")})`;
+  };
+  const firstAnswer = path.find((m) => m.role === "assistant");
+  let thread = firstAnswer ? colorOf(firstAnswer) : "var(--line)";
   const warning = problem || stuck || (modelsFailed && (
     <>The list of models couldn&apos;t be loaded. <button type="button" className="link" onClick={() => void ws.loadModels()}>Load again</button></>
   ));
@@ -140,12 +152,13 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
             )}
             {path.map((m, i) => {
               const switched = m.role === "assistant" && !!modelBefore && modelBefore !== m.modelName;
-              if (m.role === "assistant") modelBefore = m.modelName;
-              return <MessageItem key={m.id} message={m} versions={versions.get(parentKey(m))} switched={switched} pins={pins} models={models} busy={running}
+              const threadBefore = thread;
+              if (m.role === "assistant") { modelBefore = m.modelName; thread = colorOf(m); }
+              return <MessageItem key={m.id} message={m} thread={thread} threadBefore={threadBefore} versions={versions.get(parentKey(m))} switched={switched} pins={pins} models={models} busy={running}
                 last={i === path.length - 1 && i > lastAsk} onRetry={onRetry} onRegenerate={onRegenerate} onEdit={onEdit} onPin={onPin} onBranch={onBranch} onVersion={onVersion} onRetryPart={onRetryPart} />;
             })}
             {ideas.length > 0 && (
-              <div className="arrive flex flex-wrap gap-2 pb-2" role="group" aria-label="Ideas for your next message">
+              <div className="arrive flex flex-wrap gap-2 pb-2 pl-7" role="group" aria-label="Ideas for your next message">
                 {ideas.map((idea) => <button key={idea} type="button" className="rounded-full border border-line px-3 py-1.5 text-sm text-soft hover:border-edge hover:bg-hover hover:text-ink" onClick={() => { run(ws.setDraft(id, idea)); document.querySelector<HTMLElement>("[aria-label=Message]")?.focus(); }}>{idea}</button>)}
               </div>
             )}
@@ -164,7 +177,7 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
             onApps={() => setAsking("apps")}
             warning={warning} blocked={!!stuck} uses={parts && splitting ? parts : 1} splitBetween={splitting?.parts.flatMap((p) => (p.planned.model ? [p.planned.model.id] : []))}
             above={plan && !running ? <SplitBar plan={plan} on={splitOn} picks={picks} blockedProviders={project?.blockedProviders} onPick={(part, modelId) => setPicks((now) => { const { [part]: _, ...rest } = now; return modelId ? { ...rest, [part]: modelId } : rest; })} /> : null}
-            note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Auto picked {planned.model.name}.</> : <DemoNote />} />
+            note={!splitting && chat.modelId === AUTO && planned?.ok && draft.trim() ? <>Picked for you: {planned.model.name}.</> : <DemoNote />} />
         </div>
       </main>
       <SidePanel side="right" label="What gets sent" open={panelOpen} onClose={closePanel}>

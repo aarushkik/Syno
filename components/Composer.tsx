@@ -8,6 +8,7 @@ import { useWs, ws } from "./hooks";
 import { Shell } from "./Shell";
 import { fillPrompt, matchPrompts, STARTERS, type SavedPrompt } from "@/lib/app/prompts";
 import { PromptMenu } from "./PromptMenu";
+import { aiColor, brandName } from "@/lib/models/brands";
 import { AiSwitcher } from "./AiSwitcher";
 import { Menu, type MenuItem } from "./ui";
 
@@ -58,6 +59,7 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
   const models = useWs((s) => s.models);
   const [over, setOver] = useState(false);
   const noAi = models?.length === 0;
+  const current = splitBetween?.length ? undefined : models?.find((m) => m.id === modelId);
   const canSend = !!value.trim() && !blocked && !!models?.length;
   const { bringIn } = use(Shell);
   const mine = useWs((s) => s.settings.prompts);
@@ -87,12 +89,12 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
       <div role="alert" className="text-sm text-bad">{warning && <div className="px-1 pb-2">{warning}</div>}</div>
       {noAi && <p className="px-1 pb-2 text-sm">No AI is connected here. Type your question, then open the chat's menu to hand it off to another AI and paste the answer back.</p>}
       {!noAi && <AiSwitcher value={modelId} onPick={onModel} blockedProviders={blockedProviders} splitBetween={splitBetween} />}
-      <div className={`rounded-lg border bg-raised shadow-float focus-within:border-accent ${over ? "border-accent bg-accent-soft" : "border-line"}`}
+      <div className={`rounded-lg border-2 bg-raised shadow-float ${over ? "border-accent bg-accent-soft" : current ? "" : "border-line focus-within:border-accent"}`} style={current && !over ? { borderColor: aiColor(current.provider, current.name) } : undefined}
         onDragOver={(e) => { if (onFiles && e.dataTransfer.types.includes("Files")) { e.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { if (!onFiles) return; setOver(false); if (e.dataTransfer.files.length) { e.preventDefault(); onFiles([...e.dataTransfer.files]); } }}>
         {prompts && <PromptMenu id={listId} prompts={prompts} active={active} onPick={usePrompt} />}
         {above}
-        <textarea ref={box} aria-controls={prompts ? listId : undefined} aria-activedescendant={prompts?.length ? `${listId}-${active}` : undefined} className="block max-h-[40dvh] min-h-14 w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-base outline-none [field-sizing:content] placeholder:text-soft" placeholder="Ask anything" aria-label="Message" value={value} autoFocus
+        <textarea ref={box} aria-controls={prompts ? listId : undefined} aria-activedescendant={prompts?.length ? `${listId}-${active}` : undefined} className="block max-h-[40dvh] min-h-14 w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-base outline-none [field-sizing:content] placeholder:text-soft" placeholder={current ? `Ask ${brandName(current.provider)}` : "Ask anything"} aria-label="Message" value={value} autoFocus
           onChange={(e) => { setActive(0); onChange(e.target.value); }}
           onKeyDown={(e) => {
             if (prompts && !e.nativeEvent.isComposing) {

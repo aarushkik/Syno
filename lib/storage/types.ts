@@ -47,6 +47,9 @@ export type AnswerPart = {
   usage?: Message["usage"];
 };
 
+/** Recorded when a different AI takes over: who had the chat before, why it stopped, and what the new one was given. */
+export type Handover = { from: string; because?: ChatErrorCode; messages: number; pins: number; files: number; /** Older messages were sent as a summary. */ summary?: boolean };
+
 export type Message = {
   id: string;
   chatId: string;
@@ -68,6 +71,7 @@ export type Message = {
   split?: { sentTokens: number; oneModelTokens: number; everyModelTokens: number; models: number };
   /** The skill used for this answer. */
   skill?: string;
+  handover?: Handover;
   /** Why Auto mode picked this model. */
   autoReason?: string;
   /** File parts that were sent with the question, so an answer can be checked. */

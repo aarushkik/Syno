@@ -26,6 +26,7 @@ const fileSchema = z.object({
       title: z.string(), text: z.string(), shared: z.string(), modelId: z.string(), modelName: z.string(), content: z.string(), status: z.enum(["complete", "streaming", "incomplete"]),
     })).optional(),
     split: z.object({ sentTokens: z.number(), oneModelTokens: z.number(), everyModelTokens: z.number(), models: z.number() }).optional(),
+    handover: z.object({ from: z.string(), because: z.enum(ERROR_CODES).optional(), messages: z.number(), pins: z.number(), files: z.number(), summary: z.boolean().optional() }).optional(),
     autoReason: z.string().optional(), skill: z.string().optional(),
     sources: z.array(z.object({ fileId: z.string(), name: z.string(), version: z.number(), lines: z.string() })).optional(),
     usage: z.object({

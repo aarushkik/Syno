@@ -115,5 +115,5 @@ export function planRequest(state: State, chat: Chat, text: string, history: Mes
     if (packed.ok) return { ok: true, model, packed, autoReason: reason };
     failed ??= { ok: false, problem: packed.problem ?? "", model, packed };
   }
-  return failed ?? { ok: false, problem: `Auto has no model to choose right now. ${state.settings.autoPaid ? "Pick a model yourself, or try again in a few minutes." : "Pick a model yourself, or let Auto use paid models in Settings."}` };
+  return failed ?? { ok: false, problem: `There is no AI to pick for you right now. ${state.settings.autoPaid ? "Choose one yourself, or try again in a few minutes." : "Choose one yourself, or allow paid models in Settings."}` };
 }

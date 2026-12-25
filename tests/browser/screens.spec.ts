@@ -170,7 +170,7 @@ test("the whole journey works with only the keyboard", async ({ page, browserNam
 
 test("every empty screen says what to do next", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("ChatGPT, Claude, and Gemini in one place.")).toBeVisible();
+  await expect(page.getByText("The next one picks up where the last one stopped.")).toBeVisible();
   await expect(page.getByText("Your chats show up here.")).toBeVisible();
   await page.evaluate(() => { location.hash = "/usage"; });
   await expect(page.getByText("Send a message and it will be counted here")).toBeVisible();
@@ -193,7 +193,7 @@ test("every empty screen says what to do next", async ({ page }) => {
 
 test("a new person gets an answer in two steps, and isn't shown too much", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ask anything");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("One chat, all your AIs");
   // Keep this low. Anything new belongs in a menu.
   expect(await page.locator("main").locator("button:visible, a:visible, select:visible").count()).toBeLessThanOrEqual(13);
   await expect(page.getByLabel("Message", { exact: true })).toBeFocused();

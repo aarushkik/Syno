@@ -1,6 +1,7 @@
 "use client";
 import { Archive, ArchiveRestore, Bug, ChartNoAxesColumn, ChevronRight, Folder, FolderPlus, MessageSquarePlus, PenLine, Pencil, Plug, Plus, Search, Settings, Star, StarOff, Trash2, Ellipsis } from "lucide-react";
 import { use, useEffect, useState } from "react";
+import { chatGroups } from "@/lib/app/chat-groups";
 import type { Chat, SearchHit } from "@/lib/storage/types";
 import { Logo } from "./Logo";
 import { MessagesLeft, Shell } from "./Shell";
@@ -108,7 +109,9 @@ export function Sidebar({ hash, devMenu }: { hash: string; devMenu: boolean }) {
               );
             })}
             <h2 className="mt-4 px-2.5 pb-1 text-xs font-bold text-soft">Chats</h2>
-            {loose.length ? <ul>{loose.map((c) => chatRow(c))}</ul> : <p className="px-2.5 py-1 text-xs text-soft">Your chats show up here.</p>}
+            {loose.length ? chatGroups(loose).map((g) => (
+              <section key={g.title} aria-label={g.title} className="mb-2"><h3 className="px-2.5 py-0.5 text-xs text-soft">{g.title}</h3><ul>{g.chats.map((c) => chatRow(c))}</ul></section>
+            )) : <p className="px-2.5 py-1 text-xs text-soft">Your chats show up here.</p>}
             {archivedProjects.length + archivedChats.length > 0 && (
               <details className="mt-4">
                 <summary className="px-2.5 py-1 text-xs font-bold text-soft">Archived ({archivedProjects.length + archivedChats.length})</summary>

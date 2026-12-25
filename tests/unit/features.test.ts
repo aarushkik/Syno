@@ -78,7 +78,7 @@ describe("Auto mode in a chat", () => {
     await ws.loadModels();
     const chat = await ws.createChat(null);
     await ws.setModel(chat.id, "auto");
-    expect(await ws.send(chat.id, "hi")).toMatch(/Auto/);
+    expect(await ws.send(chat.id, "hi")).toMatch(/no AI to pick/);
     await ws.updateSettings({ autoPaid: true });
     expect(await ws.send(chat.id, "hi")).toBeNull();
     expect(requests).toHaveLength(1);

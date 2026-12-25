@@ -46,10 +46,10 @@ export function SettingsPage() {
         {models.length > 0 ? (
           <>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><span className="font-medium">Model for new chats</span><ModelPicker value={models.some((m) => m.id === settings.defaultModelId) ? settings.defaultModelId! : AUTO} onPick={(defaultModelId) => change({ defaultModelId })} /></div>
-            <p className="mt-4 font-medium">What Auto aims for</p>
-            <div className="mt-1.5"><Segmented label="What Auto aims for" value={settings.autoPreference} onChange={(autoPreference) => change({ autoPreference })} options={[["economy", "Economy"], ["balanced", "Balanced"], ["quality", "Quality"]]} /></div>
+            <p className="mt-4 font-medium">What “Pick for me” aims for</p>
+            <div className="mt-1.5"><Segmented label="What “Pick for me” aims for" value={settings.autoPreference} onChange={(autoPreference) => change({ autoPreference })} options={[["economy", "Economy"], ["balanced", "Balanced"], ["quality", "Quality"]]} /></div>
             <p className="mt-1.5 text-sm text-soft">{PREFERENCE_HELP[settings.autoPreference]}</p>
-            <div className="mt-3"><Toggle label="Let Auto use paid models" help="Off: Auto only picks free models." checked={settings.autoPaid} onChange={(autoPaid) => change({ autoPaid })} /></div>
+            <div className="mt-3"><Toggle label="Let “Pick for me” use paid models" help="Off: it only picks free models." checked={settings.autoPaid} onChange={(autoPaid) => change({ autoPaid })} /></div>
             <Toggle label="Split prompts with several tasks" help="Each task goes to the model that suits it, and uses its own message. You see the plan before sending." checked={settings.split} onChange={(split) => change({ split })} />
             <p className="mt-3 font-medium">Connected now</p>
             <ul className="mt-1 text-sm">{providers.map((name) => <li key={name} className="flex justify-between border-b border-line py-2"><span>{name}</span><span className="text-soft">{models.filter((m) => m.provider === name).length} models</span></li>)}</ul>

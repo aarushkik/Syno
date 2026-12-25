@@ -87,7 +87,7 @@ export function ProjectPage({ id }: { id: string }) {
       {companies.length > 0 && (
         <fieldset className="mt-8">
           <legend className="section-title">Who may read this project</legend>
-          <p className="text-sm text-soft">Models from an unchecked company can&apos;t be used in this project, not even by Auto.</p>
+          <p className="text-sm text-soft">Models from an unchecked company can&apos;t be used in this project, not even by “Pick for me”.</p>
           <div className="mt-1 grid gap-x-4 sm:grid-cols-2">
             {companies.map((name) => (
               <label key={name} className="flex min-h-10 items-center gap-2.5">

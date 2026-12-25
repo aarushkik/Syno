@@ -34,14 +34,14 @@ test("Auto mode says which model it will use and why, and favorites move to the 
   await picker.getByLabel("Search models").fill("stronger claude");
   await expect(picker.locator("[data-option]")).toHaveCount(1);
   await picker.getByLabel("Search models").fill("");
-  await picker.getByRole("button", { name: /^Auto / }).click();
+  await picker.getByRole("button", { name: /^Pick for me / }).click();
   await page.getByLabel("Message", { exact: true }).fill("fix this typo");
-  await expect(page.getByText(/Auto picked (?:ChatGPT|Claude|Gemini)\./)).toBeVisible();
+  await expect(page.getByText(/Picked for you: (?:ChatGPT|Claude|Gemini)\./)).toBeVisible();
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(answers(page).getByRole("button", { name: "Regenerate" })).toBeVisible();
   await messageMenu(answers(page), /^Details/);
   await expect(answers(page)).toContainText("This looks like a simple message");
-  await expect(modelButton(page)).toHaveAccessibleName("All models, using Auto");
+  await expect(modelButton(page)).toHaveAccessibleName("All models, using Pick for me");
 });
 
 test("archive a chat and bring it back", async ({ page }) => {
@@ -125,11 +125,51 @@ test("the side list and the panel can be hidden on a computer, and stay hidden",
   await expect(page.getByRole("button", { name: "New chat", exact: true })).toBeVisible();
 });
 
+test("a suggested next message works with a different AI, because the earlier chat goes along", async ({ page }) => {
+  await page.goto("/");
+  const ais = page.getByRole("group", { name: "Choose an AI" });
+  await ais.getByRole("button", { name: "Claude", exact: true }).click();
+  await send(page, "Explain black holes simply");
+  await ais.getByRole("button", { name: "Gemini", exact: true }).click();
+  await page.getByRole("button", { name: "Quiz me on this" }).click();
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(answers(page).last()).toContainText("the edge of a black hole");
+  await expect(answers(page).last()).toContainText("Gemini didn't write it");
+});
+
+test("every AI's button is on the screen on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  for (const name of ["Pick for me", "ChatGPT", "Claude", "Gemini"]) await expect(page.getByRole("group", { name: "Choose an AI" }).getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+test("the example shows the work moving between AIs, and why, and can be continued", async ({ page }) => {
+  const requests = watchRequests(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^See an example/ }).click();
+  await expect(answers(page).getByRole("heading", { level: 2 })).toHaveText([/Claude/, /ChatGPT/, /Gemini/]);
+  await expect(answers(page).first().getByRole("heading", { level: 2 })).toBeInViewport();
+  await expect(page.getByRole("separator", { name: /Switched to Gemini/ })).toContainText("ChatGPT ran out of messages for today. Gemini got 4 earlier messages and 1 pin.");
+  expect(requests).toHaveLength(0);
+  // The try that was cut off is still there to read.
+  await answers(page).last().getByRole("button", { name: "Previous version" }).click();
+  await expect(answers(page).last()).toContainText("but does the color");
+  await answers(page).last().getByRole("button", { name: "Next version" }).click();
+  // Going on from it really sends the earlier chat to the next AI.
+  await pickModel(page, "Claude");
+  await send(page, "Which color will win?");
+  await expect(page.getByRole("separator", { name: /Switched to Claude/ })).toContainText("Claude got 6 earlier messages and 1 pin.");
+  expect(JSON.stringify(requests[0])).toContain("Does the color of light change how fast beans grow?");
+  await page.goto("/#/");
+  await page.getByRole("button", { name: /^See an example/ }).click();
+  await expect(page.getByRole("link", { name: /^Example: Science/ })).toHaveCount(1);
+});
+
 test("the AIs are always in view, and one click switches between them", async ({ page }) => {
   const requests = watchRequests(page);
   await page.goto("/");
   const ais = page.getByRole("group", { name: "Choose an AI" });
-  await expect(ais.getByRole("button", { name: "Auto", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(ais.getByRole("button", { name: "Pick for me", exact: true })).toHaveAttribute("aria-pressed", "true");
   for (const [name, id] of [["ChatGPT", "demo/quick"], ["Claude", "demo/thinker"], ["Gemini", "demo/tiny"]] as const) {
     await ais.getByRole("button", { name, exact: true }).click();
     await expect(ais.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");

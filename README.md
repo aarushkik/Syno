@@ -30,7 +30,8 @@ Type a question and press Enter. That is all you need. Everything else is in fou
 
 - **Chat:** streaming, stop, retry, Markdown, code, tables, math, copy, export, archive, search.
 - **Versions:** edit a question or regenerate an answer, and flip between versions with the arrows. Nothing is overwritten.
-- **Models:** a list grouped by company, with search and favorites. **Auto** picks a model for each message with plain rules and says why.
+- **Models:** a list grouped by company, with search and favorites. **Pick for me** chooses an AI for each message with plain rules: easy questions go to a lighter one, hard ones to a stronger one. It says which one it chose.
+- **The thread:** a line down every chat in the color of the AI that has the work. When another AI takes over, the chat says why and what it was given. "See an example" on the start page shows it.
 - **Split prompts:** a prompt with several tasks is divided, each task goes to the model that suits it, and the answers are joined. You see the plan, the models, and the number of messages before sending.
 - **Bring in from Claude:** paste a prompt or a copied chat, open a Claude or ChatGPT export file, or use the [browser button](extension/README.md).
 - **Connectors:** add items from other apps to a chat. GitHub works for public projects. The others show labeled sample data until real sign-ins are added.
@@ -68,7 +69,7 @@ You need to:
 1. Write `lib/providers/openrouter.ts` with the three functions in `lib/providers/types.ts`.
 2. Return it from `getProvider()` in `lib/providers/index.ts`.
 3. Put the key in `.env.local`, which git ignores.
-4. Add prices for your models in `lib/models/details.ts`, so costs, Auto, and the spending limit work.
+4. Add prices for your models in `lib/models/details.ts`, so costs, "Pick for me", and the spending limit work.
 5. Run `npm run test:provider`.
 
 ## Turn the demo AI off
@@ -90,7 +91,7 @@ On the project page, open the **…** menu and choose **Export project**. In the
 | Command | What it checks |
 | --- | --- |
 | `npm run typecheck` | Types |
-| `npm test` | Token saving, Auto, costs, saving, sending, and the API |
+| `npm test` | Token saving, "Pick for me", handovers, costs, saving, sending, and the API |
 | `npm run test:browser` | The real site in a browser (first run `npx playwright install chromium`) |
 | `npm run test:other-browsers` | The same tests in the engines behind Safari and Firefox (first run `npx playwright install webkit firefox`) |
 | `npm run build` | The production build |
@@ -101,7 +102,7 @@ On the project page, open the **…** menu and choose **Export project**. In the
 - `lib/contract.ts`: the agreement between the website and the AI connection
 - `lib/providers/`: the AI connection (demo for now)
 - `lib/packer/`: decides what gets sent, and writes the summary
-- `lib/router/`: Auto mode
+- `lib/router/`: "Pick for me"
 - `lib/split/`: divides prompts and joins answers
 - `lib/import/`: reads chats from Claude and ChatGPT
 - `lib/connectors/`: one file per app. To add a real one, implement `Connector` in `types.ts`. Keep keys and tokens on a server, never in this code

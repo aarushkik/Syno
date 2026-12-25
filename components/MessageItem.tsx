@@ -1,7 +1,8 @@
 "use client";
 import { Bookmark, ChevronLeft, ChevronRight, Columns2, Ellipsis, FileText, GitBranch, Info, Pencil, Pin as PinIcon, RefreshCw, Volume2 } from "lucide-react";
-import { memo, useDeferredValue, useEffect, useRef, useState } from "react";
+import { memo, useDeferredValue, useEffect, useRef, useState, type CSSProperties } from "react";
 import { errorHelp, otherModels } from "@/lib/app/errors";
+import { handoverText } from "@/lib/app/handover";
 import type { ModelInfo } from "@/lib/contract";
 import { formatCost } from "@/lib/models/cost";
 import { estimateTokens } from "@/lib/packer/tokens";
@@ -11,7 +12,6 @@ import { CopyButton, Markdown } from "./Markdown";
 import { CompareDialog } from "./CompareDialog";
 import { PromptDialog } from "./PromptSettings";
 import { useReadAloud } from "./read-aloud";
-import { AiDot } from "./AiSwitcher";
 import { PartsView } from "./PartsView";
 import { usePinHighlight } from "./pin-highlight";
 import { IconButton, Menu } from "./ui";
@@ -20,6 +20,8 @@ type Props = {
   message: Message;
   /** This message and its other versions, oldest first. */
   versions: Message[] | undefined;
+  /** The color of the line beside this message, and of the line above it. */
+  thread: string; threadBefore: string;
   switched: boolean; pins: Pin[]; models: ModelInfo[] | null; busy: boolean;
   /** This is the latest answer. */
   last: boolean;
@@ -31,7 +33,7 @@ type Props = {
 const number = (n: number) => n.toLocaleString("en-US");
 
 export const MessageItem = memo(function MessageItem(p: Props) {
-  const { message, versions = [], switched, pins, models, busy, last } = p;
+  const { message, versions = [], switched, thread, threadBefore, pins, models, busy, last } = p;
   const { content, error, role, status } = message;
   const body = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState("");
@@ -72,9 +74,11 @@ export const MessageItem = memo(function MessageItem(p: Props) {
     </span>
   );
 
+  const line = { "--thread": thread, "--node": thread } as CSSProperties;
+  const { handover } = message;
   if (editing)
     return (
-      <form className="mb-7 rounded-lg border border-accent bg-raised p-3" onSubmit={(e) => {
+      <div className="thread pb-7" style={line}><form className="rounded-lg border border-accent bg-raised p-3" onSubmit={(e) => {
         e.preventDefault();
         const text = String(new FormData(e.currentTarget).get("text")).replace(/\r\n/g, "\n");
         if (!text.trim()) return;
@@ -87,20 +91,22 @@ export const MessageItem = memo(function MessageItem(p: Props) {
           <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
           <button className="btn-main" disabled={busy}>Send new version</button>
         </div>
-      </form>
+      </form></div>
     );
 
   return (
     <>
-      {switched && (
-        <div role="separator" aria-label={`Switched to ${message.modelName}`} className="my-6 flex items-center gap-3 text-xs text-soft before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
-          Switched to {message.modelName}
+      {(switched || handover?.because) && (
+        <div role="separator" aria-label={`Switched to ${message.modelName}.${handover ? ` ${handoverText(handover, message.modelName!)}` : ""}`} className="thread pb-6 pt-1 text-sm" style={{ "--thread": message.parts || threadBefore.startsWith("linear") ? "var(--line)" : `linear-gradient(${threadBefore}, ${thread})` } as CSSProperties}>
+          <p className="font-semibold">{message.parts ? "Shared between several AIs" : `${message.modelName} took over`}</p>
+          {handover && <p className="text-soft">{handoverText(handover, message.modelName!)}</p>}
         </div>
       )}
-      <article aria-label={user ? "You" : message.modelName} data-role={role} className={`mb-6 ${fresh ? "arrive" : ""} ${user ? "ml-auto flex w-fit max-w-[88%] flex-col items-end" : ""}`}>
+      <div className="thread pb-6" style={line}>
+      <article aria-label={user ? "You" : message.modelName} data-role={role} className={`${fresh ? "arrive" : ""} ${user ? "ml-auto flex w-fit max-w-[88%] flex-col items-end" : ""}`}>
         {user ? <h2 className="sr-only">You</h2> : (
           <h2 className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold">
-            {!message.parts && <AiDot provider={models?.find((m) => m.id === message.modelId)?.provider} />}
+            {!message.parts && <span aria-hidden className="thread-node" />}
             {message.modelName}
             {message.modelId?.startsWith("demo/") && <span className="badge font-normal">Sample</span>}
             {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
@@ -154,6 +160,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
         {saving && <PromptDialog prompt={{ name: content.split("\n")[0]!.slice(0, 40), text: content }} onClose={() => setSaving(false)} />}
         {comparing && <CompareDialog versions={versions} onUse={p.onVersion} onClose={() => setComparing(false)} />}
       </article>
+      </div>
     </>
   );
 });

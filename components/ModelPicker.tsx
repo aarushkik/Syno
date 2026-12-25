@@ -40,7 +40,7 @@ export function ModelPicker({ value, onPick, blockedProviders = [], label = "Mod
     return [...(starred.length ? [["Favorites", starred] as const] : []), ...Map.groupBy(found, (m) => m.provider)];
   }, [models, favorites, wanted]);
   const current = models?.find((m) => m.id === value);
-  const name = value === AUTO ? "Auto" : current?.name ?? (models ? "Pick a model" : "Loading models");
+  const name = value === AUTO ? "Pick for me" : current?.name ?? (models ? "Pick a model" : "Loading models");
   const pick = (modelId: string) => {
     close();
     onPick(modelId);
@@ -63,7 +63,7 @@ export function ModelPicker({ value, onPick, blockedProviders = [], label = "Mod
               {!wanted && (
                 <button type="button" data-option aria-pressed={value === AUTO} className={`${option} w-full`} onClick={() => pick(AUTO)}>
                   <Sparkles size={18} aria-hidden className="shrink-0 text-accent" />
-                  <span className="flex-1"><span className="font-medium">Auto</span>{" "}<span className="block text-xs text-soft">Picks a model for each message and {PREFERENCE[autoPreference]}.{autoPaid ? "" : " Free models only."}</span></span>
+                  <span className="flex-1"><span className="font-medium">Pick for me</span>{" "}<span className="block text-xs text-soft">Picks a model for each message and {PREFERENCE[autoPreference]}.{autoPaid ? "" : " Free models only."}</span></span>
                   {value === AUTO && <Check size={18} aria-hidden className="text-accent" />}
                 </button>
               )}
