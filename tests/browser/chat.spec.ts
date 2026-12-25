@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, chatMenu, menu, messageMenu, openPanel, panel, questions, send, sideList, startEmptyChat, textOf, watchRequests } from "./helpers";
+import { answers, chatMenu, menu, messageMenu, note, openPanel, panel, questions, send, sideList, startEmptyChat, textOf, watchRequests } from "./helpers";
 
 test("the panel follows typing and matches what is really sent", async ({ page }) => {
   const requests = watchRequests(page);
@@ -26,8 +26,7 @@ test("projects share files and pins inside, and nothing outside", async ({ page 
   await page.getByLabel("Project name").fill("Secret club");
   await page.getByRole("button", { name: "Create project" }).click();
   await page.getByLabel("Instructions").fill("INSTRUCTION-X");
-  await page.getByLabel("New pin").fill("PIN-X");
-  await page.getByRole("button", { name: "Pin", exact: true }).click();
+  await note(page, "Remember", "PIN-X");
   await page.locator("main input[aria-label='Add file']").setInputFiles({ name: "club.md", mimeType: "text/markdown", buffer: Buffer.from("FILE-X") });
   await expect(page.getByText("club.md", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "New chat in this project" }).click();
@@ -96,4 +95,33 @@ test("a long chat is trimmed, but an old fact is found again from similar words"
   expect(textOf(requests[13])).toContain("24-7-31");
   expect(textOf(requests[13])).toMatch(/\[Note: \d+ earlier message/);
   expect(textOf(requests[13]).length / 4).toBeLessThan(12_000);
+});
+
+test("a project's notebook is one list that every allowed AI reads", async ({ page }) => {
+  const requests = watchRequests(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("Science fair");
+  await page.getByRole("button", { name: "Create project" }).click();
+  const notebook = page.getByRole("region", { name: "Notebook" });
+  await note(page, "Remember", "Budget is $15");
+  await note(page, "Goal", "Win a ribbon");
+  await note(page, "Decision", "Grow beans");
+  await note(page, "To-do", "Buy cups");
+  await note(page, "To-do", "Ask the teacher");
+  await expect(notebook.getByRole("listitem")).toHaveCount(5);
+  await notebook.getByLabel("Goals, number 1").fill("Win the big ribbon");
+  await notebook.getByLabel("Done: Ask the teacher").check();
+  await expect(notebook).toContainText("Done, not sent");
+  await notebook.getByRole("button", { name: "Delete decision: Grow beans" }).click();
+  await notebook.getByLabel("Gemini").uncheck();
+  await page.screenshot({ path: "test-results/notebook.png" });
+  await page.reload();
+  await expect(notebook.getByLabel("Gemini")).not.toBeChecked();
+  await expect(notebook.getByLabel("Goals, number 1")).toHaveValue("Win the big ribbon");
+  await page.getByRole("button", { name: "New chat in this project" }).click();
+  await expect(page.getByRole("group", { name: "Choose an AI" }).getByRole("button", { name: "Gemini", exact: true })).toBeDisabled();
+  await send(page, "What next?");
+  for (const text of ["Budget is $15", "Win the big ribbon", "Buy cups"]) expect(textOf(requests[0])).toContain(text);
+  for (const text of ["Grow beans", "Ask the teacher"]) expect(textOf(requests[0])).not.toContain(text);
 });

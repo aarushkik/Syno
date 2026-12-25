@@ -36,7 +36,7 @@ export function FileList({ scope, chat }: { scope: Scope; chat?: Chat }) {
   return (
     <section aria-label="Files" className="mt-8">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="section-title">{scope.startsWith("project:") ? "Project files" : "Files in this chat"}</h2>
+        <h2 className="section-title">{scope.startsWith("project:") ? "Files" : "Files in this chat"}</h2>
         {!chat && <span className="flex gap-2"><button type="button" className="btn" onClick={() => setPicking(true)}><Plug size={16} aria-hidden />From apps</button><FileInput onFiles={(picked) => void addFiles(scope, picked).then(setProblem)}>{(open) => <button type="button" className="btn" onClick={open}><Upload size={16} aria-hidden />Add file</button>}</FileInput></span>}
       </div>
       <p role="alert" className="text-sm text-bad">{problem}</p>

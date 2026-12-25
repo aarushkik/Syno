@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { messageMenu, more, openPanel, panel, pickModel, send } from "./helpers";
+import { messageMenu, more, note, openPanel, panel, pickModel, send } from "./helpers";
 
 type Check = (name: string) => Promise<void>;
 
@@ -65,9 +65,11 @@ export async function everyScreen(page: Page, phone: boolean, check: Check) {
     await page.getByRole("dialog").getByRole("button", { name: close }).click();
   }
   await page.locator('main a[href^="#/project/"]').click();
-  await page.getByLabel("Name", { exact: true }).fill(longName);
-  await page.getByLabel("New to-do").fill(longName);
-  await page.getByRole("button", { name: "Add to-do" }).click();
+  await page.getByRole("button", { name: "Project options" }).click();
+  await page.getByRole("menuitem", { name: "Rename project" }).click();
+  await page.getByLabel("Project name").fill(longName);
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
+  await note(page, "To-do", longName);
   await expect(page.getByLabel("To-dos, number 2")).toBeVisible();
   await check("project");
   await page.getByRole("button", { name: /^cell-notes/ }).click();

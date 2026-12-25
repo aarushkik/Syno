@@ -43,7 +43,7 @@ Type a question and press Enter. That is all you need. Everything else is in fou
 - **Ideas:** three suggestions for the next message after each answer. They only fill the box.
 - **Go to anything:** press Command+K or Ctrl+K to search chats, projects, and actions.
 - **What gets sent:** a panel that shows every piece of the next request. Remove, include, or pin anything.
-- **Projects:** goals, decisions, to-dos, pins, and files shared by their chats. Block a whole company from a project.
+- **Projects:** a notebook that every AI reads (things to remember, goals, decisions, to-dos), plus files, shared by all the chats inside. Choose which AIs can read it.
 - **Files:** preview, folders, older versions, "always send", and "private" (never sent to any AI).
 - **Usage:** messages, tokens, estimated cost, and a monthly spending limit that stops a message before it is sent.
 - **Holiday look:** a Santa hat and light snow from December 1 to January 1. Turn it off in Settings.

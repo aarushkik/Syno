@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, menu, startEmptyChat, watchRequests } from "./helpers";
+import { answers, menu, note, startEmptyChat, watchRequests } from "./helpers";
 
 // This server runs with SYNTAVI_DEMO=off.
 test("with the demo off: no fake answers, and notes, handoff, and paste back still work", async ({ page }) => {
@@ -10,8 +10,7 @@ test("with the demo off: no fake answers, and notes, handoff, and paste back sti
   await page.getByRole("button", { name: "New project" }).click();
   await page.getByLabel("Project name").fill("Notes only");
   await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByLabel("New decision").fill("Use blue");
-  await page.getByRole("button", { name: "Add decision" }).click();
+  await note(page, "Decision", "Use blue");
   await expect(page.getByLabel("Decisions, number 1")).toHaveValue("Use blue");
   await page.getByRole("button", { name: "New chat in this project" }).click();
   await expect(page.getByText("No AI is connected here").first()).toBeVisible();

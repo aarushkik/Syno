@@ -120,10 +120,10 @@ test("the whole journey works with only the keyboard", async ({ page, browserNam
   await page.keyboard.type("Keys only");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Keys only");
-  await tabTo(/^New goal$/);
+  await tabTo(/^Add to the notebook$/);
   await page.keyboard.type("Use no mouse");
   await page.keyboard.press("Enter");
-  await expect(page.getByLabel("Goals, number 1")).toHaveValue("Use no mouse");
+  await expect(page.getByRole("region", { name: "Notebook" }).locator("mark")).toHaveText("Use no mouse");
   await tabTo(/^New chat in this project$/, "Shift+Tab");
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Message", { exact: true })).toBeFocused();
@@ -152,7 +152,8 @@ test("the whole journey works with only the keyboard", async ({ page, browserNam
   };
   await choose(/^More actions$/, /^Pin/);
   await choose(/^Chat options/, /^See what gets sent/, "menuitemcheckbox");
-  await expect(panel(page).locator("[data-kind=pin]")).toHaveCount(1);
+  // One from the notebook, and the answer that was just pinned.
+  await expect(panel(page).locator("[data-kind=pin]")).toHaveCount(2);
   await page.keyboard.press("Tab");
   await choose(/^Chat options/, /^Hand off/);
   await expect(page.getByLabel("Preview")).toHaveValue(/Use no mouse/);

@@ -50,6 +50,13 @@ export async function menu(page: Page, button: string | RegExp, item: string | R
   await page.getByRole("button", { name: button }).first().click();
   await page.getByRole("menuitem", { name: item }).click();
 }
+/** Adds something to the notebook on a project's page. */
+export async function note(page: Page, kind: "Remember" | "Goal" | "Decision" | "To-do", text: string) {
+  await page.getByLabel("Kind").selectOption({ label: kind });
+  await page.getByLabel("Add to the notebook").fill(text);
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByLabel("Add to the notebook")).toHaveValue("");
+}
 export const chatMenu = (page: Page, item: string) => menu(page, /^Chat options for/, item);
 export async function pickModel(page: Page, name: string) {
   await page.getByRole("button", { name: /^(?:All models, using|Model:) / }).click();

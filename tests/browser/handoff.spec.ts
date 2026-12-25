@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, menu, pickModel, questions, send, startEmptyChat, watchRequests } from "./helpers";
+import { answers, menu, note, pickModel, questions, send, startEmptyChat, watchRequests } from "./helpers";
 
 // Only Chrome has these permissions. Safari and Firefox allow copying after a click.
 test.use({ permissions: async ({ browserName }, use) => use(browserName === "chromium" ? ["clipboard-read", "clipboard-write"] : []) });
@@ -10,8 +10,7 @@ test("a new user can start a project, chat, switch models, hand off, and paste t
   await page.getByRole("button", { name: "New project" }).click();
   await page.getByLabel("Project name").fill("History essay");
   await page.getByRole("button", { name: "Create project" }).click();
-  await page.getByLabel("New goal").fill("Finish the essay");
-  await page.getByRole("button", { name: "Add goal" }).click();
+  await note(page, "Goal", "Finish the essay");
   await expect(page.getByLabel("Goals, number 1")).toHaveValue("Finish the essay");
   await page.getByRole("button", { name: "New chat in this project" }).click();
   await send(page, "first question");
