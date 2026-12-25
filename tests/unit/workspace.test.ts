@@ -21,6 +21,9 @@ describe("sending", () => {
     const chat = await ws.createChat(null);
     await ws.send(chat.id, "Help with fractions\nplease");
     expect(ws.get().chats[0]?.title).toBe("Help with fractions");
+    const long = await ws.createChat(null);
+    await ws.send(long.id, "Explain photosynthesis, then write a haiku about it, and make a quiz");
+    expect(ws.get().chats.find((c) => c.id === long.id)?.title).toBe("Explain photosynthesis, then write a haiku about it, and…");
   });
   it("20 messages across 3 models always include the pinned rule word for word", async () => {
     const { ws, requests, net } = await setup();

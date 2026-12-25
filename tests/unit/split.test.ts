@@ -18,6 +18,24 @@ describe("cutting a prompt into parts", () => {
     expect(titles("Write a story about a fox, then translate it into Spanish")).toBeNull();
     expect(titles("Write a story about a fox. Then make it shorter. Also solve 2x = 10.")).toEqual(["Write a story about a fox. Then make it shorter.", "Also solve 2x = 10."]);
   });
+  it("splits tasks that share a topic, and tells each one what \"it\" means", () => {
+    const parts = splitPrompt("Explain photosynthesis, then write a haiku about it, and make a 3 question quiz")!;
+    expect(parts.map((p) => p.text)).toEqual(["Explain photosynthesis", "write a haiku about it", "make a 3 question quiz"]);
+    expect(parts[0]!.shared).toBe("");
+    expect(parts[1]!.shared).toContain("Explain photosynthesis");
+    expect(parts[1]!.title).toBe("Write a haiku about it");
+    expect(titles("Explain gravity. Write a poem about it. Make a quiz about it.")).toHaveLength(3);
+    // A poem about a story needs the story, not only its topic.
+    expect(titles("Write a story about a fox and write a poem about it")).toBeNull();
+    expect(titles("Explain gravity, then translate it into Spanish")).toBeNull();
+  });
+  it("splits a list written with commas, but not one task with several verbs", () => {
+    expect(titles("Explain gravity, write a haiku about snow, and make a quiz about planets")).toEqual(["Explain gravity", "write a haiku about snow", "make a quiz about planets"]);
+    for (const text of ["Explain how to plan and write an essay", "Teach me to find and fix a bug", "Help me plan, draft, and write an essay"]) expect(titles(text)).toBeNull();
+  });
+  it("keeps the person's own words when tasks stay together", () => {
+    expect(titles("Write a story about a fox, then translate it into Spanish. Solve 2x = 10.")).toEqual(["Write a story about a fox, then translate it into Spanish.", "Solve 2x = 10."]);
+  });
   it("leaves single requests, chat, and code alone", () => {
     for (const text of ["hi", "Explain gravity", "I like dogs. They are nice.", "", "Fix this:\n```js\n// write a loop. explain it. solve x.\n```", "Compare cats and dogs"]) expect(titles(text)).toBeNull();
   });

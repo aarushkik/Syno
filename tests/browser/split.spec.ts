@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { answers, panel, startEmptyChat, watchRequests } from "./helpers";
+import { answers, panel, startEmptyChat, textOf, watchRequests } from "./helpers";
 
 const PROMPT = "I'm in 10th grade.\n1. Explain photosynthesis\n2. Solve 3x + 5 = 20\n3. Write a haiku about snow";
 
@@ -27,6 +27,25 @@ test("a prompt with several tasks is split across models, joined, and labeled", 
   await expect(page.getByTestId("messages-left")).toContainText("47 of 50");
   await page.reload();
   await expect(answers(page).getByRole("region", { name: /^Part \d/ })).toHaveCount(3);
+});
+
+test("the example on the start page splits into three, and each AI knows the topic", async ({ page }) => {
+  const requests = watchRequests(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Explain photosynthesis, then/ }).click();
+  await expect(page.getByRole("region", { name: "Split plan" }).getByRole("heading")).toHaveText("3 tasks for 3 AIs. Uses 3 messages.");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const parts = answers(page).getByRole("region", { name: /^Part \d/ });
+  await expect(parts).toHaveCount(3);
+  await expect(answers(page)).toContainText("Answers:");
+  await expect(parts.nth(1).getByRole("heading")).toHaveText("Write a haiku about it");
+  for (const r of requests) expect(textOf(r)).toContain("Explain photosynthesis");
+  await expect(answers(page).getByText("not a real one")).toHaveCount(0);
+  // The next answer comes from an AI that already helped, so nobody "took over".
+  await page.getByLabel("Message", { exact: true }).fill("thanks");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(answers(page)).toHaveCount(2);
+  await expect(page.getByText("took over")).toHaveCount(0);
 });
 
 test("splitting can be turned off, and stays off", async ({ page }) => {

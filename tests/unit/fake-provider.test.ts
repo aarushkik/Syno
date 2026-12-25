@@ -71,7 +71,7 @@ describe("demo AI", () => {
 });
 
 describe("sample answers", () => {
-  const questions = ["Explain black holes simply", "Help me plan my week", "Quiz me on World War 2", "Explain photosynthesis", "Solve 3x + 5 = 20", "Write a haiku about snow", "hi", "anything else"];
+  const questions = ["Explain black holes simply", "Help me plan my week", "Quiz me on World War 2", "Explain photosynthesis", "Explain photosynthesis and write a haiku", "Explain photosynthesis. Make a quiz", "Solve 3x + 5 = 20", "Write a haiku about snow", "hi", "anything else"];
   it("every one says it is a demo and that the named AI didn't write it", async () => {
     for (const { id, name } of await createFakeProvider().listModels()) for (const content of questions) {
       const events = await run(createFakeProvider({ delayMs: 0 }), request({ modelId: id, messages: [{ role: "user", content }] }));

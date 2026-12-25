@@ -107,13 +107,10 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
   const costs = all.flatMap((m) => (m.usage ? [m.usage.cost] : []));
   const cost = costs.some((c) => c === null) ? null : costs.reduce<number>((n, c) => n + (c ?? 0), 0);
   let modelBefore: string | undefined;
-  /** The line's color next to an answer. A split answer shows each AI it used. */
-  const colorOf = (m: Message) => {
-    const one = (id?: string, name?: string) => aiColor(models?.find((x) => x.id === id)?.provider, name);
-    if (!m.parts) return one(m.modelId, m.modelName);
-    const all = m.parts.map((p) => one(p.modelId, p.modelName));
-    return `linear-gradient(${all.map((c, i) => `${c} ${(i / all.length) * 100}% ${((i + 1) / all.length) * 100}%`).join(", ")})`;
-  };
+  /** Everyone who wrote the answer before, so an AI never "takes over" from itself. */
+  let namesBefore: string[] = [];
+  /** The line's color next to an answer. A split answer has a colored line for each part instead. */
+  const colorOf = (m: Message) => (m.parts ? "var(--line)" : aiColor(models?.find((x) => x.id === m.modelId)?.provider, m.modelName));
   const firstAnswer = path.find((m) => m.role === "assistant");
   let thread = firstAnswer ? colorOf(firstAnswer) : "var(--line)";
   const warning = problem || stuck || (modelsFailed && (
@@ -151,9 +148,9 @@ export function ChatScreen({ id, closePanel }: { id: string; closePanel: () => v
               </div>
             )}
             {path.map((m, i) => {
-              const switched = m.role === "assistant" && !!modelBefore && modelBefore !== m.modelName;
+              const switched = m.role === "assistant" && !!modelBefore && !namesBefore.includes(m.modelName ?? "");
               const threadBefore = thread;
-              if (m.role === "assistant") { modelBefore = m.modelName; thread = colorOf(m); }
+              if (m.role === "assistant") { modelBefore = m.modelName; namesBefore = m.parts?.map((p) => p.modelName) ?? [m.modelName ?? ""]; thread = colorOf(m); }
               return <MessageItem key={m.id} message={m} thread={thread} threadBefore={threadBefore} versions={versions.get(parentKey(m))} switched={switched} pins={pins} models={models} busy={running}
                 last={i === path.length - 1 && i > lastAsk} onRetry={onRetry} onRegenerate={onRegenerate} onEdit={onEdit} onPin={onPin} onBranch={onBranch} onVersion={onVersion} onRetryPart={onRetryPart} />;
             })}

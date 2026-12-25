@@ -2,7 +2,7 @@
 import { Bookmark, ChevronLeft, ChevronRight, Columns2, Ellipsis, FileText, GitBranch, Info, Pencil, Pin as PinIcon, RefreshCw, Volume2 } from "lucide-react";
 import { memo, useDeferredValue, useEffect, useRef, useState, type CSSProperties } from "react";
 import { errorHelp, otherModels } from "@/lib/app/errors";
-import { handoverText } from "@/lib/app/handover";
+import { handoverText, listWords } from "@/lib/app/handover";
 import type { ModelInfo } from "@/lib/contract";
 import { formatCost } from "@/lib/models/cost";
 import { estimateTokens } from "@/lib/packer/tokens";
@@ -97,7 +97,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
   return (
     <>
       {(switched || handover?.because) && (
-        <div role="separator" aria-label={`Switched to ${message.modelName}.${handover ? ` ${handoverText(handover, message.modelName!)}` : ""}`} className="thread pb-6 pt-1 text-sm" style={{ "--thread": message.parts || threadBefore.startsWith("linear") ? "var(--line)" : `linear-gradient(${threadBefore}, ${thread})` } as CSSProperties}>
+        <div role="separator" aria-label={`Switched to ${message.modelName}.${handover ? ` ${handoverText(handover, message.modelName!)}` : ""}`} className="thread pb-6 pt-1 text-sm" style={{ "--thread": message.parts ? "var(--line)" : `linear-gradient(${threadBefore}, ${thread})` } as CSSProperties}>
           <p className="font-semibold">{message.parts ? "Shared between several AIs" : `${message.modelName} took over`}</p>
           {handover && <p className="text-soft">{handoverText(handover, message.modelName!)}</p>}
         </div>
@@ -107,7 +107,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
         {user ? <h2 className="sr-only">You</h2> : (
           <h2 className="mb-1.5 flex flex-wrap items-center gap-2 text-sm font-semibold">
             {!message.parts && <span aria-hidden className="thread-node" />}
-            {message.modelName}
+            {message.parts ? listWords([...new Set(message.parts.map((part) => part.modelName))]) : message.modelName}
             {message.modelId?.startsWith("demo/") && <span className="badge font-normal">Sample</span>}
             {status === "incomplete" && <span className="badge border-bad font-normal text-bad">Incomplete</span>}
           </h2>

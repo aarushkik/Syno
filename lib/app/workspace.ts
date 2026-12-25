@@ -54,7 +54,11 @@ const EMPTY: State = {
 };
 const SAVE_EVERY_MS = 400;
 const newId = () => crypto.randomUUID();
-const titleFrom = (text: string) => text.trim().split("\n")[0]!.slice(0, 60);
+/** The first line, cut between words when it is long. */
+const titleFrom = (text: string) => {
+  const line = text.trim().split("\n")[0]!.trim();
+  return line.length <= 60 ? line : `${line.slice(0, 60).replace(/[\s,;:]+\S*$/, "")}…`;
+};
 const DELETED = "This chat was deleted in another tab.";
 const without = <T>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 

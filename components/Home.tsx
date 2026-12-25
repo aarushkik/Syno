@@ -13,7 +13,7 @@ import { SplitBar } from "./SplitBar";
 
 /** Stands in for the chat that is made when you send, to preview a split. */
 const BLANK: Chat = { id: "new", projectId: null, title: "", modelId: AUTO, createdAt: 0, updatedAt: 0, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto", starred: false };
-const EXAMPLES = ["Explain black holes simply", "Help me plan my week"];
+const EXAMPLES = ["Explain black holes simply", "Explain photosynthesis, then write a haiku about it, and make a quiz"];
 
 /** Where everyone starts: one box to type in. */
 export function Home({ firstTime }: { firstTime: boolean }) {

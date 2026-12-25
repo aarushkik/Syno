@@ -2,6 +2,7 @@
 import { errorHelp } from "@/lib/app/errors";
 import type { ModelInfo } from "@/lib/contract";
 import type { Message } from "@/lib/storage/types";
+import { aiColor } from "@/lib/models/brands";
 import { AiDot } from "./AiSwitcher";
 import { Markdown } from "./Markdown";
 import { splitSavings } from "./SplitBar";
@@ -15,7 +16,7 @@ export function PartsView({ message, models, busy, last, onRetry }: { message: M
         const help = part.error && errorHelp(part.error);
         const other = models?.find((m) => m.id !== part.modelId && m.free);
         return (
-          <section key={i} aria-label={`Part ${i + 1}: ${part.title}`} className="border-l-2 border-line pl-4">
+          <section key={i} aria-label={`Part ${i + 1}: ${part.title}`} className="border-l-[3px] pl-4" style={{ borderColor: aiColor(provider, part.modelName) }}>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className="text-lg font-bold">{part.title}</h3>
               <span className="badge"><AiDot provider={provider} />{part.modelName}</span>

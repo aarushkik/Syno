@@ -15,16 +15,25 @@ const VERBS = "write|make|create|build|explain|describe|summari[sz]e|solve|calcu
 const LEAD = "(?:(?:please|also|then|next|finally|lastly|and|can you|could you|would you|i(?:'d| would) like you to|i (?:want|need) you to|help me)[, ]+){0,3}";
 const ASK = new RegExp(`^${LEAD}(?:${VERBS})\\b`, "i");
 /** A second request inside one sentence, like "explain X and write Y". */
-const JOINED = new RegExp(`(?:,|;)?\\s+(?:and then|and also|and|then|also)\\s+(?=(?:please )?(?:${VERBS})\\s)`, "i");
+const JOINED = new RegExp(`(?:,|;)?\\s+(?:and then|and also|and|then|also)\\s+(?=(?:please )?(?:${VERBS})\\s)|,\\s+(?=(?:${VERBS})\\s+(?:(?:an?|the|me|some|my|one|two|three|four|five|how|what|why)\\b|\\d))`, "i");
+/** "How to plan and write", or "plan, draft, and write": one task with several verbs. */
+const VERB_LIST = new RegExp(`\\b(?:to|can|should|must) (?:${VERBS})\\b|^(?:${VERBS})(?:, (?:${VERBS}))*$`, "i");
+/** Asks for facts, so a later "it" means the topic and not the answer. */
+const TOPIC = new RegExp(`^${LEAD}(?:explain|describe|teach|tell|research|summari[sz]e)\\b`, "i");
+const ABOUT_IT = /\b(?:about|on) (?:it|this|that|them|these|those)\b/i;
+/** "Make a 3 question quiz" doesn't say what it is about. */
+const NO_TOPIC = /\b(?:quiz|poem|haiku|song|story|essay|summary|examples?|questions|flashcards|diagram|joke)[.!?]*$/i;
 /** Words near the start that point back at an earlier result. */
 const POINTS_BACK = /\b(?:it|its|that|them|those|these|this|the (?:result|answer|code|story|poem|essay|text|above|same))\b/i;
+const LEADING = new RegExp(`^${LEAD}`, "i");
 const LIST_ITEM = /^\s{0,3}(?:\d{1,2}[.)]|[-*•])\s+(.+)$/;
 
 const isAsk = (s: string) => ASK.test(s) || (/[?？]\s*$/.test(s) && s.split(/\s+/).length > 2);
 const needsEarlier = (s: string) => POINTS_BACK.test(s.split(/\s+/).slice(0, 9).join(" "));
+type Task = { text: string; /** The words that joined it to the task before. */ join: string; /** The earlier task that says what "it" is. */ about?: string };
 
 function titleOf(text: string): string {
-  const clean = text.replace(new RegExp(`^${LEAD}`, "i"), "").replace(/\s+/g, " ").replace(/[.:;,!?\s]+$/, "");
+  const clean = text.replace(LEADING, "").replace(/\s+/g, " ").replace(/[.:;,!?\s]+$/, "");
   const words = clean.split(" ");
   const short = words.slice(0, 8).join(" ").slice(0, 60);
   return (short.charAt(0).toUpperCase() + short.slice(1) || "Part") + (words.length > 8 ? "…" : "");
@@ -37,7 +46,7 @@ export function splitPrompt(text: string): PromptPart[] | null {
   const lines = text.split("\n");
   const items = lines.flatMap((line, i) => (LIST_ITEM.test(line) ? [i] : []));
   const shared: string[] = [];
-  let tasks: string[] = [];
+  let tasks: Task[] = [];
 
   if (items.length >= 2) {
     shared.push(lines.slice(0, items[0]).join("\n").trim());
@@ -46,34 +55,50 @@ export function splitPrompt(text: string): PromptPart[] | null {
       // After the last item, an empty line ends the list. What follows is for everyone.
       const end = i === items.length - 1 ? block.findIndex((l) => !l.trim()) : -1;
       if (end > 0) shared.push(block.slice(end).join("\n").trim());
-      tasks.push([LIST_ITEM.exec(block[0]!)![1]!, ...(end > 0 ? block.slice(1, end) : block.slice(1))].join("\n").trim());
+      tasks.push({ join: "\n", text: [LIST_ITEM.exec(block[0]!)![1]!, ...(end > 0 ? block.slice(1, end) : block.slice(1))].join("\n").trim() });
     });
     // A list of things, like groceries, isn't a list of tasks.
-    if (tasks.filter(isAsk).length < tasks.length / 2) return null;
+    if (tasks.filter((t) => isAsk(t.text)).length < tasks.length / 2) return null;
   } else {
     for (const sentence of text.split(/(?<=[.!?])\s+|\n+/).map((s) => s.trim()).filter(Boolean)) {
       let rest = sentence;
+      let join = " ";
       for (let i = 0; i < MAX_PARTS && isAsk(rest); i++) {
         const cut = JOINED.exec(rest);
         if (!cut) break;
-        tasks.push(rest.slice(0, cut.index));
+        const first = rest.slice(0, cut.index);
+        if (VERB_LIST.test(first.replace(LEADING, ""))) break;
+        tasks.push({ text: first, join });
+        join = cut[0];
         rest = rest.slice(cut.index + cut[0].length);
       }
-      if (isAsk(rest)) tasks.push(rest);
-      else if (tasks.length) tasks[tasks.length - 1] += ` ${rest}`;
+      if (isAsk(rest)) tasks.push({ text: rest, join });
+      else if (tasks.length) tasks[tasks.length - 1]!.text += join + rest;
       else shared.push(rest);
     }
   }
-  // A task that builds on the one before has to stay with it.
-  tasks = tasks.reduce<string[]>((list, task) => {
-    if (list.length && needsEarlier(task)) list[list.length - 1] += ` ${task}`;
-    else list.push(task);
+  // A task that builds on the one before has to stay with it. One that only needs the topic is told the topic.
+  let topic: string | undefined;
+  tasks = tasks.reduce<Task[]>((list, task) => {
+    const sameTopic = topic !== undefined && (ABOUT_IT.test(task.text) || NO_TOPIC.test(task.text));
+    if (list.length && needsEarlier(sameTopic ? task.text.replace(ABOUT_IT, "") : task.text)) list[list.length - 1]!.text += task.join + task.text;
+    else {
+      list.push(sameTopic ? { ...task, about: topic! } : { ...task });
+      if (!sameTopic) topic = TOPIC.test(task.text) ? task.text : undefined;
+    }
     return list;
   }, []);
-  if (tasks.length > MAX_PARTS) tasks = [...tasks.slice(0, MAX_PARTS - 1), tasks.slice(MAX_PARTS - 1).join("\n")];
-  if (tasks.length < 2 || tasks.some((t) => t.split(/\s+/).length < 2)) return null;
+  if (tasks.length > MAX_PARTS) {
+    const rest = tasks.slice(MAX_PARTS - 1);
+    const about = rest.find((t) => t.about)?.about;
+    tasks = [...tasks.slice(0, MAX_PARTS - 1), { text: rest.map((t) => t.text).join("\n"), join: "\n", ...(about ? { about } : {}) }];
+  }
+  if (tasks.length < 2 || tasks.some((t) => t.text.split(/\s+/).length < 2)) return null;
   const background = shared.filter(Boolean).join("\n\n");
-  return tasks.map((task) => ({ title: titleOf(task), text: task, shared: background }));
+  return tasks.map(({ text: task, about }) => ({
+    title: titleOf(task), text: task,
+    shared: [background, about ? `Someone else is answering this part, so use it only to know the topic: "${about}"` : ""].filter(Boolean).join("\n\n"),
+  }));
 }
 
 export type SplitPlan = {

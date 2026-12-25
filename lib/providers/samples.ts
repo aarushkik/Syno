@@ -18,6 +18,16 @@ const TOPICS: [RegExp, Record<Family, string>][] = [
     claude: "Let's start with one, and I'll adjust to how it goes.\n\n**Question 1:** In 1939, Germany invaded a neighboring country, and Britain and France declared war two days later. Which country was it?\n\nTake a guess even if you aren't sure. A wrong guess helps you remember.",
     gemini: "**WW2 quiz, question 1 of 5**\n\nWhat was the code name for the Allied landings in Normandy on June 6, 1944?\n\n*Hint: it's also a word for a feudal ruler.*",
   }],
+  [/haiku[\s\S]*photosynthesis|photosynthesis[\s\S]*haiku/i, {
+    chatgpt: "Leaves drink in the light,\nturning air and rain to food.\nWe breathe what is left.",
+    claude: "A leaf holds the sun\njust long enough to make lunch,\nthen gives us its breath.",
+    gemini: "Sunlight, water, air:\ngreen kitchens cook without fire.\nSugar for the tree.",
+  }],
+  [/quiz[\s\S]*photosynthesis|photosynthesis[\s\S]*quiz/i, {
+    chatgpt: "1. What three things does a plant need for photosynthesis?\n2. Which gas does it give off?\n3. What food does it make?\n\n**Answers:** sunlight, water, and carbon dioxide; oxygen; sugar",
+    claude: "1. Where in the cell does photosynthesis happen?\n2. Where does the energy come from?\n3. Why do animals need plants to do this?\n\n**Answers:** in chloroplasts; from sunlight; it makes the oxygen we breathe and the food we eat",
+    gemini: "1. True or false: plants take in oxygen for photosynthesis.\n2. Which part of the cell does the work?\n3. What kind of food is made?\n\n**Answers:** false, they take in carbon dioxide; the chloroplast; sugar",
+  }],
   [/photosynthesis/i, {
     chatgpt: "**Photosynthesis** is how plants make their own food. They take in sunlight, water, and carbon dioxide, and turn them into sugar. Oxygen is left over, and that's what we breathe.",
     claude: "A leaf is like a tiny kitchen: sunlight is the stove, water and carbon dioxide are the ingredients, and sugar is the meal. Oxygen is what floats out of the window.\n\nIt happens in **chloroplasts**, the green parts of the cell.",

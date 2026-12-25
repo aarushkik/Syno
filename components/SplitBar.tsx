@@ -12,9 +12,10 @@ const n = (x: number) => x.toLocaleString("en-US");
 export function splitSavings({ sentTokens, oneModelTokens, everyModelTokens, models }: Pick<SplitPlan, "sentTokens" | "oneModelTokens" | "everyModelTokens" | "models">): string {
   if (models < 2) return `About ${n(sentTokens)} tokens. As one normal message it would be about ${n(oneModelTokens)}.`;
   const saved = everyModelTokens - sentTokens;
+  const all = models === 2 ? "both models" : `all ${models} models`;
   return saved > 0
-    ? `About ${n(sentTokens)} tokens: ${n(saved)} fewer (${Math.round((saved / everyModelTokens) * 100)}%) than asking all ${models} models the whole thing. One model alone would be about ${n(oneModelTokens)}.`
-    : `About ${n(sentTokens)} tokens. That isn't fewer than asking all ${models} models the whole thing (about ${n(everyModelTokens)}), because this chat is short.`;
+    ? `About ${n(sentTokens)} tokens. Asking ${all} everything would be about ${n(everyModelTokens)}, and one model alone about ${n(oneModelTokens)}.`
+    : `About ${n(sentTokens)} tokens. That isn't fewer than asking ${all} everything (about ${n(everyModelTokens)}), because this chat is short.`;
 }
 
 type Props = { plan: SplitPlan; on: boolean; onPick: (part: number, modelId: string | null) => void; picks: Record<number, string>; blockedProviders?: string[] | undefined };
