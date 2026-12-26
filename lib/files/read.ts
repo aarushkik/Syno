@@ -1,7 +1,10 @@
-import { MAX_DOCUMENT_BYTES, MAX_FILE_BYTES } from "@/lib/app/file-rules";
+import { fileProblem, MAX_DOCUMENT_BYTES, MAX_FILE_BYTES } from "@/lib/app/file-rules";
 
 /** Reads one picked file as text. Throws a message to show if it can't. */
 export async function readFile(file: File): Promise<string> {
+  // A picture is the wrong kind of file however big it is, so that is said first.
+  const wrongKind = fileProblem(file.name, "");
+  if (wrongKind) throw new Error(wrongKind);
   const type = file.name.split(".").pop()?.toLowerCase();
   if (type !== "pdf" && type !== "docx" && type !== "pptx") {
     if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is bigger than 1 MB. Split it into smaller files.`);

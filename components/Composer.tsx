@@ -114,6 +114,14 @@ export function Composer({ value, onChange, onSend, modelId, onModel, blockedPro
         )}
         <textarea ref={box} aria-controls={prompts ? listId : undefined} aria-activedescendant={prompts?.length ? `${listId}-${active}` : undefined} className="block max-h-[40dvh] min-h-14 w-full resize-none bg-transparent px-4 pb-1 pt-3.5 text-[17px] outline-none [field-sizing:content] placeholder:text-soft" placeholder={current ? `Ask ${brandName(current.provider)}` : "Ask anything"} aria-label="Message" value={value} autoFocus
           onChange={(e) => { setActive(0); onChange(e.target.value); }}
+          onPaste={(e) => {
+            const files = [...e.clipboardData.files];
+            // Word and Excel put a picture next to copied text, and then the text is wanted. A Mac puts a copied file's name there instead.
+            const text = e.clipboardData.getData("text/plain").trim();
+            if (!onFiles || !files.length || (text && !text.split(/[\r\n]+/).every((line) => files.some((f) => f.name === line.trim())))) return;
+            e.preventDefault();
+            take(files);
+          }}
           onKeyDown={(e) => {
             if (prompts && !e.nativeEvent.isComposing) {
               const count = prompts.length;

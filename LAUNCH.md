@@ -1,6 +1,6 @@
 # Launch checks
 
-Checked fresh on 2026-12-25, on the branch `launch-features`: types, 381 unit tests, 92 browser tests, and the production build all pass. The main groups of browser tests also ran in the engines behind Safari and Firefox.
+Checked fresh on 2026-12-25, on the branch `launch-features`: types, 381 unit tests, 97 browser tests, and the production build all pass. The main groups of browser tests also ran in the engines behind Safari and Firefox.
 
 **The website half works with the demo AI. It isn't ready for the public yet**, because of what is under "Not done".
 
@@ -54,7 +54,7 @@ Numbers are from the product requirements document. Browser tests are in `tests/
 - **Accounts and sign-in (part of 01).** Not needed to launch. They would let people see the same chats on two devices, but need an outside service and a database.
 
 ## Known limits
-- Token guesses are too low for languages like Japanese or Chinese, so a real model could say a request is too long.
+- Token numbers are guesses, so a real model could sometimes say a request is too long.
 - The summary's rules know English best.
 - Prices for the demo models are invented. A paid model without a listed price is blocked while a spending limit is on.
 - The spending limit covers one browser. Someone using two browsers has two limits.

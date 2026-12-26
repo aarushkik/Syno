@@ -7,6 +7,7 @@ import { AiDot } from "./AiSwitcher";
 import { fileSize } from "./FileList";
 import { go, run, useWs, ws } from "./hooks";
 import { ImportButton } from "./ImportButton";
+import { useInstall } from "./install";
 import { Confirm } from "./Modal";
 import { PromptSettings } from "./PromptSettings";
 import { ModelPicker } from "./ModelPicker";
@@ -19,6 +20,7 @@ const PREFERENCE_HELP = { economy: "Uses the lightest model that can do the job.
 
 /** One short tab at a time. Each has its own address, so other pages can link to the right one. */
 export function SettingsPage({ section }: { section: string | undefined }) {
+  const install = useInstall();
   const tab = TABS.find(([id]) => id === section)?.[0] ?? "general";
   const { bringIn } = use(Shell);
   const settings = useWs((s) => s.settings);
@@ -43,6 +45,7 @@ export function SettingsPage({ section }: { section: string | undefined }) {
         <SettingRow label="Look"><Segmented label="Theme" value={settings.theme} onChange={(theme) => change({ theme })} options={[["system", "Same as my device"], ["light", "Light"], ["dark", "Dark"]]} /></SettingRow>
         <SettingRow label="Answer length" help="For every AI."><Segmented label="Answer length" value={settings.answerLength} onChange={(answerLength) => change({ answerLength })} options={[["short", "Short"], ["normal", "Normal"], ["detailed", "Detailed"]]} /></SettingRow>
         <Toggle label="Holiday look" help="A Santa hat and light snow, from December 1 to January 1." checked={settings.festive} onChange={(festive) => change({ festive })} />
+        {install && <SettingRow label="Install Syntavi" help="Gives it its own icon and window on this device. It still needs the internet."><button type="button" className="btn" onClick={install}>Install</button></SettingRow>}
         </section>
       )}
       {tab === "ais" && (

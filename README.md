@@ -48,6 +48,7 @@ Type a question and press Enter. That is all you need. Everything else is in fou
 - **Usage:** messages, tokens, estimated cost, and a monthly spending limit that stops a message before it is sent.
 - **Files:** attach PDF, Word, PowerPoint, and text files from the very first message. They are read in the browser. Scans and pictures aren't supported yet. "Summarize this" reads the whole file. When it is too long, evenly spread parts are sent, and the app says how much.
 - **Holiday look:** a Santa hat and light snow from December 1 to January 1. Turn it off in Settings.
+- **Install it:** in Chrome or Edge, choose Install in Settings. On an iPhone, once the site is online, tap Share, then Add to Home Screen. It gets its own icon and window, and still needs the internet.
 - **Handoff:** copy a chat as text for any other AI app, then paste its answer back.
 
 ## How it saves tokens

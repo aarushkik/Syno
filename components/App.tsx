@@ -4,6 +4,8 @@ import { ChatScreen } from "./ChatScreen";
 import { Home } from "./Home";
 import { go, run, useHash, useWide, useWs, ws } from "./hooks";
 import { BringIn } from "./BringIn";
+// Listens from the start, because the browser offers this only once.
+import "./install";
 import { ConnectorsPage } from "./ConnectorsPage";
 import { StylePage } from "./StylePage";
 import { Palette } from "./Palette";

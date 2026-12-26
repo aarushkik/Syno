@@ -17,6 +17,22 @@ import { SplitBar } from "./SplitBar";
 const BLANK: Chat = { id: "new", projectId: null, title: "", modelId: AUTO, createdAt: 0, updatedAt: 0, removed: [], forced: [], packState: null, archived: false, choices: {}, skill: "auto", style: "auto", starred: false };
 const EXAMPLES = [["Black holes", " simply explained", "Explain black holes simply"], ["Three tasks", " at once", "Explain photosynthesis, then write a haiku about it, and make a quiz"]] as const;
 
+type Waiting = { id: string; name: string; text: string };
+const TEXT_KEY = "syntavi-start-text";
+/** What was typed and attached here but not sent, so a look at Settings doesn't lose it. A reload keeps only the text. */
+const unsent = {
+  files: [] as Waiting[],
+  text: () => { try { return sessionStorage.getItem(TEXT_KEY) ?? ""; } catch { return ""; } },
+  keep(text: string) {
+    try {
+      if (text) sessionStorage.setItem(TEXT_KEY, text);
+      else sessionStorage.removeItem(TEXT_KEY);
+    } catch {
+      // Storage is blocked or full. The text is still in the box.
+    }
+  },
+};
+
 const ROW = "flex min-h-[46px] w-full items-center justify-between gap-4 border-t border-line px-1 py-2 text-left hover:bg-hover";
 
 const START = "inline-flex min-h-9 items-center gap-2 rounded-md border border-line bg-raised px-3 text-sm font-medium max-sm:px-2 max-sm:text-xs enabled:hover:border-edge disabled:opacity-50";
@@ -27,8 +43,11 @@ export function Home({ firstTime }: { firstTime: boolean }) {
   const preferred = useWs((s) => s.settings.defaultModelId);
   const chats = useWs((s) => s.chats);
   const splitOn = useWs((s) => s.settings.split);
-  const [text, setText] = useState("");
-  const [files, setFiles] = useState<{ id: string; name: string; text: string }[]>([]);
+  const [text, showText] = useState(unsent.text);
+  const [files, showFiles] = useState(unsent.files);
+  const setText = (next: string) => { unsent.keep(next); showText(next); };
+  // Reading a big file can finish after this page is closed, so the list is kept outside of it.
+  const setFiles = (change: (now: Waiting[]) => Waiting[]) => { unsent.files = change(unsent.files); showFiles(unsent.files); };
   const [problem, setProblem] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<number, string>>({});
@@ -46,11 +65,14 @@ export function Home({ firstTime }: { firstTime: boolean }) {
     await ws.setModel(chat.id, modelId);
     await ws.setDraft(chat.id, text);
     for (const f of files) await ws.addFile(`chat:${chat.id}`, f.name, f.text);
+    // The chat has it all now.
+    unsent.keep("");
+    unsent.files = [];
     go(`/chat/${chat.id}`);
     if (send) await (splitOn && plan ? ws.sendSplit(chat.id, text, picks) : ws.send(chat.id, text));
   };
   const attach = async (picked: File[]) => {
-    const good: typeof files = [];
+    const good: Waiting[] = [];
     const problems: string[] = [];
     for (const file of picked) {
       const problem = await readFile(file).then((body) => fileProblem(file.name, body) ?? void good.push({ id: crypto.randomUUID(), name: file.name, text: body }), (e: Error) => e.message);

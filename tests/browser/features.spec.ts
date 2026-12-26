@@ -207,6 +207,8 @@ test("a file can be attached on the start page, is shown with the message, and i
   await expect(chips).toHaveCount(0);
   await page.locator("main input[aria-label='Add file']").setInputFiles(file("long.txt", Array.from({ length: 1500 }, (_, i) => `Line ${i} about river towns and their trade in copper.`).join("\n\n")));
   await page.getByLabel("Message", { exact: true }).fill("Summarize this");
+  // Once, in Safari's engine, the box was empty here. This says so if it happens again.
+  await expect(page.getByLabel("Message", { exact: true })).toHaveValue("Summarize this");
   await expect(chips).toContainText(/Too long to send whole: about \d+% goes/);
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect.poll(() => requests.length).toBe(2);
@@ -317,4 +319,95 @@ test("token saving can be turned off, says what that means, and stays off", asyn
   await page.getByLabel("Message", { exact: true }).fill("hello");
   // The limit is now what the model can hold, not a saving level's.
   await expect.poll(async () => Number(/of ([\d,]+) tokens/.exec(await panel(page).innerText())?.[1]?.replaceAll(",", ""))).toBeGreaterThan(24_000);
+});
+
+test("the site can be installed as an app, with its own name, window, and icons", async ({ page, request, baseURL }) => {
+  await page.goto("/");
+  const address = await page.locator("link[rel=manifest]").getAttribute("href");
+  const manifest = await (await request.get(address!)).json();
+  expect(manifest).toMatchObject({ short_name: "Syntavi", start_url: "/", display: "standalone" });
+  const sizes: string[] = [];
+  for (const icon of manifest.icons as { src: string; sizes: string; type: string; purpose?: string }[]) {
+    const file = await request.get(icon.src);
+    expect(file.status(), icon.src).toBe(200);
+    expect(file.headers()["content-type"]).toContain(icon.type);
+    if (icon.type !== "image/png") continue;
+    // The real size of the picture, read from the file itself.
+    const bytes = await file.body();
+    expect(`${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`).toBe(icon.sizes);
+    sizes.push(`${icon.sizes} ${icon.purpose ?? "any"}`);
+  }
+  expect(sizes.sort()).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
+  const apple = await page.locator("link[rel=apple-touch-icon]").getAttribute("href");
+  expect((await request.get(new URL(apple!, baseURL).href)).status()).toBe(200);
+});
+
+test("Chrome agrees that the site can be installed", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Only Chrome can be asked this.");
+  await page.goto("/");
+  const chrome = await page.context().newCDPSession(page);
+  const { errors, url } = await chrome.send("Page.getAppManifest");
+  expect(url).toContain("manifest");
+  expect(errors).toEqual([]);
+  const { installabilityErrors } = await chrome.send("Page.getInstallabilityErrors");
+  // Tests run in a private window, which can't install anything. Nothing else may be wrong.
+  expect(installabilityErrors.map((e) => e.errorId).filter((id) => id !== "in-incognito")).toEqual([]);
+});
+
+test("Settings offers to install the app only when the browser can, and only once", async ({ page }) => {
+  await page.goto("/#/settings");
+  const button = page.getByRole("button", { name: "Install", exact: true });
+  await expect(page.getByText("Holiday look")).toBeVisible();
+  await expect(button).toHaveCount(0);
+  // Stands in for the browser's own offer, which never comes in a test window.
+  await page.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt: () => { document.title = "asked"; return Promise.resolve(); } })));
+  await button.click();
+  await expect(page).toHaveTitle("asked");
+  await expect(button).toHaveCount(0);
+});
+
+test("what was typed and attached on the start page is still there after a look at Settings", async ({ page }) => {
+  const box = page.getByLabel("Message", { exact: true });
+  const chips = page.getByRole("list", { name: "Attached files" });
+  await page.goto("/#/");
+  await box.fill("When is my test?");
+  await page.locator("main input[aria-label='Add file']").setInputFiles({ name: "notes.md", mimeType: "text/plain", buffer: Buffer.from("The test is on January 8.") });
+  await expect(chips).toContainText("notes.md");
+  await page.goto("/#/settings");
+  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+  await page.goto("/#/");
+  await expect(box).toHaveValue("When is my test?");
+  await expect(chips).toContainText("notes.md");
+  // A reload keeps the text.
+  await page.reload();
+  await expect(box).toHaveValue("When is my test?");
+  // Once it is sent, the start page is empty again.
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(questions(page)).toContainText("When is my test?");
+  await page.goto("/#/");
+  await expect(page.locator("main h1")).toHaveText("What are you working on?");
+  await expect(box).toHaveValue("");
+});
+
+test("a copied file can be pasted into the message box, and copied text stays text", async ({ page }) => {
+  await page.goto("/#/");
+  const box = page.getByLabel("Message", { exact: true });
+  const chips = page.getByRole("list", { name: "Attached files" });
+  /** Pastes, and says whether the page took over from the browser. */
+  const paste = (name: string, size: number, text: string) => box.evaluate((el, [name, size, text]) => {
+    const data = new DataTransfer();
+    data.items.add(new File(["a".repeat(size)], name));
+    if (text) data.setData("text/plain", text);
+    // Firefox empties the clipboard of a paste that a script made, so it is put on the event by hand.
+    return !el.dispatchEvent(Object.defineProperty(new Event("paste", { bubbles: true, cancelable: true }), "clipboardData", { value: data }));
+  }, [name, size, text] as const);
+  // A Mac adds the file's name as text.
+  expect(await paste("notes.md", 20, "notes.md")).toBe(true);
+  await expect(chips.getByRole("listitem")).toHaveText(["notes.md"]);
+  // Word and Excel add a picture of the text.
+  expect(await paste("image.png", 20, "Name\tScore")).toBe(false);
+  // A big screenshot is a picture first, not a file to split up.
+  expect(await paste("screenshot.png", 1_200_000, "")).toBe(true);
+  await expect(page.getByRole("alert").filter({ hasText: "screenshot.png is a picture" })).toBeVisible();
+  await expect(chips.getByRole("listitem")).toHaveCount(1);
 });
