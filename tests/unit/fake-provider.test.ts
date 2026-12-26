@@ -90,3 +90,11 @@ describe("sample answers", () => {
     expect(new Set(answers).size).toBe(3);
   });
 });
+
+it("the daily limit can be raised for a site that many people share", async () => {
+  const p = createFakeProvider({ delayMs: 0, dailyLimit: 2 });
+  expect(await p.getStatus()).toMatchObject({ messagesLeft: 2, dailyLimit: 2 });
+  await run(p);
+  expect((await run(p)).at(-1)).toMatchObject({ type: "done" });
+  expect(await run(p)).toMatchObject([{ type: "error", code: "daily_limit" }]);
+});

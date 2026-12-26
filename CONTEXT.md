@@ -101,7 +101,7 @@ Until step 3 is done, prefer finishing the core over adding features.
 - **Accounts and sync.** Today everything lives in one browser. Sync also needs rules for edits made on two devices, deletions, and working offline. Message `order` numbers can clash between devices.
 - **Per-user limits on the server.** The current spending limit covers one browser only.
 
-**Proposed route:** make the website installable first (a PWA), which gives phones and computers an app icon from one codebase. Then wrap the same screens for the app stores and desktop, for example with Capacitor and Tauri. Rewrite screens natively only if real use shows the need.
+**Proposed route:** the website can now be installed on `launch-features`, which gives phones and computers an app icon from one codebase. It still needs the internet. Then wrap the same screens for the app stores and desktop, for example with Capacitor and Tauri. Rewrite screens natively only if real use shows the need.
 
 **What each device is best at:** phone for quick questions, reviewing, and continuing a chat. Desktop for files, long work, and later coding. The same projects and chats appear on both.
 

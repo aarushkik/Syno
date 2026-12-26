@@ -3,8 +3,6 @@ import { estimateTokens } from "@/lib/packer/tokens";
 import { sampleAnswer } from "./samples";
 import type { Provider } from "./types";
 
-const DAILY_LIMIT = 50;
-
 // A preview of how the site looks with these AIs connected. Nothing here contacts OpenAI, Anthropic, or Google.
 // Every id starts with "demo/", which is how the site knows to label the answers as samples.
 const MODELS: ModelInfo[] = [
@@ -52,7 +50,7 @@ export interface FakeProvider extends Provider {
 }
 
 /** An invented AI for trying the website. It never contacts anything. */
-export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeProvider {
+export function createFakeProvider({ delayMs = 35, dailyLimit = 50, now = Date.now } = {}): FakeProvider {
   let used = 0;
   let day = "";
   let planned: { code: ChatErrorCode; afterSomeText: boolean } | null = null;
@@ -71,7 +69,7 @@ export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeP
     },
     async getStatus() {
       startNewDay();
-      return { connected: true, messagesLeft: DAILY_LIMIT - used, dailyLimit: DAILY_LIMIT };
+      return { connected: true, messagesLeft: dailyLimit - used, dailyLimit };
     },
     failNext(code, afterSomeText) {
       planned = { code, afterSomeText };
@@ -80,7 +78,7 @@ export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeP
       startNewDay();
       const failure = planned;
       planned = null;
-      if (used >= DAILY_LIMIT) return yield fail("daily_limit");
+      if (used >= dailyLimit) return yield fail("daily_limit");
       if (failure?.code === "not_connected" && !failure.afterSomeText) return yield fail("not_connected");
       // Failed tries count too, because they can with real free accounts.
       used++;
