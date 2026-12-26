@@ -1,3 +1,4 @@
+import { sampleAnswer } from "@/lib/providers/samples";
 import { describe, expect, it } from "vitest";
 import type { ChatErrorCode, ChatEvent, ChatRequest } from "@/lib/contract";
 import { createFakeProvider } from "@/lib/providers/fake";
@@ -16,10 +17,10 @@ const run = async (p: ReturnType<typeof createFakeProvider>, r = request()) => {
 };
 
 describe("demo AI", () => {
-  it("has 3 models, all labeled Demo", async () => {
+  it("has models from 3 companies, all marked as a demo", async () => {
     const models = await createFakeProvider().listModels();
-    expect(models).toHaveLength(3);
-    for (const m of models) expect(m.provider).toMatch(/demo/i);
+    expect(new Set(models.map((m) => m.provider)).size).toBe(3);
+    for (const m of models) expect(m.id).toMatch(/^demo\//);
   });
 
   it("counts down from 50, one per message", async () => {
@@ -68,4 +69,32 @@ describe("demo AI", () => {
     const big = request({ messages: [{ role: "user", content: "x".repeat(4 * 40_000) }] });
     expect(await run(createFakeProvider(), big)).toMatchObject([{ type: "error", code: "too_long" }]);
   });
+});
+
+describe("sample answers", () => {
+  const questions = ["Explain black holes simply", "Help me plan my week", "Quiz me on World War 2", "Explain photosynthesis", "Explain photosynthesis and write a haiku", "Explain photosynthesis. Make a quiz", "Solve 3x + 5 = 20", "Write a haiku about snow", "hi", "anything else"];
+  it("every one says it is a demo and that the named AI didn't write it", async () => {
+    for (const { id, name } of await createFakeProvider().listModels()) for (const content of questions) {
+      const events = await run(createFakeProvider({ delayMs: 0 }), request({ modelId: id, messages: [{ role: "user", content }] }));
+      const text = events.map((e) => (e.type === "text" ? e.text : "")).join("");
+      expect(text).toMatch(/demo answer/);
+      expect(text).toMatch(new RegExp(`${name} didn't write it|not a real one`));
+    }
+  });
+  it("mentions earlier messages only when there were some, not for a file", () => {
+    expect(sampleAnswer("Claude", "anything", [{ role: "user", content: "Background for my next message. notes.md: hello" }])).not.toContain("Earlier messages");
+    expect(sampleAnswer("Claude", "anything", [{ role: "user", content: "hi" }, { role: "assistant", content: "hello" }])).toContain("Earlier messages");
+  });
+  it("different AIs answer the examples differently", async () => {
+    const answers = await Promise.all(["demo/quick", "demo/thinker", "demo/tiny"].map(async (modelId) => JSON.stringify(await run(createFakeProvider({ delayMs: 0 }), request({ modelId, messages: [{ role: "user", content: questions[0]! }] })))));
+    expect(new Set(answers).size).toBe(3);
+  });
+});
+
+it("the daily limit can be raised for a site that many people share", async () => {
+  const p = createFakeProvider({ delayMs: 0, dailyLimit: 2 });
+  expect(await p.getStatus()).toMatchObject({ messagesLeft: 2, dailyLimit: 2 });
+  await run(p);
+  expect((await run(p)).at(-1)).toMatchObject({ type: "done" });
+  expect(await run(p)).toMatchObject([{ type: "error", code: "daily_limit" }]);
 });

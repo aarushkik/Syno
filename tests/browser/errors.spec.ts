@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { answers, questions, send, startEmptyChat, textOf, watchRequests } from "./helpers";
+import { answers, modelButton, more, questions, send, startEmptyChat, textOf, watchRequests } from "./helpers";
 
 const failNext = async (page: Page, code: string, halfway = false) => {
-  await page.getByRole("button", { name: "Test errors" }).click();
+  await more(page, "Test errors");
   if (halfway) await page.getByLabel("Fail halfway").check();
   await page.getByRole("button", { name: code, exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -40,24 +40,50 @@ test("a half-finished answer is kept, and continuing with another model doesn't 
   await send(page, "my question");
   await expect(answers(page)).toContainText("Incomplete");
   await expect(answers(page)).toContainText("demo answer");
-  await answers(page).getByRole("button", { name: /Continue with Demo Thinker/ }).click();
-  await expect(answers(page)).toHaveCount(2);
-  await expect(answers(page).last()).toContainText("The steps above", { timeout: 15_000 });
+  await answers(page).getByRole("button", { name: /Continue with Claude/ }).click();
+  await expect(answers(page)).toHaveCount(1);
+  await expect(answers(page)).toContainText("2/2");
+  await expect(answers(page).last()).toContainText("demo answer", { timeout: 15_000 });
   await expect(questions(page)).toHaveCount(1);
   expect(requests).toHaveLength(2);
   expect(textOf(requests[1]).split("my question")).toHaveLength(2);
-  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("demo/thinker");
+  await expect(modelButton(page)).toHaveAccessibleName("All models, using Claude");
+  // The half-finished answer is still there to read.
+  await answers(page).getByRole("button", { name: "Previous version" }).click();
+  await expect(answers(page)).toContainText("Incomplete");
+});
+
+test("with “Pick for me”, another AI finishes by itself, says why, and it can be turned off", async ({ page }) => {
+  const requests = watchRequests(page);
+  await page.goto("/");
+  await failNext(page, "daily_limit", true);
+  await send(page, "Explain black holes simply");
+  await expect(answers(page)).toHaveCount(1);
+  await expect(answers(page)).toContainText("2/2");
+  await expect(answers(page)).toContainText("Sample", { timeout: 15_000 });
+  await expect(page.getByRole("separator", { name: /^Switched to/ })).toContainText(/ran out of messages for today\. \w+ got your question\./);
+  await expect(page.getByRole("alert").filter({ hasText: "used all" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/takeover.png" });
+  expect(requests).toHaveLength(2);
+  expect(requests[1]!.modelId).not.toBe(requests[0]!.modelId);
+  await page.goto("/#/settings/ais");
+  await page.getByRole("switch", { name: /^Let another AI finish/ }).uncheck();
+  await page.goto("/#/");
+  await failNext(page, "model_down");
+  await send(page, "Explain black holes simply");
+  await expect(answers(page).getByRole("alert")).toContainText("isn't working right now");
+  expect(requests).toHaveLength(3);
 });
 
 test("stop keeps the partial answer", async ({ page }) => {
   await startEmptyChat(page);
-  await send(page, "hello", false);
-  await expect(answers(page)).toContainText("demo");
+  await send(page, "Explain black holes simply", false);
+  await expect(answers(page)).toContainText("black hole");
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(answers(page)).toContainText("Incomplete");
   await page.reload();
   await expect(answers(page)).toContainText("Incomplete");
-  await expect(answers(page)).toContainText("demo");
+  await expect(answers(page)).toContainText("black hole");
 });
 
 test("losing the server shows a network error, and an unknown count", async ({ page }) => {

@@ -173,9 +173,12 @@ describe("6. steady beginning", () => {
     expect(next.state).toEqual(r.state);
   });
   it("still finds an old fact later, adding it near the end", () => {
-    const { messages, r } = first();
+    // The summary is off here, so this tests the search by itself.
+    const { messages } = first();
+    const removed = ["summary"];
+    const r = pack(input({ messages, removed }));
     expect(all(r)).not.toContain("Milo");
-    const next = pack(input({ messages: grow(messages, 2), previous: r.state, newMessage: "What is the zebra called?" }));
+    const next = pack(input({ messages: grow(messages, 2), removed, previous: r.state, newMessage: "What is the zebra called?" }));
     const old = r.messages.slice(0, -1);
     expect(next.messages.slice(0, old.length)).toEqual(old);
     expect(next.messages.at(-2)?.content).toContain("Milo");
@@ -315,5 +318,51 @@ describe("keyword search", () => {
   });
   it("works for languages without spaces", () => {
     expect(rank("東京の天気", ["明日の東京は雨", "abc"])[0]).toBeGreaterThan(0);
+  });
+});
+
+describe("reading a whole file", () => {
+  const long = { id: "f", name: "essay.txt", text: Array.from({ length: 1500 }, (_, i) => `Paragraph ${i}: the river towns traded grain and copper for generations.`).join("\n\n"), blockedModels: [] };
+  const found = (r: PackResult) => [...all(r).matchAll(/Paragraph (\d+)/g)].map((m) => Number(m[1]));
+  it("a file too big to send is read from start to end, with even gaps, and says so", () => {
+    const r = pack(input({ files: [long], newMessage: "Summarize this", wholeFiles: ["f"] }));
+    const seen = found(r);
+    expect(total(r)).toBeLessThanOrEqual(r.limit);
+    expect(total(r)).toBeGreaterThan(r.limit * 0.7);
+    expect(seen[0]).toBe(0);
+    expect(seen.at(-1)).toBe(1499);
+    expect(Math.max(...seen.map((n, i) => (i ? n - seen[i - 1]! : 0)))).toBeLessThan(150);
+    expect(r.report.find((i) => i.kind === "file" && i.sent)?.reason).toContain("Spread across the file");
+  });
+  it("without that, only the parts that match are sent", () => {
+    expect(found(pack(input({ files: [long], newMessage: "Summarize this" }))).length).toBeLessThan(40);
+  });
+  it("never sends a removed or blocked file this way", () => {
+    expect(found(pack(input({ files: [long], wholeFiles: ["f"], removed: ["f"] })))).toEqual([]);
+    expect(found(pack(input({ files: [{ ...long, blockedModels: ["big"] }], wholeFiles: ["f"] })))).toEqual([]);
+  });
+});
+
+describe("token saving turned off", () => {
+  const long = Array.from({ length: 80 }, (_, i) => ({ id: `long${i}`, role: i % 2 ? "assistant" as const : "user" as const, content: `Entry ${i}: ${"river stone window garden paper ".repeat(60)}` }));
+  const off = (over: Partial<PackInput> = {}) => pack({
+    systemInstructions: "S", projectInstructions: "", pins: [], notes: [], files: [], newMessage: "hello", messages: long,
+    model: { id: "m", name: "M", contextTokens: 200_000 }, maxOutputTokens: 1000, level: "off", removed: [], forced: [], previous: null, ...over,
+  });
+  it("sends the whole chat, word for word, when the model has room", () => {
+    const r = off();
+    expect(r.trimmed).toBe(false);
+    expect(r.sentTokens).toBeGreaterThan(24_000);
+    for (const m of long) expect(r.messages.map((x) => x.content)).toContain(m.content);
+    expect(off({ level: "light" }).trimmed).toBe(true);
+  });
+  it("still leaves things out rather than going over what the model can hold", () => {
+    const r = off({ model: { id: "s", name: "Small", contextTokens: 16_000 } });
+    expect(r.ok).toBe(true);
+    expect(r.trimmed).toBe(true);
+    expect(r.sentTokens).toBeLessThanOrEqual((16_000 - 1000) * 0.9);
+  });
+  it("still leaves out what was removed by hand", () => {
+    expect(off({ removed: ["long3"] }).messages.some((m) => m.content.startsWith("Entry 3:"))).toBe(false);
   });
 });

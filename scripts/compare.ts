@@ -1,7 +1,10 @@
 // Compares "send everything" with the packer on 12 long made-up chats.
 // It checks whether the needed fact is in the request. It does not test how well an AI answers.
 import { writeFileSync } from "node:fs";
+import type { State } from "../lib/app/workspace";
 import { pack } from "../lib/packer";
+import { planSplit } from "../lib/split";
+import type { Chat } from "../lib/storage/types";
 import type { PackMessage, PackState, SavingLevel } from "../lib/packer/types";
 
 type Sample = {
@@ -82,6 +85,8 @@ const lines = [
 const misses: string[] = [];
 let asked = 0;
 let problems = 0;
+/** The share of tokens left out in each run that had to be trimmed. */
+const savings: number[] = [];
 
 for (const sample of SAMPLES)
   for (const level of ["light", "balanced", "max"] as SavingLevel[]) {
@@ -104,12 +109,27 @@ for (const sample of SAMPLES)
       previous = r.state;
       messages = [...messages, { id: `q${i}`, role: "user", content: q }, { id: `r${i}`, role: "assistant", content: "Noted." }];
     });
+    if (packed < all) savings.push(1 - packed / all);
     const count = sample.asks.length;
     lines.push(`| ${sample.name} | ${level} | about ${n(all / count)} | about ${n(packed / count)} | about ${Math.round((1 - packed / all) * 100)}% | ${found} of ${count} |`);
   }
 
-lines.push("", "Token columns are averages per question. Sending everything always includes every fact.", "",
+savings.sort((a, b) => a - b);
+lines.push("", `When a chat had to be trimmed, the middle result was about **${Math.round(savings[Math.floor(savings.length / 2)]! * 100)}%** fewer tokens than sending everything.`, "", "Token columns are averages per question. Sending everything always includes every fact.", "",
   `## Missed: ${misses.length} of ${asked}`, "", ...(misses.length ? [...misses, "", "The search matches words, not meanings, so a question that shares no words with the fact can miss it. Pinning a fact avoids this."] : ["Nothing was missed."]), "");
+// Splitting one prompt with three tasks, inside each long chat.
+const demo = ["demo/quick", "demo/thinker", "demo/tiny"].map((id, i) => ({ id, name: id, provider: `Company ${i}`, contextTokens: 128_000, free: true }));
+const TASKS = "1. Explain the main idea we talked about\n2. Solve 3x + 5 = 20\n3. Write a short poem about winter";
+lines.push("## Splitting one prompt with three tasks", "", "Each task goes to its own model. Compared with a normal message, which is already trimmed, to every model used and to just one.", "",
+  "| Chat | Split | Normal message to all models | Normal message to one model |", "| --- | --- | --- | --- |");
+for (const sample of [{ name: "New, empty chat", topics: [], facts: [], asks: [] } as Sample, ...SAMPLES.slice(0, 6)]) {
+  const history = sample.topics.length || sample.talk ? makeChat(sample).map((m, order) => ({ ...m, chatId: "c", order, createdAt: 0, status: "complete" as const })) : [];
+  const state = { models: demo, settings: { answerLength: "normal", level: "balanced", autoPreference: "balanced", autoPaid: false, monthlyLimit: null, style: null }, projects: [], pins: {}, notes: {}, files: {}, resting: {} } as unknown as State;
+  const chat = { id: "c", projectId: null, modelId: "auto", removed: [], forced: [], packState: null, skill: "auto", style: "auto" } as unknown as Chat;
+  const plan = planSplit(state, chat, TASKS, history)!;
+  lines.push(`| ${sample.name} | about ${n(plan.sentTokens)} | about ${n(plan.everyModelTokens)} (${plan.models} models) | about ${n(plan.oneModelTokens)} |`);
+}
+lines.push("", "Splitting uses one message per task. The parts share one message's worth of room, so in a long chat a split costs about as much as one normal message, and much less than asking every model.", "");
 if (problems) lines.push(`**${problems} requests were over the limit or blocked. This is a bug.**`, "");
 const report = lines.join("\n");
 writeFileSync("COMPARISON.md", report);

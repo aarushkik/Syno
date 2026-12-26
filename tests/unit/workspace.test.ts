@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { activePath } from "@/lib/app/tree";
 import { exportChatMarkdown } from "@/lib/app/export";
 import { answer, failing, hanging, setup, textOf } from "./helpers";
 
+const shown = (ws: Awaited<ReturnType<typeof setup>>["ws"], id: string) => activePath(ws.get().messages[id]!, ws.get().chats.find((c) => c.id === id)!.choices).map((m) => m.content);
 const tick = () => new Promise((r) => setTimeout(r, 20));
 
 describe("sending", () => {
@@ -19,6 +21,9 @@ describe("sending", () => {
     const chat = await ws.createChat(null);
     await ws.send(chat.id, "Help with fractions\nplease");
     expect(ws.get().chats[0]?.title).toBe("Help with fractions");
+    const long = await ws.createChat(null);
+    await ws.send(long.id, "Explain photosynthesis, then write a haiku about it, and make a quiz");
+    expect(ws.get().chats.find((c) => c.id === long.id)?.title).toBe("Explain photosynthesis, then write a haiku about it, and…");
   });
   it("20 messages across 3 models always include the pinned rule word for word", async () => {
     const { ws, requests, net } = await setup();
@@ -41,6 +46,24 @@ describe("sending", () => {
     expect(result).toMatch(/too long/);
     expect(requests).toHaveLength(0);
     expect(ws.get().messages[chat.id]).toEqual([]);
+  });
+  it("keeps what is typed right after pressing Send", async () => {
+    const { ws, storage } = await setup();
+    const chat = await ws.createChat(null);
+    await ws.setDraft(chat.id, "first");
+    // Type at the worst moment: while the sent message is being saved.
+    const save = storage.save.bind(storage);
+    let typed = false;
+    storage.save = async (changes) => {
+      if (changes.messages && !typed) {
+        typed = true;
+        await ws.setDraft(chat.id, "second, typed quickly");
+      }
+      return save(changes);
+    };
+    await ws.send(chat.id, "first");
+    expect(ws.get().drafts[chat.id]).toBe("second, typed quickly");
+    expect((await storage.loadChat(chat.id)).draft).toBe("second, typed quickly");
   });
   it("ignores empty messages", async () => {
     const { ws, requests } = await setup();
@@ -150,7 +173,8 @@ describe("stop, errors, and retry", () => {
     await ws.retry(chat.id, "b");
     expect(requests[1]?.modelId).toBe("b");
     expect(textOf(requests[1])).not.toContain("HALFWAY");
-    expect(ws.get().messages[chat.id]).toMatchObject([{ content: "q" }, { content: "HALFWAY", superseded: true, status: "incomplete" }, { content: "done", modelName: "Model B" }]);
+    expect(ws.get().messages[chat.id]).toMatchObject([{ content: "q" }, { content: "HALFWAY", status: "incomplete" }, { content: "done", modelName: "Model B" }]);
+    expect(shown(ws, chat.id)).toEqual(["q", "done"]);
     await ws.send(chat.id, "next");
     expect(textOf(requests[2])).not.toContain("HALFWAY");
   });

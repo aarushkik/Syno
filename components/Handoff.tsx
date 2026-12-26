@@ -1,5 +1,6 @@
 "use client";
-import { useId, useRef, useState } from "react";
+import { ArrowUpRight } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { buildHandoff, type HandoffSize } from "@/lib/app/handoff";
 import { estimateTokens } from "@/lib/packer/tokens";
 import type { Chat } from "@/lib/storage/types";
@@ -12,7 +13,16 @@ const SIZES: { size: HandoffSize; label: string; help: string }[] = [
   { size: "full", label: "Full", help: "The whole chat and its files" },
 ];
 
-export function HandoffDialog({ chat, onClose }: { chat: Chat; onClose: () => void }) {
+/** Plain links to each AI's own site. Nothing from the chat goes in the address. */
+const APPS = [
+  { name: "ChatGPT", href: "https://chatgpt.com/", color: "green" },
+  { name: "Claude", href: "https://claude.ai/new", color: "orange" },
+  { name: "Gemini", href: "https://gemini.google.com/app", color: "blue" },
+];
+
+/** `onPasteBack` is left out while an answer is arriving, because nothing can be added then. */
+export function HandoffDialog({ chat, onClose, onPasteBack }: { chat: Chat; onClose: () => void; onPasteBack?: (aiName: string) => void }) {
+  const [opened, setOpened] = useState("");
   const [size, setSize] = useState<HandoffSize>("medium");
   // Made once when the dialog opens, so nothing changes while you read it.
   const [made] = useState(() => {
@@ -50,22 +60,32 @@ export function HandoffDialog({ chat, onClose }: { chat: Chat; onClose: () => vo
       </fieldset>
       <p className="text-sm text-soft sm:hidden">{SIZES.find((s) => s.size === size)!.help}</p>
       <label className="mt-2 block font-bold">Preview. You can change it.
-        <textarea ref={box} className="field mt-1 h-[26dvh] resize-y sm:h-[34dvh] font-mono text-sm font-normal" spellCheck={false} value={text} onChange={(e) => { setEdits({ ...edits, [size]: e.target.value }); setResult(null); }} />
+        <textarea ref={box} className="field mt-1 h-[26dvh] resize-y text-sm font-normal sm:h-[34dvh]" spellCheck={false} value={text} onChange={(e) => { setEdits({ ...edits, [size]: e.target.value }); setResult(null); }} />
       </label>
       <p className="mt-1 text-sm text-soft">
-        {about(estimateTokens(text))} tokens.
+        {about(estimateTokens(text)).replace(/^a/, "A")} tokens.
         {heldBack.length > 0 && ` Left out because you blocked ${heldBack.length === 1 ? "it" : "them"} from some models: ${heldBack.join(", ")}.`}
         {edits[size] !== undefined && <button className="link" onClick={() => { const { [size]: _, ...rest } = edits; setEdits(rest); }}>Undo my changes</button>}
       </p>
       <p className="mt-1 text-sm">The company that runs the other AI will see this text. Take out anything private.</p>
-      <div className="sticky -bottom-4 -mb-4 mt-3 border-t border-line bg-page py-3 sm:-bottom-6 sm:-mb-6">
+      <div className="sticky -bottom-4 -mb-4 mt-3 border-t border-line bg-raised py-3 sm:-bottom-6 sm:-mb-6">
       <p role="status" className="pb-2 font-semibold empty:hidden">
-        {result === "copied" && "Copied. Paste it into the other AI. When it answers, copy the answer and choose “Paste answer back” here."}
+        {result === "copied" && "Copied. Paste it into the other AI, then bring its answer back here."}
         {result === "manual" && "Your browser blocked copying. The text is selected, so press Ctrl+C (or ⌘C on a Mac). On a phone, press and hold the text, then choose Copy."}
       </p>
+      {result && (
+        <div className="flex flex-wrap gap-2 pb-3 max-sm:grid max-sm:grid-cols-3" role="group" aria-label="Open an AI in a new tab">
+          {APPS.map((app) => (
+            <a key={app.name} href={app.href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${app.name}`} className="chip gap-2 max-sm:justify-center max-sm:gap-1 max-sm:px-1" onClick={() => setOpened(app.name)}>
+              <span aria-hidden className="size-2.5 rounded-full max-sm:hidden" style={{ background: `var(--ai-${app.color})` }} /><span><span className="max-sm:hidden">Open </span>{app.name}</span><ArrowUpRight size={14} aria-hidden className="text-soft" />
+            </a>
+          ))}
+        </div>
+      )}
       <div className="flex justify-end gap-2">
         <button className="btn" onClick={onClose}>Close</button>
-        <button className="btn-main" onClick={() => void copy()}>Copy</button>
+        <button className={result && onPasteBack ? "btn" : "btn-main"} onClick={() => void copy()}>Copy</button>
+        {result && onPasteBack && <button className="btn-main" onClick={() => onPasteBack(opened)}>Paste its answer back</button>}
       </div>
       </div>
     </Modal>
@@ -74,9 +94,12 @@ export function HandoffDialog({ chat, onClose }: { chat: Chat; onClose: () => vo
 
 const KNOWN = ["ChatGPT", "Claude", "Gemini", "Copilot", "DeepSeek", "Grok", "Mistral", "Perplexity"];
 
-export function PasteDialog({ chatId, onClose }: { chatId: string; onClose: () => void }) {
+export function PasteDialog({ chatId, aiName = "", onClose }: { chatId: string; aiName?: string; onClose: () => void }) {
   const [problem, setProblem] = useState("");
   const list = useId();
+  const answer = useRef<HTMLTextAreaElement>(null);
+  // Opening the window puts the cursor in the first box. When the AI is known already, the answer comes next.
+  useEffect(() => { if (aiName) answer.current?.focus(); }, [aiName]);
   return (
     <Modal title="Paste answer back" onClose={onClose} wide>
       <p className="mt-1">Save an answer from another AI in this chat. The next model can then read it too.</p>
@@ -89,11 +112,11 @@ export function PasteDialog({ chatId, onClose }: { chatId: string; onClose: () =
         else onClose();
       }}>
         <label className="mt-3 block font-bold">Which AI wrote it?
-          <input name="ai" className="field mt-1 font-normal" list={list} maxLength={60} placeholder="For example: ChatGPT" autoComplete="off" autoFocus />
+          <input name="ai" className="field mt-1 font-normal" list={list} maxLength={60} placeholder="For example: ChatGPT" autoComplete="off" defaultValue={aiName} autoFocus />
         </label>
         <datalist id={list}>{KNOWN.map((name) => <option key={name} value={name} />)}</datalist>
         <label className="mt-3 block font-bold">Its answer
-          <textarea name="answer" className="field mt-1 h-[24dvh] resize-y font-normal" placeholder="Paste the answer here" />
+          <textarea ref={answer} name="answer" className="field mt-1 h-[24dvh] resize-y font-normal" placeholder="Paste the answer here" />
         </label>
         <label className="mt-3 block font-bold">What you asked <span className="font-normal text-soft">(optional)</span>
           <textarea name="question" className="field mt-1 resize-y font-normal" rows={2} defaultValue={ws.get().drafts[chatId] ?? ""} />

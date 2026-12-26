@@ -7,7 +7,7 @@ import type { Provider } from "./types";
 const shared = globalThis as typeof globalThis & { syntaviFake?: FakeProvider };
 
 export function getFakeProvider(): FakeProvider {
-  return (shared.syntaviFake ??= createFakeProvider({ delayMs: Number(process.env.SYNTAVI_DEMO_DELAY_MS) || 35 }));
+  return (shared.syntaviFake ??= createFakeProvider({ delayMs: Number(process.env.SYNTAVI_DEMO_DELAY_MS) || 35, dailyLimit: Number(process.env.SYNTAVI_DEMO_MESSAGES) || 50 }));
 }
 
 /** The AI connection the website uses. Swap the real one in here. */

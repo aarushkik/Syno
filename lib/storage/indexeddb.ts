@@ -1,5 +1,17 @@
+import { searchChats } from "@/lib/app/search";
+import { linkMessages } from "@/lib/app/tree";
+import { committed } from "@/lib/models/cost";
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Chat, Message, Note, Pin, Project, Scope, Settings, Storage, StoredFile, Touched, UsageRecord } from "./types";
+
+// Items saved by older versions of the site don't have the newer fields. These fill them in.
+const fullProject = (p: Project): Project => ({ ...p, archived: p.archived ?? false, blockedProviders: p.blockedProviders ?? [] });
+const fullChat = (c: Chat): Chat => ({ ...c, archived: c.archived ?? false, choices: c.choices ?? {}, skill: c.skill ?? "auto", style: c.style ?? "auto", starred: c.starred ?? false });
+const fullFile = (f: StoredFile): StoredFile => ({ ...f, folder: f.folder ?? "", pinned: f.pinned ?? false, private: f.private ?? false, version: f.version ?? 1, history: f.history ?? [] });
+const fullUsage = (u: UsageRecord): UsageRecord => ({
+  ...u, chatId: u.chatId ?? "", projectId: u.projectId ?? null, provider: u.provider ?? "Unknown", repeatedTokens: u.repeatedTokens ?? 0,
+  outputTokens: u.outputTokens ?? null, cost: u.cost === undefined ? null : u.cost, outcome: u.outcome ?? "complete",
+});
 
 interface Schema extends DBSchema {
   projects: { key: string; value: Project };
@@ -63,21 +75,32 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
     async loadWorkspace() {
       const db = await open();
       const [projects, chats, settings] = await Promise.all([db.getAll("projects"), db.getAll("chats"), db.get("settings", "settings")]);
-      return { projects, chats, settings: settings ?? null };
+      return { projects: projects.map(fullProject), chats: chats.map(fullChat), settings: settings ?? null };
     },
     async loadChat(chatId) {
       const db = await open();
       const [messages, draft] = await Promise.all([db.getAllFromIndex("messages", "chatId", chatId), db.get("drafts", chatId)]);
-      return { messages: messages.sort((a, b) => a.order - b.order), draft: draft?.text ?? "" };
+      return { messages: linkMessages(messages.sort((a, b) => a.order - b.order)), draft: draft?.text ?? "" };
     },
     async loadScope(scope) {
       const db = await open();
       const [pins, files, notes] = await Promise.all([db.getAllFromIndex("pins", "scope", scope), db.getAllFromIndex("files", "scope", scope), db.getAllFromIndex("notes", "scope", scope)]);
       const byAge = (a: { createdAt: number }, b: { createdAt: number }) => a.createdAt - b.createdAt;
-      return { pins: pins.sort(byAge), files: files.sort(byAge), notes: notes.sort(byAge) };
+      return { pins: pins.sort(byAge), files: files.map(fullFile).sort(byAge), notes: notes.sort(byAge) };
     },
     async loadUsage() {
-      return (await (await open()).getAll("usage")).sort((a, b) => a.at - b.at);
+      return (await (await open()).getAll("usage")).map(fullUsage).sort((a, b) => a.at - b.at);
+    },
+    async reserveUsage(record, since, limit) {
+      const tx = (await open()).transaction("usage", "readwrite");
+      if (limit !== null) {
+        const spent = (await tx.store.getAll()).reduce((n, r) => n + (r.at >= since && r.id !== record.id ? committed(r) : 0), 0);
+        // A tiny allowance keeps rounding from blocking an exact fit.
+        if (spent + committed(record) > limit + 1e-9) return false;
+      }
+      void tx.store.put(record);
+      await tx.done;
+      return true;
     },
     async save(changes) {
       const tx = await writeAll();
@@ -114,7 +137,7 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       if (Object.keys(changes).some((key) => key !== "drafts" && key !== "usage"))
         tellOtherTabs({
           chatIds: [...new Set([...(changes.messages ?? []).map((m) => m.chatId), ...(changes.patchChats ?? []).map((c) => c.id)])],
-          scopes: [...new Set([...(changes.pins ?? []), ...(changes.files ?? []), ...(changes.notes ?? []), ...(changes.deleteNotes ?? []), ...(changes.deletePins ?? []), ...(changes.deleteFiles ?? [])].map((x) => x.scope))],
+          scopes: [...new Set([...(changes.movedFrom ?? []), ...[...(changes.pins ?? []), ...(changes.files ?? []), ...(changes.notes ?? []), ...(changes.deleteNotes ?? []), ...(changes.deletePins ?? []), ...(changes.deleteFiles ?? [])].map((x) => x.scope)])],
         });
     },
     async deleteChat(chatId) {
@@ -132,22 +155,15 @@ export function createIndexedDbStorage(name = "syntavi"): Storage {
       tellOtherTabs({ chatIds: [], scopes: [] });
     },
     async searchMessages(text) {
-      const needle = text.trim().toLowerCase();
-      if (!needle) return [];
-      const hits = new Map<string, string>();
-      let cursor = await (await open()).transaction("messages").store.openCursor();
-      while (cursor) {
-        const { chatId, content } = cursor.value;
-        const at = content.toLowerCase().indexOf(needle);
-        if (at >= 0 && !hits.has(chatId)) hits.set(chatId, content.slice(Math.max(0, at - 30), at + needle.length + 50).replace(/\s+/g, " "));
-        cursor = await cursor.continue();
-      }
-      return [...hits].map(([chatId, snippet]) => ({ chatId, snippet }));
+      if (!text.trim()) return [];
+      const tx = (await open()).transaction(["chats", "messages"]);
+      const [chats, messages] = await Promise.all([tx.objectStore("chats").getAll(), tx.objectStore("messages").getAll()]);
+      return searchChats(text, chats, messages);
     },
     async exportAll() {
       const db = await open();
       const all = await Promise.all(STORES.map((store) => db.getAll(store)));
-      return { app: "Syntavi", version: 2, ...Object.fromEntries(STORES.map((store, i) => [store, all[i]])) };
+      return { app: "Syntavi", version: 3, ...Object.fromEntries(STORES.map((store, i) => [store, all[i]])) };
     },
     async deleteAll() {
       const tx = await writeAll();

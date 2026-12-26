@@ -1,13 +1,17 @@
 import type { ChatErrorCode, ChatEvent, ChatRequest, ModelInfo } from "@/lib/contract";
 import { estimateTokens } from "@/lib/packer/tokens";
+import { sampleAnswer } from "./samples";
 import type { Provider } from "./types";
 
-const DAILY_LIMIT = 50;
-
+// A preview of how the site looks with these AIs connected. Nothing here contacts OpenAI, Anthropic, or Google.
+// Every id starts with "demo/", which is how the site knows to label the answers as samples.
 const MODELS: ModelInfo[] = [
-  { id: "demo/quick", name: "Demo Quick", provider: "Demo Company A", contextTokens: 32_000, free: true },
-  { id: "demo/thinker", name: "Demo Thinker", provider: "Demo Company B", contextTokens: 128_000, free: true },
-  { id: "demo/tiny", name: "Demo Tiny", provider: "Demo Company C", contextTokens: 8_000, free: true },
+  { id: "demo/quick", name: "ChatGPT", provider: "OpenAI", contextTokens: 32_000, free: true },
+  { id: "demo/writer", name: "Stronger ChatGPT", provider: "OpenAI", contextTokens: 200_000, free: false },
+  { id: "demo/thinker", name: "Claude", provider: "Anthropic", contextTokens: 128_000, free: true },
+  { id: "demo/coder", name: "Stronger Claude", provider: "Anthropic", contextTokens: 200_000, free: false },
+  { id: "demo/tiny", name: "Gemini", provider: "Google", contextTokens: 64_000, free: true },
+  { id: "demo/max", name: "Stronger Gemini", provider: "Google", contextTokens: 400_000, free: false },
 ];
 
 const MESSAGES: Record<ChatErrorCode, string> = {
@@ -40,22 +44,13 @@ const sleep = (ms: number, signal: AbortSignal) =>
     signal.addEventListener("abort", finish);
   });
 
-function reply(model: ModelInfo, request: ChatRequest, inputTokens: number): string {
-  const intro = `This is a **demo answer** from ${model.name}. No real AI was used, so I can't answer your question yet.`;
-  const received = `I received ${request.messages.length} piece${request.messages.length === 1 ? "" : "s"} of text, about ${inputTokens.toLocaleString("en-US")} tokens in total.`;
-  if (model.id === "demo/tiny") return `${intro}\n\n${received}`;
-  if (model.id === "demo/thinker")
-    return `${intro}\n\n${received}\n\n### What a longer answer looks like\n\n1. First, a real model would read everything you sent.\n2. Then it would work through the question.\n3. Last, it would write an answer in this space.\n\n| Part | Example |\n| --- | --- |\n| Table | Like this one |\n| List | The steps above |`;
-  return `${intro}\n\n${received}\n\nCode will look like this:\n\n\`\`\`js\nconst greeting = "Hello from the demo";\nconsole.log(greeting);\n\`\`\``;
-}
-
 export interface FakeProvider extends Provider {
   /** Developer menu only: makes the next message fail once. */
   failNext(code: ChatErrorCode, afterSomeText: boolean): void;
 }
 
 /** An invented AI for trying the website. It never contacts anything. */
-export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeProvider {
+export function createFakeProvider({ delayMs = 35, dailyLimit = 50, now = Date.now } = {}): FakeProvider {
   let used = 0;
   let day = "";
   let planned: { code: ChatErrorCode; afterSomeText: boolean } | null = null;
@@ -74,7 +69,7 @@ export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeP
     },
     async getStatus() {
       startNewDay();
-      return { connected: true, messagesLeft: DAILY_LIMIT - used, dailyLimit: DAILY_LIMIT };
+      return { connected: true, messagesLeft: dailyLimit - used, dailyLimit };
     },
     failNext(code, afterSomeText) {
       planned = { code, afterSomeText };
@@ -83,7 +78,7 @@ export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeP
       startNewDay();
       const failure = planned;
       planned = null;
-      if (used >= DAILY_LIMIT) return yield fail("daily_limit");
+      if (used >= dailyLimit) return yield fail("daily_limit");
       if (failure?.code === "not_connected" && !failure.afterSomeText) return yield fail("not_connected");
       // Failed tries count too, because they can with real free accounts.
       used++;
@@ -94,7 +89,9 @@ export function createFakeProvider({ delayMs = 35, now = Date.now } = {}): FakeP
       const inputTokens = request.messages.reduce((sum, m) => sum + estimateTokens(m.content), 0);
       if (inputTokens + request.maxOutputTokens > model.contextTokens) return yield fail("too_long");
 
-      const words = reply(model, request, inputTokens).match(/\s*\S+/g) ?? [];
+      const asked = request.messages.findLastIndex((m) => m.role === "user");
+      const earlier = request.messages.slice(0, Math.max(0, asked)).filter((m) => m.role !== "system");
+      const words = sampleAnswer(model.name, request.messages[asked]?.content ?? "", earlier).match(/\s*\S+/g) ?? [];
       for (const [i, word] of words.entries()) {
         if (failure && i === 8) return yield fail(failure.code);
         await sleep(delayMs, signal);

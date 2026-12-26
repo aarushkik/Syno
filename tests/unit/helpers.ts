@@ -6,6 +6,9 @@ import { createLocks, type Locks } from "@/lib/app/locks";
 import { createWorkspace } from "@/lib/app/workspace";
 
 export const MODELS: ModelInfo[] = ["a", "b", "c"].map((id) => ({ id, name: `Model ${id.toUpperCase()}`, provider: "Demo", contextTokens: 100_000, free: true }));
+/** A paid model with a known price ($2 in, $10 out per million) and one without a price. */
+export const PAID: ModelInfo = { id: "demo/coder", name: "Paid", provider: "PaidCo", contextTokens: 100_000, free: false };
+export const NO_PRICE: ModelInfo = { ...PAID, id: "mystery", name: "Mystery" };
 export type Script = (request: ChatRequest, signal: AbortSignal) => AsyncIterable<ChatEvent>;
 
 export const answer = (text = "ok"): Script => async function* (r) {
@@ -39,9 +42,9 @@ export function memoryLocks(): Locks {
 /** A real workspace on a real (in-memory) IndexedDB. Only the network is scripted. */
 export async function setup(name: string = crypto.randomUUID(), locks: Locks = memoryLocks()) {
   const requests: ChatRequest[] = [];
-  const net = { script: answer() as Script };
+  const net = { script: answer() as Script, models: MODELS };
   const api: Api = {
-    getModels: async () => MODELS,
+    getModels: async () => net.models,
     getStatus: async () => ({ connected: true, messagesLeft: null, dailyLimit: null }),
     chat: (request, signal) => {
       requests.push(structuredClone(request));
@@ -51,6 +54,8 @@ export async function setup(name: string = crypto.randomUUID(), locks: Locks = m
   const storage = createIndexedDbStorage(name);
   const ws = createWorkspace(storage, api, locks);
   await ws.start();
+  // Most tests are about one known model. Auto, the default, has its own tests.
+  if (ws.get().settings.defaultModelId === null) await ws.updateSettings({ defaultModelId: "a" });
   return { ws, storage, requests, net, name, locks };
 }
 export const textOf = (r: ChatRequest | undefined) => (r?.messages ?? []).map((m) => m.content).join("\n");

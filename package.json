@@ -10,18 +10,26 @@
     "test": "vitest run",
     "test:browser": "next build && playwright test",
     "test:provider": "TEST_PROVIDER=1 node --env-file-if-exists=.env.local node_modules/vitest/vitest.mjs run tests/provider",
-    "compare": "tsx scripts/compare.ts"
+    "compare": "tsx scripts/compare.ts",
+    "test:other-browsers": "next build && ENGINE=safari playwright test -c playwright.other-browsers.config.ts && ENGINE=firefox playwright test -c playwright.other-browsers.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "^5.3.1",
-    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/literata": "^5.3.1",
     "idb": "^8.0.4",
+    "katex": "^0.19.1",
+    "lucide-react": "^1.96.0",
     "next": "^16.5.3",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "rehype-katex": "^7.0.1",
     "rehype-sanitize": "^6.0.0",
     "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -36,5 +44,8 @@
     "tsx": "^4.23.16",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "katex": "$katex"
   }
 }
