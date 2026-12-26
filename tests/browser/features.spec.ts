@@ -411,3 +411,45 @@ test("a copied file can be pasted into the message box, and copied text stays te
   await expect(page.getByRole("alert").filter({ hasText: "screenshot.png is a picture" })).toBeVisible();
   await expect(chips.getByRole("listitem")).toHaveCount(1);
 });
+
+test("Escape warns before it throws away something you wrote", async ({ page }) => {
+  const warning = page.getByRole("alert").filter({ hasText: "Press Escape or Back again" });
+  await startEmptyChat(page);
+  await chatMenu(page, "Paste answer back");
+  const dialog = page.getByRole("dialog", { name: "Paste answer back" });
+  // Nothing written yet, so one press closes it.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  await chatMenu(page, "Paste answer back");
+  const answer = dialog.getByLabel("Its answer");
+  await answer.fill("A long answer from another AI.");
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeInViewport();
+  await expect(answer).toHaveValue("A long answer from another AI.");
+  // Going back to writing takes the warning away, and it counts from the start again.
+  await answer.press("End");
+  await page.keyboard.type(" More.");
+  await expect(warning).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // The same when changing a message.
+  await send(page, "What is a river?");
+  await expect(answers(page)).toHaveCount(1);
+  const edit = page.getByLabel("Edit your message");
+  await questions(page).hover();
+  await questions(page).getByRole("button", { name: "Edit" }).click();
+  await page.keyboard.press("Escape");
+  await expect(edit).toHaveCount(0);
+  await questions(page).hover();
+  await questions(page).getByRole("button", { name: "Edit" }).click();
+  await edit.fill("What is a river, and where does it start?");
+  await page.keyboard.press("Escape");
+  await expect(warning).toBeVisible();
+  await expect(edit).toHaveValue("What is a river, and where does it start?");
+  await page.keyboard.press("Escape");
+  await expect(edit).toHaveCount(0);
+});

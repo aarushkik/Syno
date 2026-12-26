@@ -15,6 +15,7 @@ import { PromptDialog } from "./PromptSettings";
 import { useReadAloud } from "./read-aloud";
 import { PartsView } from "./PartsView";
 import { usePinHighlight } from "./pin-highlight";
+import { ESCAPE_AGAIN } from "./Modal";
 import { IconButton, Menu } from "./ui";
 
 type Props = {
@@ -41,6 +42,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
   const body = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState("");
   const [editing, setEditing] = useState(false);
+  const [warned, setWarned] = useState(false);
   const [details, setDetails] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -88,7 +90,12 @@ export const MessageItem = memo(function MessageItem(p: Props) {
         setEditing(false);
         p.onEdit(message.id, text);
       }}>
-        <textarea name="text" aria-label="Edit your message" className="field max-h-[50dvh] min-h-20 resize-none [field-sizing:content]" defaultValue={content} autoFocus onKeyDown={(e) => { if (e.key === "Escape") setEditing(false); }} />
+        <textarea name="text" aria-label="Edit your message" className="field max-h-[50dvh] min-h-20 resize-none [field-sizing:content]" defaultValue={content} autoFocus onChange={() => setWarned(false)} onKeyDown={(e) => {
+          if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+          if (!warned && e.currentTarget.value !== content) setWarned(true);
+          else setEditing(false);
+        }} />
+        {warned && <p role="alert" className="mt-2 text-sm font-medium text-bad">{ESCAPE_AGAIN}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <p className="flex-1 text-xs text-soft">Uses 1 message. The old version stays, and you can switch back to it.</p>
           <button type="button" className="btn" onClick={() => setEditing(false)}>Cancel</button>
@@ -143,7 +150,7 @@ export const MessageItem = memo(function MessageItem(p: Props) {
           <div className={`-ml-2 flex flex-wrap items-center ${user ? "absolute" : "mt-1"} ${last || selected || versions.length > 1 ? "" : "quiet"}`}>
             {pager}
             {content && <CopyButton text={content} />}
-            {user && <IconButton label="Edit" icon={Pencil} size={16} disabled={busy} onClick={() => setEditing(true)} />}
+            {user && <IconButton label="Edit" icon={Pencil} size={16} disabled={busy} onClick={() => { setWarned(false); setEditing(true); }} />}
             {!user && message.modelId && !error && (
               <Menu label="Regenerate" icon={RefreshCw} align="start" disabled={busy || !models?.length} items={[
                 { label: "Answer again", icon: RefreshCw, hint: message.parts ? "As one answer. Uses 1 message." : "Uses 1 message. Keeps this answer too.", onSelect: () => p.onRegenerate(message.id) },
